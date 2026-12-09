@@ -1,0 +1,13 @@
+{
+  "name": "brand-anything",
+  "private": true,
+  "description": "Describe your idea, choose from hundreds of references, get a print-ready brand kit.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "lint": "pnpm --filter web lint",
+    "typecheck": "pnpm -r exec tsc --noEmit"
+  }
+}

@@ -1,0 +1,90 @@
+import { z } from "zod";
+
+/** Every axis is 0..100 — 0 means fully the left label, 100 fully the right. */
+export const AxesSchema = z.object({
+  restrainedExpressive: z.number().min(0).max(100).default(50),
+  geometricOrganic: z.number().min(0).max(100).default(50),
+  familiarExperimental: z.number().min(0).max(100).default(50),
+  seriousPlayful: z.number().min(0).max(100).default(50),
+  luxuryAccessible: z.number().min(0).max(100).default(50),
+});
+
+export const ProductTypeSchema = z.enum([
+  "saas",
+  "mobile-app",
+  "physical-product",
+  "ecommerce",
+  "service",
+  "personal-brand",
+  "event",
+  "food-beverage",
+  "nonprofit",
+]);
+
+export const ColorSchema = z.object({
+  name: z.string(),
+  hex: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  role: z.enum(["background", "text", "primary", "accent", "support"]),
+});
+
+export const FontSchema = z.object({
+  family: z.string(),
+  source: z.string(), // e.g. "google:Inter" or "file:./fonts/x.woff2"
+  weight: z.number(),
+});
+
+/** Selection made on a reference-driven step: chosen card ids + optional free note. */
+export const PickSchema = z.object({
+  ids: z.array(z.string()).default([]),
+  note: z.string().default(""),
+});
+
+export const BrandSpecSchema = z.object({
+  version: z.literal(1),
+  name: z.string().min(1),
+  idea: z.string().default(""),
+  productType: ProductTypeSchema.optional(),
+  audience: z.string().default(""),
+  competitors: z.string().default(""),
+  axes: AxesSchema,
+  styleUniverse: PickSchema,
+  palette: z.object({ pickId: z.string().optional(), colors: z.array(ColorSchema) }),
+  typography: z.object({ pickId: z.string().optional(), display: FontSchema.optional(), body: FontSchema.optional() }),
+  logoType: PickSchema,
+  mascot: PickSchema,
+  appIcon: PickSchema,
+  uiStyle: PickSchema,
+  applications: z.array(z.string()).default([]),
+});
+
+export type Axes = z.infer<typeof AxesSchema>;
+export type ProductType = z.infer<typeof ProductTypeSchema>;
+export type BrandColor = z.infer<typeof ColorSchema>;
+export type BrandFont = z.infer<typeof FontSchema>;
+export type Pick = z.infer<typeof PickSchema>;
+export type BrandSpec = z.infer<typeof BrandSpecSchema>;
+
+export function emptySpec(): BrandSpec {
+  return {
+    version: 1,
+    name: "",
+    idea: "",
+    audience: "",
+    competitors: "",
+    axes: {
+      restrainedExpressive: 50,
+      geometricOrganic: 50,
+      familiarExperimental: 50,
+      seriousPlayful: 50,
+      luxuryAccessible: 50,
+    },
+    styleUniverse: { ids: [], note: "" },
+    palette: { colors: [] },
+    typography: {},
+    logoType: { ids: [], note: "" },
+    mascot: { ids: [], note: "" },
+    appIcon: { ids: [], note: "" },
+    uiStyle: { ids: [], note: "" },
+    applications: [],
+  };
+}

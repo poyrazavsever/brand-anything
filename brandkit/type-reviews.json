@@ -1,0 +1,85 @@
+{
+ "reviews": [
+  {
+   "stage": "typography",
+   "palette": [],
+   "logo_ideas": [],
+   "logo_svg": "brandkit/logo/mark.svg",
+   "headline": "Brand Anything",
+   "body": "Describe your idea, pick from hundreds of references, and walk away with a print-ready brand kit \u2014 logo, palette, type, mockups and a landing page.",
+   "background_color": "#F4F1EA",
+   "text_color": "#111111",
+   "name": "Quirky Grotesk",
+   "premise": "A characterful grotesk with ink-trap quirks that matches the cat's personality, grounded by a neutral UI face.",
+   "keywords": [
+    "quirky",
+    "friendly",
+    "confident"
+   ],
+   "display_font": {
+    "family": "Bricolage Grotesque",
+    "source": "google:Bricolage Grotesque",
+    "weight": 800
+   },
+   "body_font": {
+    "family": "Inter",
+    "source": "google:Inter",
+    "weight": 400
+   }
+  },
+  {
+   "stage": "typography",
+   "palette": [],
+   "logo_ideas": [],
+   "logo_svg": "brandkit/logo/mark.svg",
+   "headline": "Brand Anything",
+   "body": "Describe your idea, pick from hundreds of references, and walk away with a print-ready brand kit \u2014 logo, palette, type, mockups and a landing page.",
+   "background_color": "#F4F1EA",
+   "text_color": "#111111",
+   "name": "Wide Toy",
+   "premise": "A wide rounded geometric display that echoes the soft app-tile corners; Manrope keeps body copy calm.",
+   "keywords": [
+    "app-native",
+    "rounded",
+    "bold"
+   ],
+   "display_font": {
+    "family": "Unbounded",
+    "source": "google:Unbounded",
+    "weight": 700
+   },
+   "body_font": {
+    "family": "Manrope",
+    "source": "google:Manrope",
+    "weight": 400
+   }
+  },
+  {
+   "stage": "typography",
+   "palette": [],
+   "logo_ideas": [],
+   "logo_svg": "brandkit/logo/mark.svg",
+   "headline": "Brand Anything",
+   "body": "Describe your idea, pick from hundreds of references, and walk away with a print-ready brand kit \u2014 logo, palette, type, mockups and a landing page.",
+   "background_color": "#F4F1EA",
+   "text_color": "#111111",
+   "name": "Soft Editorial",
+   "premise": "A soft, warm serif that turns the cat into a storybook character, with a clean geometric sans for product copy.",
+   "keywords": [
+    "warm",
+    "editorial",
+    "crafted"
+   ],
+   "display_font": {
+    "family": "Fraunces",
+    "source": "google:Fraunces",
+    "weight": 700
+   },
+   "body_font": {
+    "family": "DM Sans",
+    "source": "google:DM Sans",
+    "weight": 400
+   }
+  }
+ ]
+}

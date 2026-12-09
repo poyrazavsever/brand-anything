@@ -1,0 +1,71 @@
+{
+  "brandbookElements": [],
+  "essentialKitApproved": true,
+  "logo": {
+    "approvalSummary": "User selected candidate 1 (Dog-ear Cat) app-icon mascot; flat vector mark built from it.",
+    "asset": {
+      "id": "91edc85a-9c0e-44a0-adac-815546a178eb",
+      "path": "brandkit/logo/mark.svg"
+    },
+    "geometryFingerprint": "42d2ca0914b8a8b5f450047c6c71b3ebf0bd9ca52a05bc8c16c93d10d0cd68d9",
+    "name": "Dog-ear Cat",
+    "origin": "brandkit_generated",
+    "paletteRevision": 1,
+    "revision": 1
+  },
+  "palette": {
+    "approvalSummary": "User selected the Swatch Ink palette (\"Swatch Ink\").",
+    "colors": [
+      {
+        "hex": "#111111",
+        "name": "Press Ink",
+        "role": "text"
+      },
+      {
+        "hex": "#f4f1ea",
+        "name": "Proof Paper",
+        "role": "background"
+      },
+      {
+        "hex": "#ff5b1f",
+        "name": "Signal Orange",
+        "role": "primary"
+      },
+      {
+        "hex": "#c9c3b6",
+        "name": "Stock Grey",
+        "role": "support"
+      },
+      {
+        "hex": "#2d2d2d",
+        "name": "Graphite",
+        "role": "support"
+      }
+    ],
+    "gradients": [],
+    "origin": "brandkit_generated",
+    "revision": 1
+  },
+  "typography": {
+    "approvalSummary": "User selected Bricolage Grotesque 800 with Inter (top-right dark lockup).",
+    "body": {
+      "family": "Inter",
+      "source": "google:Inter",
+      "style": "normal",
+      "weight": 400
+    },
+    "display": {
+      "family": "Bricolage Grotesque",
+      "source": "google:Bricolage Grotesque",
+      "style": "normal",
+      "weight": 800
+    },
+    "fontLinks": [
+      "https://fonts.google.com/specimen/Bricolage+Grotesque",
+      "https://fonts.google.com/specimen/Inter"
+    ],
+    "origin": "brandkit_generated",
+    "revision": 1
+  },
+  "version": 3
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Brand Anything — Dog-ear Cat</title>
+  <defs>
+    <clipPath id="tile">
+      <rect width="1024" height="1024" rx="232"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="#F4F1EA"/>
+    <!-- revealed corner -->
+    <path d="M690 0H1024V334Z" fill="#FF5B1F"/>
+    <!-- folded flap -->
+    <path d="M690 0L1024 334C930 318 850 292 790 236C734 184 702 104 690 0Z" fill="#F4F1EA"/>
+    <path d="M690 0C702 104 734 184 790 236C850 292 930 318 1024 334C924 342 836 322 768 262C706 206 684 112 690 0Z" fill="#C9C3B6"/>
+    <!-- cat -->
+    <path d="M118 1024C128 900 150 790 196 700L226 520C230 500 250 494 264 508L404 626C468 596 548 590 616 606L742 466C756 452 778 458 780 478L790 680C856 760 900 880 918 1024Z" fill="#111111"/>
+    <!-- eyes -->
+    <circle cx="452" cy="822" r="104" fill="#F4F1EA"/>
+    <circle cx="690" cy="780" r="104" fill="#F4F1EA"/>
+    <circle cx="492" cy="778" r="48" fill="#111111"/>
+    <circle cx="730" cy="736" r="48" fill="#111111"/>
+    <circle cx="506" cy="762" r="12" fill="#F4F1EA"/>
+    <circle cx="744" cy="720" r="12" fill="#F4F1EA"/>
+  </g>
+</svg>

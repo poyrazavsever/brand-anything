@@ -1,0 +1,13 @@
+{
+  "approval_summary": "User selected the Swatch Ink palette (\"Swatch Ink\").",
+  "palette": {
+    "colors": [
+      {"hex": "#111111", "name": "Press Ink", "role": "text"},
+      {"hex": "#F4F1EA", "name": "Proof Paper", "role": "background"},
+      {"hex": "#FF5B1F", "name": "Signal Orange", "role": "primary"},
+      {"hex": "#C9C3B6", "name": "Stock Grey", "role": "support"},
+      {"hex": "#2D2D2D", "name": "Graphite", "role": "support"}
+    ],
+    "gradients": []
+  }
+}

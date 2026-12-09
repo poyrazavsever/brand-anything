@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+dist/
+*.log
+.env*
+!.env.example
+.DS_Store
+# generated kits
+kits/
+# brandkit scratch
+brandkit/**/r*.json
+brandkit/**/logo-result-*.json
+brandkit/icon/_vec.py
+brandkit/icon/flat.png
+brandkit/icon/c*.png
+brandkit/icon/board.png
+brandkit/icon/svgcheck.*
+brandkit/icon/dogear-cat.svg
+brandkit/icon/p*.txt
+brandkit/fonts/*.ttf
+brandkit/logo/lockcheck.*

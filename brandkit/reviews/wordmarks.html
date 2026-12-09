@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@400;600&display=block" rel="stylesheet">
+<style>
+:root{--ink:#111;--paper:#F4F1EA;--or:#FF5B1F;--grey:#C9C3B6}
+body{margin:0;background:#E9E5DC;font-family:Inter}
+.row{display:grid;grid-template-columns:1.2fr 1fr}
+.cell{padding:40px 48px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.dark{background:var(--ink);color:var(--paper)}.light{background:var(--paper);color:var(--ink)}
+.tag{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+.lock{display:flex;align-items:center;gap:22px}
+.lock img{width:92px;height:92px}
+.light .lock img{filter:drop-shadow(0 6px 14px rgba(17,17,17,.18)) drop-shadow(0 0 1px rgba(17,17,17,.35))}
+.wm{font-family:'Bricolage Grotesque';font-weight:800;font-size:60px;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+/* V1 page fold: orange page until the A, folds back to normal */
+.v1 .fill{background:linear-gradient(118deg,var(--or) 0 66.5%,var(--grey) 66.5% 68.2%,currentColor 68.2%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dark .v1 .fill{--c:var(--paper)} .v1 .fill{background-image:linear-gradient(118deg,var(--or) 0 var(--s,44%),var(--grey) var(--s,44%) calc(var(--s,44%) + 1.6%),var(--c,var(--ink)) calc(var(--s,44%) + 1.6%))}
+/* V2 dog-eared A */
+.v2 .a{position:relative;display:inline-block;color:var(--or);clip-path:polygon(0 0,52% 0,82% 34%,100% 34%,100% 100%,0 100%)}
+.v2 .ear{position:relative;display:inline-block;width:0}
+.v2 .ear:before{content:"";position:absolute;left:-.26em;top:-.72em;width:.19em;height:.19em;background:var(--grey);clip-path:polygon(0 0,100% 100%,0 100%);border-radius:0 0 0 .04em}
+/* V3 two-tone */
+.v3 .b{color:var(--or)}
+</style></head><body>
+<div class="row"><div class="cell dark"><div class="tag">A — Page fold · turuncu sayfa A'da kıvrılıp normale döner</div><div class="lock v1"><img src="../logo/mark.svg"><div class="wm"><span class="fill" style="--s:51.5%">Brand Anything</span></div></div></div>
+<div class="cell light"><div class="lock v1"><img src="../logo/mark.svg"><div class="wm" style="font-size:44px"><span class="fill" style="--s:51.5%">Brand Anything</span></div></div></div></div>
+<div class="row"><div class="cell dark"><div class="tag">B — Dog-ear A · A'nın köşesi kıvrık, turuncu</div><div class="lock v2"><img src="../logo/mark.svg"><div class="wm">Brand <span class="a">A</span><span class="ear"></span>nything</div></div></div>
+<div class="cell light"><div class="lock v2"><img src="../logo/mark.svg"><div class="wm" style="font-size:44px">Brand <span class="a">A</span><span class="ear"></span>nything</div></div></div></div>
+<div class="row"><div class="cell dark"><div class="tag">C — Two-tone · Brand turuncu, Anything krem</div><div class="lock v3"><img src="../logo/mark.svg"><div class="wm"><span class="b">Brand</span> Anything</div></div></div>
+<div class="cell light"><div class="lock v3"><img src="../logo/mark.svg"><div class="wm" style="font-size:44px"><span class="b">Brand</span> Anything</div></div></div></div>
+</body></html>
