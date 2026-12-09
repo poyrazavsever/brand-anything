@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/app-icon.png" width="148" alt="Brand Anything app icon: a black cat peeking up at a dog-eared page" />
-</p>
-
-<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/lockup-on-dark.svg" />
     <img src="docs/lockup-on-light.svg" width="460" alt="Brand Anything" />
