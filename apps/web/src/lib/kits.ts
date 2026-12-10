@@ -47,7 +47,12 @@ export interface RunInfo {
 // Survives dev-server hot reloads.
 const g = globalThis as unknown as { __baRuns?: Map<string, RunInfo>; __baProvider?: Provider };
 const runs = (g.__baRuns ??= new Map());
-const provider = () => (g.__baProvider ??= DEMO ? new DemoProvider() : new HiggsfieldProvider());
+// One instance per server, renewed when a code reload brings a new class (dev).
+const provider = () => {
+  const Kind = DEMO ? DemoProvider : HiggsfieldProvider;
+  if (!(g.__baProvider instanceof Kind)) g.__baProvider = new Kind();
+  return g.__baProvider;
+};
 
 export function runInfo(slug: string): RunInfo {
   return runs.get(slug) ?? { running: false, log: [] };

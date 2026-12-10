@@ -13,7 +13,8 @@ export async function POST(req: Request) {
   const parsed = BrandSpecSchema.safeParse((await req.json().catch(() => ({})))?.spec);
   if (!parsed.success) return Response.json({ error: "Geçersiz brand.json", issues: parsed.error.issues }, { status: 400 });
   const slug = kitSlug(parsed.data.name);
-  const prev = await readSpec(kitDir(slug)).catch(() => undefined);
+  // A read error must not pass for "new kit": that would wipe the approvals.
+  const prev = await readSpec(kitDir(slug));
   await writeSpec(kitDir(slug), { ...parsed.data, approvals: prev?.approvals ?? {} });
   return Response.json(await status(slug));
 }
