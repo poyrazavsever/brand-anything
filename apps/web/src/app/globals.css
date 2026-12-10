@@ -23,6 +23,13 @@
   --font-display: var(--font-bricolage);
 }
 
+/* Step transitions slide content sideways; clip it instead of showing a
+   horizontal scrollbar. `clip` (not `hidden`) keeps position: sticky working. */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background: var(--paper);
   color: var(--ink);
