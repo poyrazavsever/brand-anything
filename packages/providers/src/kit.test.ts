@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { emptySpec, type BrandSpec } from "@brand-anything/core";
+import { encodePng, parseShapes } from "@brand-anything/vectorize";
 import { approve, kitSlug, kitStatus, readSpec, runKit, writeSpec } from "./kit";
 import type { Provider, ProviderRequest } from "./types";
 
@@ -119,4 +120,52 @@ test("an approval on a candidate that went stale is dropped before anything runs
     const r = await runKit(dir, p, { download });
     assert.deepEqual(r.revoked, ["logo"]);
     assert.ok(!p.submitted.some((id) => id.startsWith("mockup") || id === "app-icon"), "no kit job from an unapproved logo");
+  }));
+
+/** A 64×64 raster mark: cream ground, black disc, tomato dot (what gpt_image_2 returns, in small). */
+function rasterMark(): Buffer {
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const [x, y] = [i % n, Math.floor(i / n)];
+    const r = Math.hypot(x - 32, y - 32);
+    data.set(r < 8 ? [250, 76, 60, 255] : r < 24 ? [30, 28, 25, 255] : [255, 247, 232, 255], i * 4);
+  }
+  return encodePng({ width: n, height: n, data });
+}
+
+test("raster mascots and app icons are traced into palette-exact SVG", () =>
+  kit(async (dir) => {
+    const { writeFile } = await import("node:fs/promises");
+    const { readFile } = await import("node:fs/promises");
+    const realPng = async (url: string, dest: string) => writeFile(dest, url.endsWith(".svg") ? SVG : rasterMark());
+    const p = new Fake();
+    await writeSpec(
+      dir,
+      spec({
+        mascot: { ids: ["ms-animal"], note: "" },
+        palette: {
+          colors: [
+            { name: "Cream", hex: "#FFF7E8", role: "background" },
+            { name: "Ink", hex: "#1B1A17", role: "text" },
+            { name: "Tomato", hex: "#FF4B3E", role: "primary" },
+          ],
+        },
+      }),
+    );
+    await runKit(dir, p, { download: realPng });
+    await approve(dir, "logo", "logo-1");
+    await approve(dir, "mascot", "mascot-1");
+
+    let status = (await kitStatus(dir, "x"))!;
+    assert.deepEqual(status.mascotSet, ["mascot/approved/mascot.svg", "mascot/approved/mascot-transparent.svg", "mascot/approved/mascot-mono.svg", "mascot/approved/mascot-reverse.svg"]);
+    const mascot = await readFile(join(dir, "mascot/approved/mascot-transparent.svg"), "utf8");
+    assert.deepEqual([...new Set(parseShapes(mascot).map((s) => s.fill))].sort(), ["#1B1A17", "#FF4B3E"], "disc and dot, no ground");
+    const mono = await readFile(join(dir, "mascot/approved/mascot-mono.svg"), "utf8");
+    assert.deepEqual(parseShapes(mono).map((s) => s.fill), ["#1B1A17", "#FFF7E8"], "the dot on the disc is knocked out");
+
+    await runKit(dir, p, { download: realPng });
+    status = (await kitStatus(dir, "x"))!;
+    assert.equal(status.iconVector, "app-icon/app-icon-vector.svg");
+    assert.ok(existsSync(join(dir, "app-icon/app-icon-vector.svg")));
   }));

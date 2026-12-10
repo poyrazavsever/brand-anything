@@ -6,6 +6,8 @@
  *   jobs.json         generation state (runner)
  *   logo/ mascot/ app-icon/ mockup/   generated files
  *   logo/approved/    palette-exact logo set built from the approved candidate
+ *   mascot/approved/  the same for the approved mascot (PNG results are traced)
+ *   app-icon/app-icon-vector.svg   traced copy of a raster app icon
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -18,7 +20,8 @@ import {
   type BrandSpec,
   type GenerationJob,
 } from "@brand-anything/core";
-import { logoVariants } from "@brand-anything/vectorize";
+import type { BrandColor } from "@brand-anything/core";
+import { decodePng, isPng, logoVariants, traceRaster } from "@brand-anything/vectorize";
 import { jobHash, runPlan, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
 import type { Provider } from "./types";
 
@@ -66,7 +69,15 @@ export interface KitStatus {
   jobs: JobView[];
   /** Files of the approved logo set, relative to the kit folder. */
   logoSet: string[];
+  /** Files of the approved mascot set (same variants), relative to the kit folder. */
+  mascotSet: string[];
+  /** Vector copy of the app icon, when the model returned a raster. */
+  iconVector?: string;
 }
+
+const VARIANTS = ["", "-transparent", "-mono", "-reverse"];
+const markFiles = (slot: ApprovalSlot) => VARIANTS.map((v) => `${slot}/approved/${slot}${v}.svg`);
+const ICON_VECTOR = "app-icon/app-icon-vector.svg";
 
 function views(plan: GenerationJob[], state: KitState | undefined): JobView[] {
   return plan.map((job) => {
@@ -96,12 +107,11 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
   const state = await readState(kitDir);
   const spec = { ...stored, approvals: validApprovals(stored, state) };
   const plan = planJobs(spec);
-  const logoSet = spec.approvals.logo
-    ? ["logo.svg", "logo-transparent.svg", "logo-mono.svg", "logo-reverse.svg"]
-        .map((f) => `logo/approved/${f}`)
-        .filter((f) => existsSync(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ kitDir, f)))
-    : [];
-  return { slug, spec, pending: pendingApprovals(spec, plan), jobs: views(plan, state), logoSet };
+  const present = (f: string) => existsSync(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ kitDir, f));
+  const set = (slot: ApprovalSlot) => (spec.approvals[slot] ? markFiles(slot).filter(present) : []);
+  const icon = state?.jobs["app-icon"];
+  const iconVector = icon?.status === "completed" && !icon.file?.endsWith(".svg") && present(ICON_VECTOR) ? ICON_VECTOR : undefined;
+  return { slug, spec, pending: pendingApprovals(spec, plan), jobs: views(plan, state), logoSet: set("logo"), mascotSet: set("mascot"), iconVector };
 }
 
 /**
@@ -118,20 +128,45 @@ export async function approve(kitDir: string, slot: ApprovalSlot, jobId: string)
   if (!view.upToDate) throw new Error(`${jobId} eski girdilerle üretilmiş; önce yeniden üret (run)`);
   const next = { ...spec, approvals: { ...spec.approvals, [slot]: jobId } };
   await writeSpec(kitDir, next);
-  await finalizeLogo(kitDir, next);
+  await finalizeMark(kitDir, next, slot);
   return next;
 }
 
-/** (Re)builds logo/approved/* from the approved logo candidate, if there is one. */
-export async function finalizeLogo(kitDir: string, spec: BrandSpec): Promise<string[]> {
-  const id = spec.approvals.logo;
+/**
+ * A generated file as SVG: vector results as they are, PNG results traced to
+ * the palette. Other formats (JPEG, WebP) can't be vectorized here.
+ */
+export async function markSvg(file: string, palette: BrandColor[]): Promise<string | undefined> {
+  if (!existsSync(file)) return undefined;
+  if (file.endsWith(".svg")) return readFile(file, "utf8");
+  const buf = await readFile(file);
+  return isPng(buf) && palette.length ? traceRaster(decodePng(buf), palette) : undefined;
+}
+
+/** (Re)builds <slot>/approved/* (palette-exact, transparent, mono, reverse) from the approved candidate. */
+export async function finalizeMark(kitDir: string, spec: BrandSpec, slot: ApprovalSlot): Promise<string[]> {
+  const id = spec.approvals[slot];
   const file = id && (await readState(kitDir))?.jobs[id]?.file;
-  if (!file || !file.endsWith(".svg") || !existsSync(join(kitDir, file))) return [];
-  const variants = logoVariants(await readFile(join(kitDir, file), "utf8"), spec.palette.colors);
-  const dir = join(kitDir, "logo", "approved");
-  await mkdir(dir, { recursive: true });
-  await Promise.all(Object.entries(variants).map(([name, svg]) => writeFile(join(dir, name), svg)));
-  return Object.keys(variants).map((n) => `logo/approved/${n}`);
+  const svg = file && (await markSvg(join(kitDir, file), spec.palette.colors));
+  if (!svg) return [];
+  const variants = Object.values(logoVariants(svg, spec.palette.colors));
+  await mkdir(join(kitDir, slot, "approved"), { recursive: true });
+  const files = markFiles(slot);
+  await Promise.all(files.map((f, i) => writeFile(join(kitDir, f), variants[i])));
+  return files;
+}
+
+/** @deprecated use finalizeMark(kitDir, spec, "logo") */
+export const finalizeLogo = (kitDir: string, spec: BrandSpec) => finalizeMark(kitDir, spec, "logo");
+
+/** Writes app-icon/app-icon-vector.svg when the app icon came back as a raster. */
+export async function vectorizeIcon(kitDir: string, spec: BrandSpec): Promise<string | undefined> {
+  const file = (await readState(kitDir))?.jobs["app-icon"]?.file;
+  if (!file || file.endsWith(".svg")) return undefined;
+  const svg = await markSvg(join(kitDir, file), spec.palette.colors);
+  if (!svg) return undefined;
+  await writeFile(join(kitDir, ICON_VECTOR), svg);
+  return ICON_VECTOR;
 }
 
 export interface KitRunResult extends RunSummary {
@@ -161,7 +196,10 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
         revoked.push(slot);
       }
     if (revoked.length) await writeSpec(kitDir, { ...spec, approvals });
-    await finalizeLogo(kitDir, { ...spec, approvals });
+    const final = { ...spec, approvals };
+    await finalizeMark(kitDir, final, "logo");
+    await finalizeMark(kitDir, final, "mascot");
+    if (summary.done.includes("app-icon")) await vectorizeIcon(kitDir, final);
   }
   return { ...summary, revoked };
 }

@@ -102,7 +102,7 @@ For real generation install the [Higgsfield CLI](https://higgsfield.ai) and run 
 ### Generation: candidates → approval → kit
 
 1. **Candidates.** The plan first holds only logo candidates (3–6, spread over your logo types) and, if you chose a mascot, 2 mascot candidates. The studio shows the credit estimate; nothing is spent until you confirm.
-2. **Approval.** Pick a logo (and mascot). Approving the logo writes a palette-exact set to `logo/approved/`: `logo.svg`, `logo-transparent.svg`, `logo-mono.svg`, `logo-reverse.svg`.
+2. **Approval.** Pick a logo (and mascot). Approving writes a palette-exact set to `logo/approved/` (`logo.svg`, `logo-transparent.svg`, `logo-mono.svg`, `logo-reverse.svg`) and the same four for the mascot in `mascot/approved/`. PNG results are traced to SVG first; the mono variant keeps details that sit on dark shapes as knockouts. A raster app icon also gets `app-icon/app-icon-vector.svg`.
 3. **Kit.** The app icon and one mockup per physical application are generated *from the approved picks* (passed as reference images).
 
 Everything lives in `kits/<name>/`: `brand.json` (with approvals), `jobs.json` (state) and the files. Reruns only regenerate what changed and what depends on it; an approval is dropped if its candidate has to be regenerated, so the kit is never built on a picture you didn't see.
@@ -131,7 +131,7 @@ packages/core/            brand.json schema · question graph · reference libra
                           application catalog · palette & type options · planJobs (candidates + kit)
 packages/providers/       provider interface · Higgsfield CLI adapter · demo provider
                           runner · kit service · CLI (`pnpm ba`)
-packages/vectorize/       SVG palette snapping · transparent, mono and reverse logo variants
+packages/vectorize/       PNG decoding and tracing · palette snapping · transparent, layer-aware mono and reverse variants
 skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
   logo/                   mark.svg · lockup-{dark,light}[-transparent].svg · wordmark-{dark,light}.svg
@@ -146,7 +146,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 0 · Identity:** our own palette, icon, type, wordmark and README
 - [x] **Phase 1 · Skeleton:** monorepo, `brand.json` schema, 11-step studio, job planner
 - [x] **Phase 2 · Generation:** Higgsfield adapter, candidates → approval → kit, SVG palette snapping and logo variants, studio generate step, CLI, agent skill
-- [ ] **Phase 2.5:** raster tracing for mascot/icon marks, layer-aware mono variant
+- [x] **Phase 2.5 · Vectors:** PNG mascots and app icons traced to palette-exact SVG, layer-aware one-color variant, a mascot set beside the logo set
 - [ ] **Phase 3 · Print:** business card, poster, letterhead, tee, tote and mug templates → PDF/SVG, zip export
 - [ ] **Phase 4 · Presentation:** mockup scenes, 3D showcase grid, landing page template, brandbook
 - [ ] **Phase 5 · Agents:** a much bigger reference library, more providers (CLI and skills landed in Phase 2)

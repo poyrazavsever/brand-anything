@@ -278,28 +278,9 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
             </motion.div>
           ) : (
             <motion.div key="open" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={pop}>
-              {status.logoSet.length > 0 && (
-                <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {status.logoSet.map((f) => (
-                    <motion.figure
-                      key={f}
-                      variants={itemVariants}
-                      whileHover={{ y: -4 }}
-                      className="overflow-hidden rounded-3xl border border-line bg-[repeating-conic-gradient(#e9e5dc_0_25%,#fff_0_50%)] bg-[length:20px_20px]"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/kits/${status.slug}/files/${f}?v=${status.spec.approvals.logo}`} alt={f} className="aspect-square w-full" />
-                      <figcaption className="flex items-center justify-between bg-white px-3 py-2 text-xs">
-                        <span>{LOGO_FILE[f.split("/").pop() ?? ""] ?? f.split("/").pop()}</span>
-                        <a href={`/api/kits/${status.slug}/files/${f}`} download className="font-semibold text-signal">
-                          SVG ↓
-                        </a>
-                      </figcaption>
-                    </motion.figure>
-                  ))}
-                </StaggerGrid>
-              )}
-              <StaggerGrid className="mt-6 grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
+              <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.approvals.logo} />
+              <MarkSet title="Maskot seti" files={status.mascotSet} slug={status.slug} version={status.spec.approvals.mascot} />
+              <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {kitJobs.map((j) => (
                   <Tile key={j.job.id} view={j} {...tileProps} />
                 ))}
@@ -309,17 +290,53 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
         </AnimatePresence>
       </Section>
 
+      {status.iconVector && (
+        <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-signal">
+          Uygulama ikonu, vektör (SVG) ↓
+        </a>
+      )}
+
       <ConfirmDialog pending={confirm} demo={demo} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
     </div>
   );
 }
 
-const LOGO_FILE: Record<string, string> = {
-  "logo.svg": "Ana logo",
-  "logo-transparent.svg": "Şeffaf",
-  "logo-mono.svg": "Tek renk",
-  "logo-reverse.svg": "Ters (koyu zemin)",
+const VARIANT_LABEL: Record<string, string> = {
+  "": "Ana",
+  "-transparent": "Şeffaf",
+  "-mono": "Tek renk",
+  "-reverse": "Ters (koyu zemin)",
 };
+const variantLabel = (f: string) => VARIANT_LABEL[f.split("/").pop()!.replace(/^(logo|mascot)|\.svg$/g, "")] ?? f.split("/").pop();
+
+/** The palette-exact variants of an approved mark, on a checkerboard so transparency shows. */
+function MarkSet({ title, files, slug, version }: { title: string; files: string[]; slug: string; version?: string }) {
+  if (!files.length) return null;
+  return (
+    <div className="mb-8">
+      <p className="mb-3 text-xs uppercase tracking-[0.16em] text-graphite">{title} · palete birebir SVG</p>
+      <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {files.map((f) => (
+          <motion.figure
+            key={f}
+            variants={itemVariants}
+            whileHover={{ y: -4 }}
+            className="overflow-hidden rounded-3xl border border-line bg-[repeating-conic-gradient(#e9e5dc_0_25%,#fff_0_50%)] bg-[length:20px_20px]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="aspect-square w-full object-contain" />
+            <figcaption className="flex items-center justify-between bg-white px-3 py-2 text-xs">
+              <span>{variantLabel(f)}</span>
+              <a href={`/api/kits/${slug}/files/${f}`} download className="font-semibold text-signal">
+                SVG ↓
+              </a>
+            </figcaption>
+          </motion.figure>
+        ))}
+      </StaggerGrid>
+    </div>
+  );
+}
 
 /** Spending is always confirmed in a dialog that pops over the page. */
 function ConfirmDialog({ pending, demo, busy, onConfirm, onCancel }: { pending?: Pending; demo: boolean; busy: boolean; onConfirm: () => void; onCancel: () => void }) {

@@ -145,6 +145,8 @@ async function printStatus(dir: string) {
   } else console.log("Tüm onaylar tamam; kit aşaması planda.");
   if (s.jobs.some((j) => j.record?.status === "completed" && !j.upToDate)) console.log("~ = girdileri değişti, run yeniden üretir.");
   if (s.logoSet.length) console.log(`Logo seti: ${s.logoSet.join(", ")}`);
+  if (s.mascotSet.length) console.log(`Maskot seti: ${s.mascotSet.join(", ")}`);
+  if (s.iconVector) console.log(`Uygulama ikonu (vektör): ${s.iconVector}`);
 }
 
 try {

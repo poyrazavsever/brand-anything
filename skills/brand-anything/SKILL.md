@@ -100,9 +100,10 @@ only those candidates are regenerated. To redo a single one:
 ## 3. Approve
 
 `pnpm ba approve kits/<slug> logo-N` (and `mascot-N` if there is a mascot),
-with the ids the user chose. Approving the logo also writes the palette-exact
-logo set to `logo/approved/`: `logo.svg`, `logo-transparent.svg`,
-`logo-mono.svg`, `logo-reverse.svg`.
+with the ids the user chose. Approving writes a palette-exact set:
+`logo/approved/` (`logo.svg`, `logo-transparent.svg`, `logo-mono.svg`,
+`logo-reverse.svg`) and the same four in `mascot/approved/`. PNG candidates
+are traced to SVG first, locally and without credits.
 
 An approval only holds while its candidate is unchanged. If the brief changes
 in a way that regenerates the approved candidate, the approval is dropped and
