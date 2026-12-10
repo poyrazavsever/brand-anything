@@ -20,6 +20,7 @@ pnpm ba run <kit>                 # generate what the plan holds now
 pnpm ba approve <kit> <logo-N|mascot-N>
 pnpm ba print <kit>               # print-ready PDF/SVG; local, spends nothing
 pnpm ba brandbook <kit>           # the brand book PDF; local, spends nothing
+pnpm ba landing <kit>             # landing/index.html if "landing-page" is selected; local
 pnpm ba export <kit>              # the finished kit as one zip
 ```
 
@@ -127,8 +128,11 @@ in a way that regenerates the approved candidate, the approval is dropped and
    image references), so they show the real design; a mockup only reruns
    when its artwork changed.
 3. The run also writes the brand book (`brandbook/brandbook.pdf`) from what
-   the kit holds; `pnpm ba brandbook kits/<slug>` redoes it. `pnpm ba export
-   kits/<slug>` packs the finished kit, brand book included, into `<slug>-kit.zip`.
+   the kit holds; `pnpm ba brandbook kits/<slug>` redoes it. When the
+   `landing-page` application is selected it also writes `landing/index.html`
+   (one file plus `landing/assets/`, ready for any static host);
+   `pnpm ba landing kits/<slug>` redoes it. `pnpm ba export kits/<slug>`
+   packs the finished kit, brand book and landing page included, into `<slug>-kit.zip`.
 4. Finish with a short report: the kit folder and zip, the approved logo set,
    the icon, mockups and print files, total credits spent, and anything that
    failed (with the command to retry it). If the business card or letterhead

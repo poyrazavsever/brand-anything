@@ -20,7 +20,7 @@ apps/web/            Next.js 16 studio. Read apps/web/AGENTS.md: this Next.js ha
   src/components/    wizard (one question per step, see core steps.ts), generate (candidates → approval → kit)
 packages/core/       brand.json schema, question graph, catalogs, planJobs (candidates + kit phases)
 packages/providers/  Provider interface, Higgsfield CLI adapter, demo provider, runner, kit service, CLI (bin.ts)
-packages/renderers/  print templates (mm, bleed), brand book, text outlining, rasterizer, SVG/PDF/zip writers
+packages/renderers/  print templates (mm, bleed), brand book, landing page, text outlining, rasterizer, SVG/PDF/zip writers
 packages/vectorize/  PNG tracing, palette snapping, logo/mascot variants (no dependencies)
 skills/              agent skill
 kits/                generated kits (git-ignored); kits-demo/ for the demo provider

@@ -9,6 +9,8 @@ import {
   rasterizePage,
   pictureFrom,
   renderBrandbook,
+  renderLanding,
+  contrast,
   fontkitOutliner,
   markFromSvg,
   pageToSvg,
@@ -213,4 +215,29 @@ test("the brand book has its sections, sized pages and embedded pictures", () =>
   assert.match(pageToSvg(doc.pages[7]), /<image [^>]*href="data:image\/png;base64,/);
   const without = renderBrandbook({ ...assets, applications: [], contents: [] }, boxes);
   assert.equal(without.pages.length, 5, "sections without material are left out");
+});
+
+test("the landing page is self-contained, escaped, styled by the UI pick, and skips empty sections", () => {
+  const logo = `<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><circle cx="5" cy="5" r="4" fill="#FF4B3E"/></svg>`;
+  const page = (s: Partial<BrandSpec>, gallery: { name: string; src: string }[] = []) =>
+    renderLanding({ spec: { ...spec, ...s }, logoSvg: logo, logoOnDarkSvg: logo, gallery });
+  const html = page({ name: `Pati <Kahve> & "Co"`, idea: "Kedilerin de hoş karşılandığı küçük bir mahalle kahvecisi. Sabah yedide açılır." });
+  assert.match(html, /^<!DOCTYPE html>/);
+  assert.match(html, /<h1>Pati &#60;Kahve&#62; &#38; &#34;Co&#34;<\/h1>/);
+  assert.ok(!html.includes("<?xml"), "inline SVG without its prolog");
+  assert.match(html, /<svg [^>]*class="logo" aria-hidden="true"/);
+  assert.match(html, /class="lead">Kedilerin de hoş karşılandığı küçük bir mahalle kahvecisi\.</);
+  assert.ok(!html.includes('id="iletisim"') && !html.includes('id="galeri"'), "no contact details, no mockups: no sections");
+  assert.match(html, /href="#iletisim">İletişime geç/);
+
+  const full = page({ contact: { ...spec.contact, email: "a@b.co", web: "b.co" }, uiStyle: { ids: ["ui-neo-brutal"], note: "" } }, [{ name: "Kupa", src: "assets/mockup-mug.png" }]);
+  assert.match(full, /id="iletisim"/);
+  assert.match(full, /href="mailto:a@b.co"/);
+  assert.match(full, /href="https:\/\/b.co"/);
+  assert.match(full, /<img src="assets\/mockup-mug.png"/);
+  assert.match(full, /box-shadow:6px 6px 0 var\(--ink\)/, "neo-brutal hard shadow");
+
+  const dark = page({ uiStyle: { ids: ["ui-dark-pro"], note: "" } });
+  const ground = dark.match(/--bg:(#[0-9A-F]{6})/)![1];
+  assert.ok(contrast(ground, "#000000") < contrast(ground, "#FFFFFF"), "dark pro puts the page on the dark colour");
 });

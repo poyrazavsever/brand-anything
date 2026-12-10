@@ -29,7 +29,9 @@ export function guard(req: Request): Response | undefined {
   const host = req.headers.get("host") ?? "";
   if (!LOCAL_HOST.test(host)) return Response.json({ error: "Studio API yalnızca localhost'tan kullanılabilir." }, { status: 403 });
   const origin = req.headers.get("origin");
-  if (req.method !== "GET" && origin && new URL(origin).host !== host)
+  // A sandboxed page sends "null": not parseable, and never ours.
+  const originHost = origin && URL.canParse(origin) ? new URL(origin).host : undefined;
+  if (req.method !== "GET" && origin && originHost !== host)
     return Response.json({ error: "Başka bir siteden gelen istek reddedildi." }, { status: 403 });
   return undefined;
 }

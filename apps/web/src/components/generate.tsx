@@ -106,7 +106,7 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   const print = status?.print;
   const book = status?.brandbook;
   const printNeeded = !!print && print.ready && print.printable.length > 0 && !print.upToDate;
-  const bookNeeded = !!book && book.ready && !book.upToDate;
+  const bookNeeded = (!!book && book.ready && !book.upToDate) || (!!status?.landing.ready && !status.landing.upToDate);
   // Changes whenever something the local files are made from changes, so a stale render is retried once per change.
   const printKey =
     (printNeeded || bookNeeded) && !running
@@ -329,6 +329,7 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
         </AnimatePresence>
       </Section>
 
+
       {status.iconVector && (
         <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-signal">
           Uygulama ikonu, vektör (SVG) ↓
@@ -375,6 +376,12 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
           }
         >
           <Brandbook book={status.brandbook} slug={status.slug} waiting={printing && bookNeeded} />
+        </Section>
+      )}
+
+      {!pending.length && status.landing.ready && (
+        <Section title="Landing page" hint="Tek dosyalık site: paletin, fontların, UI stilin ve mockup'larınla. Klasörü herhangi bir statik sunucuya yükleyebilirsin.">
+          <Landing html={status.landing.html} slug={status.slug} waiting={printing && bookNeeded} version={status.jobs.map((j) => j.record?.updatedAt).join()} />
         </Section>
       )}
 
@@ -520,6 +527,38 @@ function PrintCard({
         )}
       </div>
     </motion.div>
+  );
+}
+
+/** The landing page in a sandboxed frame, at desktop or phone width. */
+function Landing({ html, slug, waiting, version }: { html?: string; slug: string; waiting: boolean; version: string }) {
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  if (!html) return <div className="shimmer grid h-64 place-items-center rounded-3xl border border-line text-sm text-graphite">Hazırlanıyor…</div>;
+  const src = `/api/kits/${slug}/files/${html}?v=${encodeURIComponent(version.length + (waiting ? "w" : ""))}`;
+  return (
+    <div className={waiting ? "opacity-50" : ""}>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex rounded-full bg-white p-1 text-sm font-semibold ring-1 ring-line">
+          {(["desktop", "mobile"] as const).map((d) => (
+            <button key={d} type="button" onClick={() => setDevice(d)} className={`relative rounded-full px-4 py-1.5 ${device === d ? "text-paper" : ""}`}>
+              {device === d && <motion.span layoutId="landing-device" className="absolute inset-0 rounded-full bg-ink" transition={pop} />}
+              <span className="relative">{d === "desktop" ? "Masaüstü" : "Mobil"}</span>
+            </button>
+          ))}
+        </div>
+        <a href={src} target="_blank" rel="noreferrer" className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-line hover:bg-white">
+          Yeni sekmede aç ↗
+        </a>
+      </div>
+      <motion.div
+        layout
+        transition={pop}
+        className="mx-auto overflow-hidden rounded-3xl border border-line bg-white shadow-[0_24px_50px_-30px_rgb(17_17_17/0.5)]"
+        style={{ maxWidth: device === "desktop" ? "100%" : 390 }}
+      >
+        <iframe key={src} src={src} title="Landing page önizlemesi" sandbox="allow-scripts allow-same-origin allow-popups allow-top-navigation-by-user-activation" className="block h-[640px] w-full" />
+      </motion.div>
+    </div>
   );
 }
 

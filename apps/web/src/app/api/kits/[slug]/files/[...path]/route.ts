@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, relative, resolve, sep } from "node:path";
 import { connection } from "next/server";
+import { LANDING_SCRIPT } from "@brand-anything/providers";
 import { guard, kitDir, validSlug } from "@/lib/kits";
 
 const TYPES: Record<string, string> = {
@@ -11,9 +13,26 @@ const TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".json": "application/json",
   ".pdf": "application/pdf",
+  ".html": "text/html; charset=utf-8",
 };
 
-/** GET → a generated file from the kit folder (images, PDF and json only). */
+// Generated markup is untrusted: SVGs never run script. The landing page runs
+// exactly one script, the template's own (allowed by its hash: no other inline
+// script or handler runs), may not fetch, post forms or be framed elsewhere,
+// and loads only its own images and Google Fonts.
+const LOCKED = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+const PAGE = [
+  "default-src 'none'",
+  "img-src 'self' data:",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
+  `script-src 'sha256-${createHash("sha256").update(LANDING_SCRIPT).digest("base64")}'`,
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+/** GET → a generated file from the kit folder (images, PDF, json and the landing page). */
 export async function GET(req: Request, ctx: RouteContext<"/api/kits/[slug]/files/[...path]">) {
   await connection();
   const denied = guard(req);
@@ -31,8 +50,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/kits/[slug]/file
         "content-type": type,
         "cache-control": "no-cache",
         etag: `"${info.size}-${info.mtimeMs}"`,
-        // Generated SVGs are untrusted markup: never let them run script.
-        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "content-security-policy": type.startsWith("text/html") ? PAGE : LOCKED,
       },
     });
   } catch {

@@ -5,6 +5,7 @@ export { TEMPLATES, PRINTABLE, renderPrintDocs, fontsFor, contrast, type BrandAs
 export { rasterizePage, pageToPng } from "./raster";
 export { pictureFrom } from "./picture";
 export { renderBrandbook, type BrandbookAssets } from "./brandbook";
+export { LANDING_SCRIPT, renderLanding, type LandingInput } from "./landing";
 export { pageToSvg } from "./svg";
 export { pagesToPdf, pathOps } from "./pdf";
 export { zip, crc32, type ZipEntry } from "./zip";
