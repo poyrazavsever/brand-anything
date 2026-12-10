@@ -57,3 +57,19 @@ body {
 .tile-shadow {
   filter: drop-shadow(0 6px 14px rgb(17 17 17 / 0.18)) drop-shadow(0 0 1px rgb(17 17 17 / 0.35));
 }
+
+/* Placeholder sweep for tiles that are waiting on a generation. */
+.shimmer {
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.7) 50%, transparent 70%) 0 0 / 250% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+  }
+}

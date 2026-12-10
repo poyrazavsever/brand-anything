@@ -26,7 +26,7 @@ import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/rea
 import { GenerateStep } from "./generate";
 import { AxisArt, ProductTypeArt } from "./illustrations";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
-import { brandLook } from "./previews";
+import { Preview, brandLook } from "./previews";
 import { RefCard } from "./ref-card";
 
 const STORAGE_KEY = "brand-anything:spec";
@@ -134,7 +134,7 @@ export function Wizard() {
 
   const go = (to: number) => {
     // pre-select applications the first time the user reaches that step
-    if (STEPS[to]?.kind === "applications") {
+    if (to >= indexOf("applications")) {
       setSpec((s) => (s.applications.length ? s : { ...s, applications: defaultApplications(s.productType) }));
     }
     const clamped = Math.max(0, Math.min(STEPS.length - 1, to));
@@ -160,7 +160,7 @@ export function Wizard() {
     <MotionConfig reducedMotion="user">
       <div className="mx-auto w-full max-w-6xl px-6 pb-32">
         {/* the chosen display font, for previews drawn with the user's brand */}
-        {displayFont && <link rel="stylesheet" href={fontHref([displayFont])} />}
+        {displayFont && <link rel="stylesheet" href={fontHref([displayFont, spec.typography.body?.family ?? displayFont])} />}
         <Progress step={step} furthest={furthest} onJump={(i) => i <= furthest && go(i)} />
 
         <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -238,7 +238,7 @@ export function Wizard() {
                 whileTap={{ scale: 0.95 }}
                 className="shrink-0 rounded-full bg-ink px-6 py-2.5 font-semibold text-paper transition-colors hover:bg-graphite disabled:opacity-30"
               >
-                {emptyOptional || (def.kind === "references" && tray.length === 0) ? "Geç →" : "Devam →"}
+                {def.kind === "review" ? "Üretime geç →" : emptyOptional || (def.kind === "references" && tray.length === 0) ? "Geç →" : "Devam →"}
               </motion.button>
             )}
           </div>
@@ -350,7 +350,7 @@ function ProductTypeStep({ spec, onPick }: { spec: BrandSpec; onPick: (id: Brand
                 className="block w-[78%]"
                 variants={{ hover: { y: -4, rotate: -3, scale: 1.06 } }}
                 animate={on ? { rotate: [0, -6, 5, 0], scale: [1, 1.1, 1] } : {}}
-                transition={{ type: "spring", stiffness: 300, damping: 14 }}
+                transition={{ duration: 0.45, ease: "easeOut" }}
               >
                 <ProductTypeArt id={t.id} className="w-full" />
               </motion.span>
@@ -645,34 +645,43 @@ function ApplicationsStep({ spec, update }: StepProps) {
   );
 }
 
-/** Human-readable answer of a step, for the review list. */
-function answer(step: StepDef, spec: BrandSpec): string {
-  switch (step.kind) {
-    case "text":
-      return spec[step.field!].trim() || "—";
-    case "product-type":
-      return PRODUCT_TYPES.find((t) => t.id === spec.productType)?.label ?? "—";
-    case "axis": {
-      return axisLabel(step.axis!, spec.axes[step.axis!]);
-    }
-    case "references": {
-      const pick = spec[PICK_KEY[step.id]] as Pick;
-      const titles = referencesFor(step.category!).filter((r) => pick.ids.includes(r.id)).map((r) => r.title);
-      return [titles.join(", ") || "—", pick.note && `“${pick.note}”`].filter(Boolean).join(" · ");
-    }
-    case "palette":
-      return spec.palette.colors.map((c) => c.name).join(", ") || "—";
-    case "typography":
-      return spec.typography.display ? `${spec.typography.display.family} + ${spec.typography.body?.family}` : "—";
-    case "applications":
-      return `${spec.applications.length} öğe`;
-    default:
-      return "";
-  }
+/** A bento card on the review board, with an edit link back to its step. */
+function BoardCard({ title, edit, onEdit, className = "", style, children }: {
+  title: string;
+  edit?: string;
+  onEdit: (stepId: string) => void;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.section
+      variants={itemVariants}
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-white p-5 ${className}`}
+      style={style}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] uppercase tracking-[0.16em] opacity-60">{title}</p>
+        {edit && (
+          <button
+            type="button"
+            onClick={() => onEdit(edit)}
+            className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-signal opacity-70 ring-1 ring-line transition hover:opacity-100 group-hover:opacity-100"
+          >
+            Düzenle
+          </button>
+        )}
+      </div>
+      {children}
+    </motion.section>
+  );
 }
 
 function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string) => void }) {
   const jobs = useMemo(() => planJobs(spec), [spec]);
+  const brand = brandLook(spec);
+  const body = spec.typography.body ? `'${spec.typography.body.family}', var(--font-sans)` : "var(--font-sans)";
+  const product = PRODUCT_TYPES.find((t) => t.id === spec.productType);
   const download = () => {
     const blob = new Blob([JSON.stringify(spec, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
@@ -680,62 +689,143 @@ function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string
     a.download = "brand.json";
     a.click();
   };
+  const picks = STEPS.filter((st) => st.kind === "references" && st.category).flatMap((st) => {
+    const pick = spec[PICK_KEY[st.id]] as Pick;
+    return referencesFor(st.category!)
+      .filter((c) => pick.ids.includes(c.id))
+      .map((card) => ({ step: st, card }));
+  });
+  const candidates = jobs.filter((j) => j.phase === "candidates");
+  const logos = candidates.filter((j) => j.stage === "logo").length;
+  const mascots = candidates.filter((j) => j.stage === "mascot").length;
+  const groups = Object.entries(GROUP_LABELS)
+    .map(([g, label]) => ({ label, n: APPLICATIONS.filter((a) => a.group === g && spec.applications.includes(a.id)).length }))
+    .filter((g) => g.n > 0);
+
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-      <div className="rounded-3xl border border-line bg-white p-6">
-        <p className="font-display text-3xl font-extrabold">{spec.name || "İsimsiz marka"}</p>
-        <p className="mt-2 text-graphite">{spec.idea}</p>
-        <div className="mt-5 flex h-12 overflow-hidden rounded-xl">
-          {spec.palette.colors.map((c) => (
-            <span key={c.hex} className="flex-1" style={{ background: c.hex }} />
+    <StaggerGrid className="grid gap-4 md:grid-cols-6">
+      {/* hero: the brand in its own colours and type */}
+      <BoardCard title="Marka" edit="name" onEdit={onEdit} className="md:col-span-4 md:row-span-2" style={{ background: brand.bg, color: brand.fg, borderColor: "transparent" }}>
+        <div className="flex min-h-56 flex-1 flex-col justify-between gap-6 md:min-h-64">
+          <div>
+            <p className="mt-4 text-5xl leading-[0.95] md:text-6xl" style={{ fontFamily: brand.font, fontWeight: spec.typography.display?.weight ?? 800 }}>
+              {brand.name}
+            </p>
+            {spec.idea && (
+              <p className="mt-4 max-w-md text-base opacity-80" style={{ fontFamily: body }}>
+                {spec.idea}
+              </p>
+            )}
+          </div>
+          <div className="flex items-end justify-between gap-4">
+            <div className="flex flex-wrap gap-2 text-sm" style={{ fontFamily: body }}>
+              {product && <span className="rounded-full px-3 py-1" style={{ background: brand.primary, color: brand.bg }}>{product.label}</span>}
+              {spec.audience && <span className="rounded-full px-3 py-1 ring-1" style={{ borderColor: brand.fg }}>{spec.audience}</span>}
+            </div>
+            {spec.productType && <ProductTypeArt id={spec.productType} className="w-28 shrink-0 md:w-36" />}
+          </div>
+        </div>
+      </BoardCard>
+
+      <BoardCard title="Palet" edit="palette" onEdit={onEdit} className="md:col-span-2">
+        {spec.palette.colors.length ? (
+          <div className="mt-3 grid gap-1.5">
+            {spec.palette.colors.map((c) => (
+              <div key={c.hex} className="flex items-center gap-3">
+                <span className="h-8 w-8 shrink-0 rounded-lg ring-1 ring-black/10" style={{ background: c.hex }} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.name}</span>
+                <span className="font-mono text-xs text-graphite">{c.hex}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-graphite">Henüz seçilmedi.</p>
+        )}
+      </BoardCard>
+
+      <BoardCard title="Tipografi" edit="typography" onEdit={onEdit} className="md:col-span-2">
+        {spec.typography.display ? (
+          <>
+            <p className="mt-3 text-5xl leading-none" style={{ fontFamily: brand.font, fontWeight: spec.typography.display.weight }}>
+              Aa Ğğ
+            </p>
+            <p className="mt-3 text-sm" style={{ fontFamily: body }}>
+              {spec.typography.display.family} + {spec.typography.body?.family}
+            </p>
+          </>
+        ) : (
+          <p className="mt-3 text-sm text-graphite">Henüz seçilmedi.</p>
+        )}
+      </BoardCard>
+
+      <BoardCard title="Kişilik" onEdit={onEdit} className="md:col-span-3">
+        <div className="mt-3 grid gap-3">
+          {AXES.map((a) => {
+            const v = spec.axes[a.key];
+            return (
+              <button key={a.key} type="button" onClick={() => onEdit(`axis-${a.key}`)} className="group/axis text-left">
+                <div className="flex justify-between text-xs text-graphite">
+                  <span>{a.left}</span>
+                  <span className="font-semibold text-ink">{axisLabel(a.key, v)}</span>
+                  <span>{a.right}</span>
+                </div>
+                <span className="relative mt-1.5 block h-2 rounded-full bg-line">
+                  <motion.span
+                    className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-signal ring-4 ring-white transition-transform group-hover/axis:scale-125"
+                    initial={{ left: "50%" }}
+                    animate={{ left: `${v}%` }}
+                    transition={{ type: "spring", stiffness: 120, damping: 16, delay: 0.3 }}
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </BoardCard>
+
+      <BoardCard title="Görsel dil" onEdit={onEdit} className="md:col-span-3">
+        {picks.length ? (
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
+            {picks.map(({ step, card }) => (
+              <button key={card.id} type="button" onClick={() => onEdit(step.id)} className="group/pick text-left" title={`${step.title}: ${card.title}`}>
+                <span className="block overflow-hidden rounded-xl transition-transform group-hover/pick:-translate-y-0.5">
+                  <Preview card={card} brand={brand} />
+                </span>
+                <span className="mt-1 block truncate text-[11px] text-graphite">{step.title}</span>
+                <span className="block truncate text-xs font-semibold">{card.title}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-graphite">Henüz bir şey seçmedin.</p>
+        )}
+      </BoardCard>
+
+      <BoardCard title="Kit" edit="applications" onEdit={onEdit} className="md:col-span-4">
+        <p className="mt-3 font-display text-3xl font-extrabold">{spec.applications.length} uygulama</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {groups.map((g) => (
+            <span key={g.label} className="rounded-full bg-paper px-3 py-1 text-sm">
+              {g.label} <b>{g.n}</b>
+            </span>
           ))}
         </div>
-        <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          <dt className="text-graphite">Tipografi</dt>
-          <dd>{spec.typography.display ? `${spec.typography.display.family} + ${spec.typography.body?.family}` : "—"}</dd>
-          <dt className="text-graphite">Uygulamalar</dt>
-          <dd>{spec.applications.length} öğe</dd>
-          <dt className="text-graphite">İlk üretim</dt>
-          <dd>{jobs.length} aday (logo{jobs.some((j) => j.stage === "mascot") ? " + maskot" : ""})</dd>
-        </dl>
-        <button type="button" onClick={download} className="mt-6 rounded-full bg-signal px-6 py-3 font-semibold text-ink">
+      </BoardCard>
+
+      <BoardCard title="Sırada" onEdit={onEdit} className="md:col-span-2" style={{ background: "var(--ink)", color: "var(--paper)", borderColor: "transparent" }}>
+        <p className="mt-3 text-lg leading-snug">
+          Önce <b>{logos} logo</b>
+          {mascots ? (
+            <>
+              {" "}ve <b>{mascots} maskot</b>
+            </>
+          ) : null}{" "}
+          adayı üretilecek. Seçtiğin logo ile kitin tamamlanır.
+        </p>
+        <button type="button" onClick={download} className="mt-4 text-sm font-semibold text-signal underline-offset-4 hover:underline">
           brand.json indir
         </button>
-        <p className="mt-4 text-sm text-graphite">
-          Bu dosya üretim hattının girdisi. Bir sonraki adımda buradan üretebilir ya da terminalde{" "}
-          <code className="rounded bg-paper px-1.5 py-0.5 text-xs">pnpm ba run brand.json</code> ile devam edebilirsin.
-        </p>
-      </div>
-      <div>
-        <p className="text-xs uppercase tracking-[0.16em] text-graphite">Cevapların</p>
-        <ul className="mt-3 divide-y divide-line rounded-3xl border border-line bg-white">
-          {STEPS.filter((st) => st.kind !== "review" && st.kind !== "generate").map((st) => (
-            <li key={st.id} className="flex items-start justify-between gap-4 px-5 py-3">
-              <div className="min-w-0">
-                <p className="text-xs text-graphite">{st.title}</p>
-                <p className="mt-0.5 line-clamp-2 text-sm">{answer(st, spec)}</p>
-              </div>
-              <button type="button" onClick={() => onEdit(st.id)} className="shrink-0 text-sm font-semibold text-signal">
-                Düzenle
-              </button>
-            </li>
-          ))}
-        </ul>
-        <details className="mt-6">
-          <summary className="cursor-pointer text-xs uppercase tracking-[0.16em] text-graphite">Üretim planı · önce adaylar, seçimden sonra kit</summary>
-          <ul className="mt-3 grid gap-2">
-            {jobs.map((j) => (
-              <li key={j.id} className="rounded-2xl border border-line bg-white/70 p-4">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold">{j.id}</span>
-                  <span className="rounded-full bg-paper px-2.5 py-0.5 font-mono text-xs">{j.model}</span>
-                </div>
-                <p className="mt-2 line-clamp-2 text-sm text-graphite">{j.prompt}</p>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </div>
-    </div>
+      </BoardCard>
+    </StaggerGrid>
   );
 }
