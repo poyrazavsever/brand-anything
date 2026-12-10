@@ -182,3 +182,9 @@ test("reference image jobs: one per card, English prompts with the card's palett
   assert.ok(referenceImageJobs({ categories: ["mascot"] }).every((j) => j.id.startsWith("ms-")));
   assert.throws(() => referenceImageJobs({ ids: ["nope"] }), /Bilinmeyen/);
 });
+
+test("dropped applications are removed from older brand.json files", () => {
+  const old = BrandSpecSchema.parse({ ...spec(), applications: ["mug", "landing-page"] });
+  assert.deepEqual(old.applications, ["mug"]);
+  assert.ok(!APPLICATIONS.some((a) => a.id === "landing-page"));
+});

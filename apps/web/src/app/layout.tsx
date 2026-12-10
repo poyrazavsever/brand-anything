@@ -30,7 +30,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Brand Anything — idea in, brand kit out",
   description:
-    "Describe your idea, choose from hundreds of references, and get a print-ready brand kit: logo, palette, type, mascot, app icon, mockups and a landing page.",
+    "Describe your idea, choose from hundreds of references, and get a print-ready brand kit: logo, palette, type, mascot, app icon, mockups and a brand book.",
   icons: { icon: "/brand/mark.svg" },
 };
 

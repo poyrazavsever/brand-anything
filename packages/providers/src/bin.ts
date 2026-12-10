@@ -9,7 +9,6 @@
  *   approve <kit> <logo-2|mascot-1>           pick a candidate; unlocks the kit phase
  *   print   <kit>                              print-ready PDF/SVG from the approved logo (local, free)
  *   brandbook <kit>                            the brand book PDF from what the kit holds (local, free)
- *   landing <kit>                              landing/index.html, when the landing page is selected (local, free)
  *   export  <kit> [--out file.zip]             the finished kit as one zip
  *
  * --demo uses a placeholder provider that spends nothing (use a separate --kits folder).
@@ -40,7 +39,7 @@ import {
 import { DemoProvider } from "./demo";
 import { PROVIDER_LABELS, PROVIDER_UNITS, createProvider, providerName } from "./select";
 import { runReferenceImages } from "./refs";
-import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderLandingFile, renderPrint, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 
 // `pnpm ba …` runs inside packages/providers; resolve paths from where the user typed it.
 if (process.env.INIT_CWD) process.chdir(process.env.INIT_CWD);
@@ -55,7 +54,6 @@ const USAGE = `Kullanım:
   brand-anything approve <kit> <aday-id>      (ör. logo-2, mascot-1)
   brand-anything print   <kit>                baskıya hazır PDF/SVG (yerel, kredi harcamaz)
   brand-anything brandbook <kit>              marka kılavuzu PDF (yerel, kredi harcamaz)
-  brand-anything landing <kit>                landing page (landing/index.html, yerel)
   brand-anything export  <kit> [--out kit.zip] kitin tamamı tek zip
   brand-anything refs    [--only id,id] [--category style-universe,mascot,…] [--dry-run] [--force]
                          referans kartlarına görsel üretir (bakımcılar için; apps/web/public/refs)`;
@@ -178,8 +176,6 @@ async function printStatus(dir: string) {
         ? `Marka kılavuzu: ${s.brandbook.pdf} (${s.brandbook.pages.length} sayfa)`
         : `Marka kılavuzu güncel değil: brand-anything brandbook ${dir}`,
     );
-  if (s.landing.ready)
-    console.log(s.landing.html && s.landing.upToDate ? `Landing page: ${s.landing.html}` : `Landing page güncel değil: brand-anything landing ${dir}`);
 }
 
 try {
@@ -231,10 +227,6 @@ try {
     const dir = await resolveKit(target);
     const book = await renderBrandbookFile(dir);
     console.log(`Marka kılavuzu: ${join(dir, book.pdf!)} (${book.pages.length} sayfa)`);
-  } else if (command === "landing") {
-    const dir = await resolveKit(target);
-    const page = await renderLandingFile(dir);
-    console.log(`Landing page: ${join(dir, page.html!)}`);
   } else if (command === "refs") {
     const name = values.demo ? "demo" : providerName(values.provider);
     const unit = PROVIDER_UNITS[name];

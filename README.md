@@ -8,7 +8,7 @@
 <p align="center">
   <b>Idea in, brand kit out.</b><br/>
   An open-source, agent-native brand kit orchestrator. Describe your product, pick from hundreds of references,<br/>
-  and get a coherent identity with print-ready files: logo, palette, type, mascot, app icon, UI kit, mockups and a landing page.
+  and get a coherent identity with print-ready files: logo, palette, type, mascot, app icon, UI kit, mockups and a brand book.
 </p>
 
 <p align="center">
@@ -61,7 +61,7 @@ Every reference step also takes a free-text note and your own reference links. F
 | SVG logo, lockups, mono and reverse versions | **Merch:** mug, thermos, tote and paper bags, keychain, stickers, pins, pen, phone case, wall clock |
 | Mascot and pose set | **Packaging:** box dieline, label, bottle, coffee cup, pouch, gift tag |
 | App icon set (iOS, Android, favicon) | **Print:** A3/A2 posters, flyer, roll-up, booklet, book cover |
-| UI kit: design tokens and component preview | **Digital:** landing page, social templates, OG image, slide deck |
+| UI kit: design tokens and component preview | **Digital:** social templates, OG image, slide deck |
 | Brandbook (PPTX/PDF) | **Signage:** storefront, wayfinding, vehicle wrap |
 
 Every application comes in two forms:
@@ -79,12 +79,12 @@ flowchart LR
   S --> P[planJobs]
   P --> R[Provider adapters<br/>Higgsfield · fal · Replicate]
   R --> V[Vectorize<br/>trace · snap to palette · variants]
-  V --> T[Deterministic renderers<br/>print templates · landing page · brandbook]
+  V --> T[Deterministic renderers<br/>print templates · brandbook]
   T --> K[/kit/ folder/]
 ```
 
 - **One spec, three ways in.** The web studio, the CLI and the agent skill all read and write the same `brand.json`. You can start in the browser and finish in Claude Code.
-- **Models only where they're needed.** Logo candidates use Recraft vector. Mascots and app icons use GPT Image. Photographic mockups use Seedream. Palettes, type specimens, print templates and the landing page are rendered locally from code, so copy and measurements are always exact.
+- **Models only where they're needed.** Logo candidates use Recraft vector. Mascots and app icons use GPT Image. Photographic mockups use Seedream. Palettes, type specimens, print templates and the brand book are rendered locally from code, so copy and measurements are always exact.
 - **Vectorize pipeline.** Raster output is traced to SVG, every color is snapped to the approved palette, and the result is simplified into mono, reverse and icon variants.
 - **Approvals persist.** Logo and mascot are approved separately; the kit is built on the approved picks. Changing one regenerates only what depends on it.
 
@@ -131,7 +131,6 @@ pnpm ba status kits/<name>
 pnpm ba run kits/<name> --only mockup-mug --force   # redo one item
 pnpm ba print kits/<name>            # print-ready PDF/SVG (local, no credits)
 pnpm ba brandbook kits/<name>        # the brand book PDF (local, no credits)
-pnpm ba landing kits/<name>          # landing/index.html, when the landing page is selected (local)
 pnpm ba export kits/<name>           # the finished kit as <name>-kit.zip
 ```
 
@@ -145,7 +144,7 @@ packages/core/            brand.json schema · question graph · reference libra
                           application catalog · palette & type options · planJobs (candidates + kit)
 packages/providers/       provider interface · Higgsfield CLI, fal and Replicate adapters · demo provider
                           runner · kit service · CLI (`pnpm ba`)
-packages/renderers/       print templates · brand book · landing page · outlined type (fontkit) · rasterizer · SVG, PDF and zip writers
+packages/renderers/       print templates · brand book · outlined type (fontkit) · rasterizer · SVG, PDF and zip writers
 packages/vectorize/       PNG decoding and tracing · palette snapping · transparent, layer-aware mono and reverse variants
 skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
@@ -163,9 +162,9 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 2 · Generation:** Higgsfield adapter, candidates → approval → kit, SVG palette snapping and logo variants, studio generate step, CLI, agent skill
 - [x] **Phase 2.5 · Vectors:** PNG mascots and app icons traced to palette-exact SVG, layer-aware one-color variant, a mascot set beside the logo set
 - [x] **Phase 3 · Print:** business card, letterhead, A3/A2 poster, A5 flyer, tee, tote and mug templates → PDF (trim/bleed boxes, crop marks, outlined type) and SVG; the whole kit as one zip
-- [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~landing page~~ (one self-contained HTML file styled by the palette, fonts and UI style, with the mockups and contact details), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
+- [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
 - [x] **Phase 5 · Agents:** ~~a much bigger reference library~~ (98 cards with original code-drawn previews: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles, 14 UI styles; search and tag filters), ~~more providers~~ (fal and Replicate next to Higgsfield; CLI and skills landed in Phase 2)
-- [x] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, landing page, zip), ~~motion~~, ~~real reference imagery~~ (97 generated previews, 3.5 MB of WebP, made with `pnpm ba refs`; a card without one falls back to its code-drawn preview)
+- [x] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, zip), ~~motion~~, ~~real reference imagery~~ (97 generated previews, 3.5 MB of WebP, made with `pnpm ba refs`; a card without one falls back to its code-drawn preview)
 
 ## Our own brand
 

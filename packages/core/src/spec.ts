@@ -50,6 +50,9 @@ export const ContactSchema = z.object({
   address: z.string().default(""),
 });
 
+/** Applications that were dropped; older brand.json files still list them. */
+export const REMOVED_APPLICATIONS = ["landing-page"];
+
 export const BrandSpecSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1),
@@ -65,7 +68,10 @@ export const BrandSpecSchema = z.object({
   mascot: PickSchema,
   appIcon: PickSchema,
   uiStyle: PickSchema,
-  applications: z.array(z.string()).default([]),
+  applications: z
+    .array(z.string())
+    .default([])
+    .transform((ids) => ids.filter((id) => !REMOVED_APPLICATIONS.includes(id))),
   contact: ContactSchema.default({ person: "", role: "", email: "", phone: "", web: "", address: "" }),
   /** Candidate job ids the user picked, e.g. { logo: "logo-2" }. The kit phase builds on these. */
   approvals: z.object({ logo: z.string().optional(), mascot: z.string().optional() }).default({}),

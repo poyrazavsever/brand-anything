@@ -36,7 +36,6 @@ import {
   pagesToPdf,
   pictureFrom,
   renderBrandbook,
-  renderLanding,
   renderPrintDocs,
   zip,
   type Outliner,
@@ -95,17 +94,6 @@ export interface KitStatus {
   iconVector?: string;
   print: PrintStatus;
   brandbook: BrandbookStatus;
-  landing: LandingStatus;
-}
-
-export interface LandingStatus {
-  /** "landing-page" is among the selected applications. */
-  wanted: boolean;
-  /** Wanted and the logo is approved. */
-  ready: boolean;
-  /** landing/index.html once rendered. */
-  html?: string;
-  upToDate: boolean;
 }
 
 export interface BrandbookStatus {
@@ -211,7 +199,6 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
   const iconVector = icon?.status === "completed" && !icon.file?.endsWith(".svg") && present(ICON_VECTOR) ? ICON_VECTOR : undefined;
   const print = await printStatus(kitDir, spec);
   const brandbook = await brandbookStatus(kitDir, spec, state, print);
-  const landing = await landingStatus(kitDir, spec, state, print);
   return {
     slug,
     spec,
@@ -222,7 +209,6 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
     iconVector,
     print,
     brandbook,
-    landing,
   };
 }
 
@@ -496,66 +482,6 @@ export async function renderLocal(kitDir: string, opts: { outliner?: Outliner; b
     s = (await kitStatus(kitDir, ""))!;
   }
   if (opts.brandbook && s.brandbook.ready && !s.brandbook.upToDate) await renderBrandbookFile(kitDir, opts);
-  if (opts.brandbook && s.landing.ready && !s.landing.upToDate) await renderLandingFile(kitDir);
-}
-
-// ── Landing page ─────────────────────────────────────────────────────────
-
-const LANDING_DIR = "landing";
-const LANDING_MANIFEST = "landing/manifest.json";
-
-function landingHash(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus): string {
-  const base = brandbookInputs(kitDir, spec, state, print).hash;
-  return createHash("sha1").update(JSON.stringify({ v: 1, base, ui: spec.uiStyle.ids, contact: spec.contact, type: spec.productType })).digest("hex").slice(0, 16);
-}
-
-async function landingStatus(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus): Promise<LandingStatus> {
-  const wanted = spec.applications.includes("landing-page");
-  const ready = wanted && print.ready;
-  const file = join(/*turbopackIgnore: true*/ kitDir, LANDING_MANIFEST);
-  const manifest = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as { hash: string; html: string }) : undefined;
-  if (!ready || !manifest) return { wanted, ready, upToDate: false };
-  return { wanted, ready, html: manifest.html, upToDate: manifest.hash === landingHash(kitDir, spec, state, print) };
-}
-
-/**
- * Writes landing/index.html (self-contained: inline CSS and SVG) with the
- * mockups and the app icon copied to landing/assets/. Local and free.
- */
-export async function renderLandingFile(kitDir: string): Promise<LandingStatus> {
-  const status = await kitStatus(kitDir, "");
-  if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
-  if (!status.landing.wanted) throw new Error("Landing page uygulamalar arasında seçili değil");
-  if (!status.landing.ready) throw new Error("Landing page için önce logoyu onayla");
-  const { spec } = status;
-  const state = await readState(kitDir);
-  const inputs = brandbookInputs(kitDir, spec, state, status.print);
-  const read = (f: string) => readFile(join(kitDir, f), "utf8");
-  const dir = join(kitDir, LANDING_DIR);
-  await rm(dir, { recursive: true, force: true });
-  await mkdir(join(dir, "assets"), { recursive: true });
-  const copy = async (from: string, name: string) => {
-    const to = `assets/${name}${extname(from)}`;
-    await writeFile(join(dir, to), await readFile(join(kitDir, from)));
-    return to;
-  };
-  // Mockups only: the flat print designs stand in for them in the book, but a site shows the real thing.
-  const gallery: { name: string; src: string }[] = [];
-  for (const a of inputs.apps) if (a.file.startsWith("mockup/")) gallery.push({ name: a.name, src: await copy(a.file, basename(a.file, extname(a.file))) });
-  const iconRaster = state?.jobs["app-icon"]?.status === "completed" ? state.jobs["app-icon"].file : undefined;
-  const iconFile = inputs.present(ICON_VECTOR) ? ICON_VECTOR : inputs.present(iconRaster) ? iconRaster : undefined;
-  const html = renderLanding({
-    spec,
-    logoSvg: await read(inputs.files.logo!),
-    logoOnDarkSvg: stripBackground(await read(inputs.files.logoReverse!)),
-    mascotSvg: inputs.present(inputs.files.mascot) ? await read(inputs.files.mascot!) : undefined,
-    icon: iconFile ? await copy(iconFile, "icon") : undefined,
-    gallery,
-  });
-  const page = `${LANDING_DIR}/index.html`;
-  await writeFile(join(kitDir, page), html);
-  await writeFileAtomic(join(kitDir, LANDING_MANIFEST), JSON.stringify({ hash: landingHash(kitDir, spec, state, status.print), html: page }, null, 2) + "\n");
-  return { wanted: true, ready: true, html: page, upToDate: true };
 }
 
 async function walk(dir: string): Promise<string[]> {
@@ -578,12 +504,12 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
   const status = await kitStatus(kitDir, slug);
   if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
   const { spec } = status;
-  const include = ["brandbook", "landing", "logo/approved", "mascot/approved", "app-icon", "mockup", "print", "fonts"];
+  const include = ["brandbook", "logo/approved", "mascot/approved", "app-icon", "mockup", "print", "fonts"];
   const files = (await Promise.all(include.map((d) => walk(join(kitDir, d))))).flat().sort();
   const entries = await Promise.all(
     files
       .map((f) => relative(kitDir, f).split(sep).join("/"))
-      .filter((f) => ![PRINT_MANIFEST, BRANDBOOK_MANIFEST, LANDING_MANIFEST].includes(f) && !f.startsWith("brandbook/page-"))
+      .filter((f) => ![PRINT_MANIFEST, BRANDBOOK_MANIFEST].includes(f) && !f.startsWith("brandbook/page-"))
       .map(async (f) => ({ name: `${slug}/${f}`, data: await readFile(join(kitDir, f)) })),
   );
   const vars = spec.palette.colors.map((c) => `  --${c.role}: ${c.hex}; /* ${c.name} */`).join("\n");
@@ -597,7 +523,6 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
     `Yazı tipleri: ${type.join(" + ") || "—"}`,
     "",
     "brandbook/         marka kılavuzu (PDF)",
-    "landing/           landing page: index.html'i bir tarayıcıda aç ya da klasörü bir statik sunucuya yükle",
     "logo/approved/     logo: ana, şeffaf, tek renk, ters (SVG, palete birebir)",
     "mascot/approved/   maskot, aynı dört varyant",
     "app-icon/          uygulama ikonu",

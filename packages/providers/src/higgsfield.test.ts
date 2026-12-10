@@ -14,7 +14,7 @@ function fullSpec(): BrandSpec {
     logoType: { ids: ["lt-symbol", "lt-wordmark", "lt-mascot", "lt-emblem"], note: "" },
     mascot: { ids: ["ms-animal"], note: "" },
     appIcon: { ids: ["ai-flat"], note: "" },
-    applications: ["business-card", "tshirt", "mug", "coffee-cup", "landing-page"],
+    applications: ["business-card", "tshirt", "mug", "coffee-cup"],
     approvals: { logo: "logo-2", mascot: "mascot-1" },
   };
 }

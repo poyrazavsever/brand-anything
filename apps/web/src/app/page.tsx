@@ -33,7 +33,7 @@ export default function Home() {
               </h1>
               <p className="mt-6 max-w-xl text-lg text-stock">
                 Yüzlerce referans arasından seç; logo, palet, tipografi, maskot, uygulama ikonu, baskıya hazır
-                kartvizitten tişörte kadar mockup&apos;lar ve bir landing page al. Claude Code, Codex ve Antigravity ile
+                kartvizitten tişörte kadar mockup&apos;lar ve bir marka kılavuzu al. Claude Code, Codex ve Antigravity ile
                 çalışır.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">

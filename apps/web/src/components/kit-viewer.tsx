@@ -221,11 +221,10 @@ export function KitViewer() {
       .then(async (k) => {
         if (!live) return;
         setKit(k);
-        // Print files, the book and the landing page are local and free: bring stale ones up to date.
+        // Print files and the brand book are local and free: bring stale ones up to date.
         const stale =
           (k.print.ready && k.print.printable.length > 0 && !k.print.upToDate) ||
-          (k.brandbook.ready && !k.brandbook.upToDate) ||
-          (k.landing.ready && !k.landing.upToDate);
+          (k.brandbook.ready && !k.brandbook.upToDate);
         if (!stale) return;
         setRendering(true);
         const res = await fetch(`/api/kits/${slug}/print`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
@@ -373,7 +372,7 @@ export function KitViewer() {
       </section>
 
       <div className="mx-auto max-w-6xl space-y-24 px-6 py-20">
-        {rendering && <p className="shimmer rounded-2xl border border-line px-5 py-3 text-sm text-graphite">Baskı dosyaları, kılavuz ve landing page hazırlanıyor… (yerel, kredi harcamaz)</p>}
+        {rendering && <p className="shimmer rounded-2xl border border-line px-5 py-3 text-sm text-graphite">Baskı dosyaları ve kılavuz hazırlanıyor… (yerel, kredi harcamaz)</p>}
         <Reveal>
           <Heading n={num()} title="Renkler" hint="Bir renge tıkla, HEX kodu kopyalansın." />
           <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-5">
@@ -518,26 +517,6 @@ export function KitViewer() {
           </Reveal>
         )}
 
-        {kit.landing.html && (
-          <Reveal>
-            <Heading n={num()} title="Landing page" />
-            <a
-              href={`/api/kits/${slug}/files/${kit.landing.html}`}
-              target="_blank"
-              rel="noreferrer"
-              className="group relative block aspect-[16/9] overflow-hidden rounded-3xl border border-line bg-white shadow-[0_24px_50px_-30px_rgb(17_17_17/0.5)]"
-            >
-              <iframe
-                src={`/api/kits/${slug}/files/${kit.landing.html}`}
-                title="Landing page"
-                tabIndex={-1}
-                sandbox="allow-scripts allow-same-origin"
-                className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-25 transition-transform duration-700 group-hover:-translate-y-[4%]"
-              />
-              <span className="absolute bottom-4 right-4 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-paper">Yeni sekmede aç ↗</span>
-            </a>
-          </Reveal>
-        )}
       </div>
       <Toast message={toast} />
     </main>

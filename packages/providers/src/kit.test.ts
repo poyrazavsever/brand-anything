@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { emptySpec, type BrandSpec } from "@brand-anything/core";
 import { encodePng, parseShapes } from "@brand-anything/vectorize";
 import type { Outliner } from "@brand-anything/renderers";
-import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderLandingFile, renderPrint, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 import type { Provider, ProviderRequest } from "./types";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="rgb(255,247,232)" d="M 0 0 L 10 0 L 10 10 L 0 10 L 0 0 z"/><path fill="rgb(20,20,20)" d="M 1 1 z"/></svg>`;
@@ -273,35 +273,3 @@ test("the brand book follows the kit: stale when a mockup lands, re-rendered by 
     assert.ok(!names.includes("brandbook/page-01.png"), "previews stay out of the zip");
   }));
 
-test("the landing page is made only when selected, with mockups copied next to it, and zipped", () =>
-  kit(async (dir) => {
-    const p = new Fake();
-    const realPng = async (url: string, dest: string) => {
-      const { writeFile } = await import("node:fs/promises");
-      await writeFile(dest, url.endsWith(".svg") ? SVG : encodePng({ width: 3, height: 4, data: new Uint8Array(48).fill(200) }));
-    };
-    await writeSpec(dir, spec({ applications: ["mug"] }));
-    await runKit(dir, p, { download: realPng });
-    await approve(dir, "logo", "logo-1");
-    assert.equal((await kitStatus(dir, "x"))!.landing.wanted, false);
-    await assert.rejects(renderLandingFile(dir), /seçili değil/);
-
-    await writeSpec(dir, { ...(await readSpec(dir))!, applications: ["mug", "landing-page"], contact: { ...emptySpec().contact, email: "a@b.co" } });
-    await runKit(dir, p, { download: realPng, renderPrint: true, outliner: boxes });
-    const s = (await kitStatus(dir, "x"))!;
-    assert.equal(s.landing.html, "landing/index.html");
-    assert.ok(s.landing.upToDate, "the kit run renders it");
-    const { readFile } = await import("node:fs/promises");
-    const html = await readFile(join(dir, "landing/index.html"), "utf8");
-    assert.match(html, /<img src="assets\/mockup-mug.png"/);
-    assert.ok(existsSync(join(dir, "landing/assets/mockup-mug.png")));
-    assert.match(html, /mailto:a@b.co/);
-
-    // Contact details are on the page: changing them makes it stale.
-    await writeSpec(dir, { ...(await readSpec(dir))!, contact: { ...emptySpec().contact, email: "c@d.co" } });
-    assert.equal((await kitStatus(dir, "x"))!.landing.upToDate, false);
-
-    const zipped = (await exportKit(dir, "pati-kahve")).toString("latin1");
-    assert.ok(zipped.includes("pati-kahve/landing/index.html") && zipped.includes("pati-kahve/landing/assets/mockup-mug.png"));
-    assert.ok(!zipped.includes("landing/manifest.json"));
-  }));

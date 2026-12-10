@@ -87,7 +87,6 @@ export const APPLICATIONS: Application[] = [
   { id: "booklet", name: "Broşür / kitapçık", prompt: "booklet", group: "print", size: { w: 148, h: 210, unit: "mm" }, bleed: 3 },
   { id: "book-cover", name: "Kitap kapağı", prompt: "book cover", group: "print", size: { w: 135, h: 210, unit: "mm" }, bleed: 3 },
   // digital
-  { id: "landing-page", name: "Landing page", prompt: "landing page", group: "digital", defaultFor: ALL },
   { id: "app-icon-set", name: "Uygulama ikon seti", prompt: "app icon set", group: "digital", size: { w: 1024, h: 1024, unit: "px" }, defaultFor: ["mobile-app", "saas"] },
   { id: "favicon", name: "Favicon", prompt: "favicon", group: "digital", size: { w: 512, h: 512, unit: "px" }, defaultFor: ALL },
   { id: "og-image", name: "OG görseli", prompt: "OG image", group: "digital", size: { w: 1200, h: 630, unit: "px" }, defaultFor: DIGITAL },
