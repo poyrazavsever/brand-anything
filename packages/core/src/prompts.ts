@@ -4,17 +4,51 @@ import { APPLICATIONS } from "./catalog";
 
 export type JobModel = "recraft_v4_1" | "gpt_image_2" | "seedream_v5_pro";
 
+export type JobStage = "logo" | "mascot" | "app-icon" | "mockup";
+
+/**
+ * Generation happens in two phases. `candidates` are options the user picks
+ * from (logo, mascot); `kit` jobs build on the approved picks and only appear
+ * in the plan once those approvals exist.
+ */
+export type JobPhase = "candidates" | "kit";
+
+/** Approvals the kit phase waits on, in the order the user should give them. */
+export type ApprovalSlot = "logo" | "mascot";
+
 export interface GenerationJob {
   id: string;
-  stage: "logo" | "mascot" | "app-icon" | "mockup";
+  stage: JobStage;
+  phase: JobPhase;
   model: JobModel;
   prompt: string;
   params: Record<string, unknown>;
+  /**
+   * Jobs that must finish first. Their outputs are passed to this job as
+   * image references when the model accepts them.
+   */
   dependsOn?: string[];
 }
 
-const titles = (ids: string[]) =>
-  REFERENCES.filter((r) => ids.includes(r.id)).map((r) => `${r.title} (${r.blurb})`).join("; ");
+/** English prompt text for the picked references (titles and blurbs are Turkish UI copy). */
+const describe = (ids: string[]) =>
+  REFERENCES.filter((r) => ids.includes(r.id)).map((r) => r.prompt).join("; ");
+
+/** Joins prompt parts as sentences, dropping empty ones (e.g. a blank user note). */
+const sentences = (...parts: (string | undefined | false)[]) =>
+  parts
+    .map((p) => (p || "").trim())
+    .filter(Boolean)
+    .map((p) => p[0].toUpperCase() + p.slice(1))
+    .map((p) => (/[.!?]$/.test(p) ? p : `${p}.`))
+    .join(" ");
+
+/** "Pati Kahve" → "PK"; a single word gives its first two letters. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words.slice(0, 3).map((w) => w[0]) : [...(words[0] ?? "")].slice(0, 2);
+  return letters.join("").toUpperCase();
+}
 
 function axesLine(spec: BrandSpec) {
   const a = spec.axes;
@@ -28,6 +62,73 @@ function axesLine(spec: BrandSpec) {
   ].join(", ");
 }
 
+function logoPrompt(typeId: string, typePrompt: string, spec: BrandSpec, context: string): string {
+  const style = "Flat vector design, clean lines, no shadows, no texture";
+  if (typeId === "lt-wordmark")
+    return sentences(
+      `Wordmark logo: the brand name "${spec.name}" in custom lettering`,
+      context,
+      "Distinctive letterforms with one ownable detail, legible at small sizes, spelled exactly as given",
+      spec.logoType.note,
+      `${style}, no other text`,
+    );
+  if (typeId === "lt-lettermark")
+    return sentences(
+      `Lettermark monogram logo built from the letters "${initials(spec.name)}"`,
+      context,
+      "The letters interlock into one compact, ownable shape that reads at 16px",
+      spec.logoType.note,
+      `${style}, no other text`,
+    );
+  return sentences(
+    `${typePrompt} logo mark`,
+    context,
+    "One concrete ownable silhouette, single idea, scalable to 16px",
+    spec.logoType.note,
+    `${style}, no text`,
+  );
+}
+
+/** Steers each candidate somewhere different, so the options are real alternatives. */
+const DIRECTIONS = [
+  "Direction: the most direct, iconic route",
+  "Direction: a clever negative-space or double-meaning idea",
+  "Direction: a more playful, unexpected interpretation",
+];
+
+export const MASCOT_CANDIDATES = 2;
+
+/** Logo candidates: spread over the chosen logo types, 3 to 6 in total. */
+export function logoCandidates(spec: BrandSpec): { id: string; typeId: string; variant: number }[] {
+  const types = (spec.logoType.ids.length ? spec.logoType.ids : ["lt-symbol"]).slice(0, 3);
+  const perType = types.length === 1 ? 3 : 2;
+  const out: { id: string; typeId: string; variant: number }[] = [];
+  for (let v = 0; v < perType; v++) for (const typeId of types) out.push({ id: `logo-${out.length + 1}`, typeId, variant: v });
+  return out;
+}
+
+export function mascotArchetype(spec: BrandSpec): string | undefined {
+  return spec.mascot.ids.find((id) => id !== "ms-none");
+}
+
+/** Approved candidate ids, ignoring approvals that no longer match a candidate in the plan. */
+export function approvedIds(spec: BrandSpec, plan: GenerationJob[] = planJobs(spec)): Partial<Record<ApprovalSlot, string>> {
+  const ok = (slot: ApprovalSlot) => {
+    const id = spec.approvals?.[slot];
+    return id && plan.some((j) => j.id === id && j.stage === slot && j.phase === "candidates") ? id : undefined;
+  };
+  return { logo: ok("logo"), mascot: ok("mascot") };
+}
+
+/** Which picks the user still has to approve before the kit phase can run. */
+export function pendingApprovals(spec: BrandSpec, plan: GenerationJob[] = planJobs(spec)): ApprovalSlot[] {
+  const a = approvedIds(spec, plan);
+  const slots: ApprovalSlot[] = [];
+  if (!a.logo) slots.push("logo");
+  if (mascotArchetype(spec) && !a.mascot) slots.push("mascot");
+  return slots;
+}
+
 /**
  * Turns a finished brand spec into the ordered list of provider jobs.
  * Agents (Claude Code / Codex / Antigravity) and the CLI execute this plan;
@@ -36,40 +137,70 @@ function axesLine(spec: BrandSpec) {
 export function planJobs(spec: BrandSpec): GenerationJob[] {
   const hex = spec.palette.colors.map((c) => c.hex);
   const bg = spec.palette.colors.find((c) => c.role === "background")?.hex ?? "#F7F7F5";
-  const context = `Brand: ${spec.idea || spec.name}. Audience: ${spec.audience || "general"}. Personality: ${axesLine(spec)}. Style worlds: ${titles(spec.styleUniverse.ids) || "unspecified"}.`;
+  const context = sentences(
+    `Brand name: "${spec.name}"`,
+    spec.idea && `What it is: ${spec.idea}`,
+    `Audience: ${spec.audience || "general"}`,
+    `Personality: ${axesLine(spec)}`,
+    `Style worlds: ${describe(spec.styleUniverse.ids) || "unspecified"}`,
+  );
   const jobs: GenerationJob[] = [];
 
-  const logoTypes = spec.logoType.ids.length ? spec.logoType.ids : ["lt-symbol"];
-  logoTypes.slice(0, 3).forEach((lt, i) => {
-    const ref = REFERENCES.find((r) => r.id === lt);
+  // ── Phase 1: candidates ─────────────────────────────────────────────
+  for (const c of logoCandidates(spec)) {
+    const ref = REFERENCES.find((r) => r.id === c.typeId);
     jobs.push({
-      id: `logo-${i + 1}`,
+      id: c.id,
       stage: "logo",
+      phase: "candidates",
       model: "recraft_v4_1",
-      prompt: `${ref?.title ?? "Symbol"} logo mark. ${context} One concrete ownable silhouette, single idea, scalable to 16px. ${spec.logoType.note} Flat vector design, clean lines, no shadows, no texture, no text.`,
+      prompt: sentences(logoPrompt(c.typeId, ref?.prompt ?? "symbol", spec, context), DIRECTIONS[c.variant % DIRECTIONS.length]),
       params: { model_type: "vector", colors: hex.slice(0, 3), background_color: bg, aspect_ratio: "1:1", resolution: "2k" },
-    });
-  });
-
-  const mascot = spec.mascot.ids.find((id) => id !== "ms-none");
-  if (mascot) {
-    jobs.push({
-      id: "mascot",
-      stage: "mascot",
-      model: "gpt_image_2",
-      prompt: `Original mascot character, archetype: ${titles([mascot])}. ${context} Full body, front three-quarter, clean studio background in ${bg}, palette limited to ${hex.join(", ")}. ${spec.mascot.note} No text.`,
-      params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
     });
   }
 
-  const iconStyle = titles(spec.appIcon.ids) || "flat";
+  const mascot = mascotArchetype(spec);
+  if (mascot) {
+    for (let i = 0; i < MASCOT_CANDIDATES; i++) {
+      jobs.push({
+        id: `mascot-${i + 1}`,
+        stage: "mascot",
+        phase: "candidates",
+        model: "gpt_image_2",
+        prompt: sentences(
+          `Original mascot character, archetype: ${describe([mascot])}`,
+          context,
+          `Full body, front three-quarter, clean studio background in ${bg}, palette limited to ${hex.join(", ")}`,
+          spec.mascot.note,
+          DIRECTIONS[i % DIRECTIONS.length],
+          "No text",
+        ),
+        params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
+      });
+    }
+  }
+
+  // ── Phase 2: the kit, built on approved picks ───────────────────────
+  const approved = approvedIds(spec, jobs);
+  if (pendingApprovals(spec, jobs).length) return jobs;
+
+  const iconStyle = describe(spec.appIcon.ids) || "flat";
   jobs.push({
     id: "app-icon",
     stage: "app-icon",
+    phase: "kit",
     model: "gpt_image_2",
-    prompt: `Premium app icon, single rounded-square squircle tile centered on plain dark background, tile fills 70% of frame, style: ${iconStyle}. ${context} Strict palette ${hex.join(", ")}. Bold silhouette readable at 64px. ${spec.appIcon.note} No text, no letters.`,
+    prompt: sentences(
+      `Premium app icon, single rounded-square squircle tile centered on plain dark background, tile fills 70% of frame, style: ${iconStyle}`,
+      context,
+      approved.mascot ? "Feature the supplied mascot character" : "Build it from the supplied logo mark",
+      `Strict palette ${hex.join(", ")}`,
+      "Bold silhouette readable at 64px",
+      spec.appIcon.note,
+      "No text, no letters",
+    ),
     params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
-    dependsOn: mascot ? ["mascot"] : ["logo-1"],
+    dependsOn: [approved.mascot ?? approved.logo!],
   });
 
   for (const appId of spec.applications) {
@@ -78,10 +209,16 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
     jobs.push({
       id: `mockup-${app.id}`,
       stage: "mockup",
+      phase: "kit",
       model: "seedream_v5_pro",
-      prompt: `Photorealistic studio product mockup of a ${app.name} branded with the supplied logo, ${context} Brand colors ${hex.join(", ")}. Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text.`,
-      params: { aspect_ratio: "4:5" },
-      dependsOn: ["logo-1"],
+      prompt: sentences(
+        `Photorealistic studio product mockup of a ${app.prompt} branded with the supplied logo`,
+        context,
+        `Brand colors ${hex.join(", ")}`,
+        "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
+      ),
+      params: { aspect_ratio: "3:4" }, // seedream_v5_pro has no 4:5
+      dependsOn: [approved.logo!],
     });
   }
   return jobs;

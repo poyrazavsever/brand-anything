@@ -55,6 +55,8 @@ export const BrandSpecSchema = z.object({
   appIcon: PickSchema,
   uiStyle: PickSchema,
   applications: z.array(z.string()).default([]),
+  /** Candidate job ids the user picked, e.g. { logo: "logo-2" }. The kit phase builds on these. */
+  approvals: z.object({ logo: z.string().optional(), mascot: z.string().optional() }).default({}),
 });
 
 export type Axes = z.infer<typeof AxesSchema>;
@@ -86,5 +88,6 @@ export function emptySpec(): BrandSpec {
     appIcon: { ids: [], note: "" },
     uiStyle: { ids: [], note: "" },
     applications: [],
+    approvals: {},
   };
 }

@@ -1,6 +1,6 @@
 import type { ReferenceCategory } from "./references";
 
-export type StepKind = "brief" | "axes" | "references" | "palette" | "typography" | "applications" | "review";
+export type StepKind = "brief" | "axes" | "references" | "palette" | "typography" | "applications" | "review" | "generate";
 
 export interface StepDef {
   id: string;
@@ -24,7 +24,8 @@ export const STEPS: StepDef[] = [
   { id: "app-icon", kind: "references", category: "app-icon", multi: true, title: "Uygulama ikonu", question: "İkonun hangi stilde olsun?" },
   { id: "ui", kind: "references", category: "ui-style", multi: true, title: "UI stili", question: "Arayüzün hangi hissi versin?" },
   { id: "applications", kind: "applications", title: "Uygulamalar", question: "Kitte neler olsun? Ürün tipine göre önceden işaretledik." },
-  { id: "review", kind: "review", title: "Özet", question: "Her şey hazır. Kontrol et ve kitini üret." },
+  { id: "review", kind: "review", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et." },
+  { id: "generate", kind: "generate", title: "Üret", question: "Logonu seç, kitini üret." },
 ];
 
 export const AXES: { key: string; left: string; right: string }[] = [

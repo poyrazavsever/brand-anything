@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { APPLICATIONS } from "./catalog";
+import { initials, logoCandidates, pendingApprovals, planJobs } from "./prompts";
+import { REFERENCES } from "./references";
+import { emptySpec, type BrandSpec } from "./spec";
+
+const spec = (patch: Partial<BrandSpec> = {}): BrandSpec => ({
+  ...emptySpec(),
+  name: "Pati Kahve",
+  idea: "Mahalle kahvecisi, kedi dostu",
+  styleUniverse: { ids: ["su-playful-mascot", "su-clay-3d"], note: "" },
+  palette: { colors: [{ name: "Cream", hex: "#FFF7E8", role: "background" }, { name: "Ink", hex: "#1B1A17", role: "text" }] },
+  logoType: { ids: ["lt-wordmark", "lt-lettermark", "lt-symbol"], note: "" },
+  mascot: { ids: ["ms-cat"], note: "" },
+  appIcon: { ids: ["ai-clay"], note: "" },
+  applications: APPLICATIONS.map((a) => a.id),
+  approvals: { logo: "logo-1", mascot: "mascot-2" },
+  ...patch,
+});
+
+// Turkish-only letters: UI copy that leaked into a prompt would show up here.
+// (Brand name and the user's own text may contain them, so those are removed first.)
+const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
+
+test("prompts carry the brand name and the idea", () => {
+  for (const job of planJobs(spec())) {
+    assert.match(job.prompt, /Brand name: "Pati Kahve"/, job.id);
+    assert.match(job.prompt, /What it is: Mahalle kahvecisi/, job.id);
+  }
+});
+
+test("no Turkish UI copy leaks into prompts", () => {
+  const s = spec();
+  for (const job of planJobs(s)) {
+    const generated = job.prompt.replaceAll(s.name, "").replaceAll(s.idea, "");
+    assert.doesNotMatch(generated, TURKISH, `${job.id}: ${generated}`);
+  }
+});
+
+test("every reference and application has English prompt text", () => {
+  for (const r of REFERENCES) assert.ok(r.prompt && !TURKISH.test(r.prompt), r.id);
+  for (const a of APPLICATIONS) assert.ok(a.prompt && !TURKISH.test(a.prompt), a.id);
+});
+
+test("wordmark and lettermark logos ask for their letters; symbols ask for no text", () => {
+  const [wordmark, lettermark, symbol] = planJobs(spec()).filter((j) => j.stage === "logo");
+  assert.match(wordmark.prompt, /brand name "Pati Kahve" in custom lettering/);
+  assert.doesNotMatch(wordmark.prompt, /no text\b/);
+  assert.match(lettermark.prompt, /letters "PK"/);
+  assert.match(symbol.prompt, /^Symbol logo mark\./);
+  assert.match(symbol.prompt, /no text\. Direction: /);
+});
+
+test("empty user notes leave no gaps", () => {
+  for (const job of planJobs(spec())) assert.doesNotMatch(job.prompt, / {2}|\.\./, job.id);
+});
+
+test("initials", () => {
+  assert.equal(initials("Pati Kahve"), "PK");
+  assert.equal(initials("brand anything co"), "BAC");
+  assert.equal(initials("Notion"), "NO");
+});
+
+test("without approvals the plan holds only candidates", () => {
+  const s = spec({ approvals: {} });
+  const plan = planJobs(s);
+  assert.ok(plan.every((j) => j.phase === "candidates"));
+  assert.deepEqual(plan.map((j) => j.id), ["logo-1", "logo-2", "logo-3", "logo-4", "logo-5", "logo-6", "mascot-1", "mascot-2"]);
+  assert.deepEqual(pendingApprovals(s), ["logo", "mascot"]);
+});
+
+test("the kit waits for every approval, then builds on the picks", () => {
+  assert.ok(planJobs(spec({ approvals: { logo: "logo-3" } })).every((j) => j.phase === "candidates"));
+  const plan = planJobs(spec({ approvals: { logo: "logo-3", mascot: "mascot-2" } }));
+  const icon = plan.find((j) => j.id === "app-icon")!;
+  assert.deepEqual(icon.dependsOn, ["mascot-2"]);
+  const mockups = plan.filter((j) => j.stage === "mockup");
+  assert.ok(mockups.length > 0);
+  assert.ok(mockups.every((j) => j.dependsOn?.[0] === "logo-3"));
+});
+
+test("without a mascot the icon builds on the logo", () => {
+  const plan = planJobs(spec({ mascot: { ids: ["ms-none"], note: "" }, approvals: { logo: "logo-2" } }));
+  assert.ok(!plan.some((j) => j.stage === "mascot"));
+  assert.deepEqual(plan.find((j) => j.id === "app-icon")!.dependsOn, ["logo-2"]);
+});
+
+test("an approval that no longer matches a candidate is ignored", () => {
+  const s = spec({ logoType: { ids: ["lt-symbol"], note: "" }, approvals: { logo: "logo-5", mascot: "mascot-1" } });
+  assert.deepEqual(pendingApprovals(s), ["logo"]);
+});
+
+test("candidate counts: 3 for one type, 2 per type otherwise", () => {
+  assert.equal(logoCandidates(spec({ logoType: { ids: ["lt-symbol"], note: "" } })).length, 3);
+  assert.equal(logoCandidates(spec({ logoType: { ids: ["lt-symbol", "lt-mascot"], note: "" } })).length, 4);
+  const c = logoCandidates(spec({ logoType: { ids: ["lt-symbol"], note: "" } }));
+  const prompts = planJobs(spec({ logoType: { ids: ["lt-symbol"], note: "" } })).filter((j) => j.stage === "logo").map((j) => j.prompt);
+  assert.equal(new Set(prompts).size, c.length, "each candidate gets its own direction");
+});
