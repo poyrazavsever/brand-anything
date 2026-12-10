@@ -81,19 +81,5 @@
   "ai-mascot-face": "/refs/reference/ai-mascot-face.webp?v=3fc95381e0",
   "ai-letter": "/refs/reference/ai-letter.webp?v=1c0d88aa0e",
   "ai-mesh": "/refs/reference/ai-mesh.webp?v=8a9abc2d9f",
-  "ai-mono": "/refs/reference/ai-mono.webp?v=91144c4069",
-  "ui-minimal": "/refs/reference/ui-minimal.webp?v=fa0cc3838d",
-  "ui-glassy": "/refs/reference/ui-glassy.webp?v=125485727f",
-  "ui-gamified": "/refs/reference/ui-gamified.webp?v=06290be94a",
-  "ui-neo-brutal": "/refs/reference/ui-neo-brutal.webp?v=9affacad0f",
-  "ui-skeuo": "/refs/reference/ui-skeuo.webp?v=31b9c9ef12",
-  "ui-dark-pro": "/refs/reference/ui-dark-pro.webp?v=d3a4ee7d26",
-  "ui-editorial": "/refs/reference/ui-editorial.webp?v=c9f5afa691",
-  "ui-bento": "/refs/reference/ui-bento.webp?v=015908a9e3",
-  "ui-playful": "/refs/reference/ui-playful.webp?v=8862731fb9",
-  "ui-retro-os": "/refs/reference/ui-retro-os.webp?v=5e10f514d4",
-  "ui-material": "/refs/reference/ui-material.webp?v=e2507b1992",
-  "ui-swiss": "/refs/reference/ui-swiss.webp?v=e5ea302800",
-  "ui-luxury": "/refs/reference/ui-luxury.webp?v=920ed4d181",
-  "ui-pastel": "/refs/reference/ui-pastel.webp?v=46820b0f06"
+  "ai-mono": "/refs/reference/ai-mono.webp?v=91144c4069"
 }

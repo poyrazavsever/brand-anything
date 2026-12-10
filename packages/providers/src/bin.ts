@@ -90,7 +90,6 @@ function catalog() {
     logoType: refs("logo-type"),
     mascot: refs("mascot"),
     appIcon: refs("app-icon"),
-    uiStyle: refs("ui-style"),
     applications: APPLICATIONS.map((a) => ({ id: a.id, name: a.name, group: GROUP_LABELS[a.group], size: a.size, bleed: a.bleed })),
     defaultApplications: Object.fromEntries(ProductTypeSchema.options.map((t) => [t, defaultApplications(t)])),
   };
@@ -110,7 +109,6 @@ if (command === "catalog") {
     list("logoType (çoklu, en fazla 3)", c.logoType);
     list("mascot (tek; ms-none = yok)", c.mascot);
     list("appIcon (çoklu)", c.appIcon);
-    list("uiStyle (çoklu)", c.uiStyle);
     list("applications", c.applications);
     console.log("\nTam değerler (renkler, fontlar, ölçüler): brand-anything catalog --json");
   }

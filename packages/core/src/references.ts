@@ -11,8 +11,7 @@ export type ReferenceCategory =
   | "style-universe"
   | "logo-type"
   | "mascot"
-  | "app-icon"
-  | "ui-style";
+  | "app-icon";
 
 export interface ReferenceCard {
   id: string;
@@ -132,22 +131,6 @@ export const REFERENCES: ReferenceCard[] = [
   { id: "ai-letter", category: "app-icon", title: "Harf", blurb: "Tek bir güçlü harf.", prompt: "single bold letter", tags: [], swatch: ["#111111", "#F4F1EA"], look: "flat", glyph: "B" },
   { id: "ai-mesh", category: "app-icon", title: "Mesh gradyan", blurb: "Yumuşak renk bulutları üstünde sembol.", prompt: "mesh gradient: the symbol on soft color clouds", tags: [], swatch: ["#FF8FB1", "#5CE1E6"], look: "gradient" },
   { id: "ai-mono", category: "app-icon", title: "Tek renk", blurb: "Siyah ya da beyaz, en sade hâli.", prompt: "monochrome: black or white, the plainest form", tags: [], swatch: ["#111111", "#FFFFFF"], look: "flat" },
-
-  // ── UI styles ──────────────────────────────────────────────────────
-  { id: "ui-minimal", category: "ui-style", title: "Minimal", blurb: "Sessiz yüzeyler, ince çizgiler.", prompt: "minimal: quiet surfaces, thin lines", tags: [], swatch: ["#FFFFFF", "#111111", "#E5E5E5"], look: "flat" },
-  { id: "ui-glassy", category: "ui-style", title: "Glassy", blurb: "Bulanık arka plan, saydam kartlar.", prompt: "glassy: blurred backdrop, translucent cards", tags: [], swatch: ["#12103A", "#7B5CFF", "#EEF0FF"], look: "glass" },
-  { id: "ui-gamified", category: "ui-style", title: "Gamified", blurb: "Kalın 3D butonlar, rozetler, XP.", prompt: "gamified: chunky 3D buttons, badges, XP", tags: [], swatch: ["#58CC02", "#FFFFFF", "#FFC800"], look: "clay" },
-  { id: "ui-neo-brutal", category: "ui-style", title: "Neo-brutal", blurb: "Siyah kontur, sert gölge.", prompt: "neo-brutal: black outlines, hard shadows", tags: [], swatch: ["#FFFDF2", "#000000", "#FFE14D"], look: "flat" },
-  { id: "ui-skeuo", category: "ui-style", title: "Soft skeuo", blurb: "Gerçek malzeme hissi, yumuşak gölge.", prompt: "soft skeuomorphic: real material feel, soft shadows", tags: [], swatch: ["#EDE7DF", "#2B2B2B", "#C8B8A6"], look: "clay" },
-  { id: "ui-dark-pro", category: "ui-style", title: "Dark pro", blurb: "Yoğun veri, koyu tema, mono.", prompt: "dark pro: dense data, dark theme, monospace", tags: [], swatch: ["#0A0A0B", "#EDEDED", "#22D3EE"], look: "mono" },
-  { id: "ui-editorial", category: "ui-style", title: "Editoryal", blurb: "Serif başlıklar, dergi düzeni.", prompt: "editorial: serif headlines, magazine layout", tags: [], swatch: ["#F6F1E7", "#1E1B16", "#9B3D2E"], look: "paper" },
-  { id: "ui-bento", category: "ui-style", title: "Bento", blurb: "Farklı boyda kartlardan oluşan ızgara.", prompt: "bento: a grid of differently sized cards", tags: [], swatch: ["#F4F4F2", "#111111", "#FF5B1F"], look: "flat" },
-  { id: "ui-playful", category: "ui-style", title: "Oyuncu", blurb: "Yuvarlak köşeler, canlı renkler, emoji.", prompt: "playful: round corners, lively colors, friendly icons", tags: [], swatch: ["#FFF7E8", "#1B1A17", "#FF4B3E"], look: "clay" },
-  { id: "ui-retro-os", category: "ui-style", title: "Retro OS", blurb: "Pencereler, piksel çerçeveler, 90'lar.", prompt: "retro OS: windows, pixel bevels, nineties desktop", tags: [], swatch: ["#C0C0C0", "#000000", "#000080"], look: "pixel" },
-  { id: "ui-material", category: "ui-style", title: "Material", blurb: "Yükseltilmiş yüzeyler, net hiyerarşi.", prompt: "material: elevated surfaces, clear hierarchy", tags: [], swatch: ["#FAFAFA", "#1F1F1F", "#6750A4"], look: "flat" },
-  { id: "ui-swiss", category: "ui-style", title: "Swiss", blurb: "Sıkı grid, büyük tipografi, kırmızı.", prompt: "Swiss: strict grid, big type, red accent", tags: [], swatch: ["#FFFFFF", "#111111", "#E30613"], look: "flat" },
-  { id: "ui-luxury", category: "ui-style", title: "Lüks", blurb: "Siyah, altın ince çizgiler, bol boşluk.", prompt: "luxury: black, fine gold lines, generous space", tags: [], swatch: ["#0E0E0E", "#EDE6D6", "#C9A227"], look: "line" },
-  { id: "ui-pastel", category: "ui-style", title: "Pastel", blurb: "Yumuşak tonlar, yuvarlak formlar.", prompt: "pastel: soft tones, rounded shapes", tags: [], swatch: ["#FFF5FA", "#3A2E39", "#B5E4FF"], look: "clay" },
 ];
 
 /** Turkish labels for the style tags the studio filters by (UI copy, never in prompts). */

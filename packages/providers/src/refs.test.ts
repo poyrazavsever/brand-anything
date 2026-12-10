@@ -45,9 +45,9 @@ test("reference images: priced first, made once, listed in the manifest", async 
     assert.ok(!existsSync(join(dir, "reference/su-swiss.png")), "PNG is replaced");
 
     // A later run for another card keeps the earlier ones and pays nothing for them.
-    const again = await runReferenceImages(p, { ids: ["su-swiss", "ui-bento"], outDir: dir, manifest, encode });
+    const again = await runReferenceImages(p, { ids: ["su-swiss", "ai-flat"], outDir: dir, manifest, encode });
     assert.deepEqual(again.cached, ["su-swiss"]);
-    assert.deepEqual(again.done, ["ui-bento"]);
+    assert.deepEqual(again.done, ["ai-flat"]);
     assert.equal(Object.keys(JSON.parse(await readFile(manifest, "utf8"))).length, 3);
   } finally {
     await rm(dir, { recursive: true, force: true });

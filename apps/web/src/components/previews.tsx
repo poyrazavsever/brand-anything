@@ -62,8 +62,6 @@ export function Preview({ card, brand }: { card: ReferenceCard; brand: BrandLook
       return <MascotPreview card={card} />;
     case "app-icon":
       return <AppIconPreview card={card} brand={brand} />;
-    case "ui-style":
-      return <UiPreview card={card} />;
   }
 }
 
@@ -573,93 +571,6 @@ function AppIconPreview({ card, brand }: { card: ReferenceCard; brand: BrandLook
           ),
         )}
       </div>
-    </div>
-  );
-}
-
-/* ── UI styles: the same tiny screen in each skin ────────────────────── */
-
-function UiPreview({ card }: { card: ReferenceCard }) {
-  const [a, b = "#111", c = b, d = c] = card.swatch;
-  const id = card.id;
-  const brutal = id === "ui-neo-brutal";
-  const glass = id === "ui-glassy";
-  const game = id === "ui-gamified";
-  const skeuo = id === "ui-skeuo";
-  const dark = id === "ui-dark-pro" || id === "ui-luxury";
-  const serif = id === "ui-editorial" || id === "ui-luxury";
-  const square = ["ui-editorial", "ui-swiss", "ui-luxury", "ui-retro-os"].includes(id);
-  const extra: Record<string, { panel: React.CSSProperties; button: React.CSSProperties }> = {
-    "ui-editorial": { panel: { background: "transparent", borderTop: `2px solid ${b}` }, button: { background: b, color: a, letterSpacing: "0.12em" } },
-    "ui-bento": { panel: { background: "#fff", borderRadius: 16 }, button: { background: c, color: "#fff", borderRadius: 10 } },
-    "ui-playful": { panel: { background: "#fff", borderRadius: 22, border: `2px solid ${b}22` }, button: { background: c, color: "#fff", borderRadius: 999, transform: "rotate(-2deg)" } },
-    "ui-retro-os": { panel: { background: a, border: "2px solid", borderColor: "#fff #555 #555 #fff" }, button: { background: a, color: b, border: "2px solid", borderColor: "#fff #555 #555 #fff" } },
-    "ui-material": { panel: { background: "#fff", borderRadius: 14, boxShadow: `0 2px 4px ${b}22, 0 8px 18px -6px ${b}33` }, button: { background: c, color: "#fff", borderRadius: 999 } },
-    "ui-swiss": { panel: { background: "#fff", borderLeft: `5px solid ${c}` }, button: { background: c, color: "#fff" } },
-    "ui-luxury": { panel: { background: "transparent", border: `1px solid ${c}88` }, button: { background: "transparent", color: c, border: `1px solid ${c}`, letterSpacing: "0.2em" } },
-    "ui-pastel": { panel: { background: "#fff", borderRadius: 22 }, button: { background: c, color: b, borderRadius: 999 } },
-  };
-  const panel: React.CSSProperties = extra[id]
-    ? extra[id].panel
-    : brutal
-    ? { background: "#fff", border: `2.5px solid ${b}`, boxShadow: `4px 4px 0 ${b}` }
-    : glass
-      ? { background: "#ffffff30", border: "1px solid #ffffff66", backdropFilter: "blur(8px)" }
-      : skeuo
-        ? { background: a, boxShadow: `6px 6px 12px ${b}22, -6px -6px 12px #ffffffcc` }
-        : dark
-          ? { background: "#ffffff08", border: `1px solid ${c}33` }
-          : game
-            ? { background: "#fff", borderRadius: 18, boxShadow: `inset 0 -4px 0 ${b}22` }
-            : { background: "#fff", border: `1px solid ${b}18` };
-  const button: React.CSSProperties = extra[id]
-    ? extra[id].button
-    : brutal
-    ? { background: c, border: `2.5px solid ${b}`, boxShadow: `3px 3px 0 ${b}`, color: b }
-    : game
-      ? { background: c, boxShadow: `inset 0 -4px 0 #0003`, color: "#fff", borderRadius: 12 }
-      : skeuo
-        ? { background: `linear-gradient(180deg, ${c}, ${b})`, boxShadow: `0 3px 6px ${b}44, inset 0 1px 0 #fff6`, color: "#fff" }
-        : glass
-          ? { background: "#ffffffcc", color: b }
-          : dark
-            ? { background: c, color: a }
-            : { background: b, color: a };
-  return (
-    <div className={frame} style={{ background: glass ? `radial-gradient(60% 70% at 20% 20%, ${c}, transparent), radial-gradient(60% 70% at 90% 90%, ${d}, ${a})` : a, fontFamily: serif ? "Georgia, serif" : dark ? "ui-monospace, monospace" : id === "ui-retro-os" ? "ui-monospace, monospace" : undefined }}>
-      {id === "ui-bento" && (
-        <div className="absolute inset-[6%] grid grid-cols-3 grid-rows-2 gap-[4%]">
-          <span className="col-span-2 row-span-2 flex flex-col justify-between rounded-2xl bg-white p-[8%]">
-            <span className="text-[10px] font-bold" style={{ color: b }}>Profil</span>
-            <span className="block h-2 w-2/3 rounded-full" style={{ background: `${b}18` }} />
-            <span className="rounded-lg py-1 text-center text-[9px] font-bold text-white" style={{ background: b }}>Kaydet</span>
-          </span>
-          <span className="rounded-2xl" style={{ background: c }} />
-          <span className="rounded-2xl" style={{ background: `${b}18` }} />
-        </div>
-      )}
-      {id === "ui-bento" ? null : (
-      <div className={`absolute inset-[10%] flex flex-col gap-[8%] p-[6%] ${square ? "" : "rounded-xl"}`} style={panel}>
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold" style={{ color: dark ? c : luminance(b) > 0.5 ? "#1B1A17" : b }}>{dark ? "MRR $48.2k" : game ? "★ 12 gün" : "Profil"}</span>
-          <span className="relative h-3.5 w-6 rounded-full" style={{ background: dark ? `${c}55` : game ? d : `${c}88` }}>
-            <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-white" />
-          </span>
-        </div>
-        {dark ? (
-          <svg viewBox="0 0 100 24" className="w-full" preserveAspectRatio="none">
-            <polyline points="0,20 20,14 35,16 55,6 75,9 100,3" fill="none" stroke={c} strokeWidth="2" />
-          </svg>
-        ) : game ? (
-          <span className="block h-2.5 rounded-full" style={{ background: `${b}18` }}>
-            <span className="block h-full w-2/3 rounded-full" style={{ background: d }} />
-          </span>
-        ) : (
-          <span className="block h-5 rounded-md" style={{ background: brutal ? "#fff" : `${b}0c`, border: brutal ? `2px solid ${b}` : skeuo ? "none" : `1px solid ${b}14`, boxShadow: skeuo ? `inset 2px 2px 4px ${b}22, inset -2px -2px 4px #fff` : undefined }} />
-        )}
-        <span className={`mt-auto py-1.5 text-center text-[10px] font-bold ${square ? "" : "rounded-md"}`} style={button}>Kaydet</span>
-      </div>
-      )}
     </div>
   );
 }

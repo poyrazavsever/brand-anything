@@ -20,8 +20,6 @@ const SCENE: Record<ReferenceCategory, (style: string, colors: string) => string
     `One brand mascot character of this kind: ${s}. Full body, friendly pose, centered on a plain soft background, clean flat illustration ready for stickers. Palette ${c}.`,
   "app-icon": (s, c) =>
     `One app icon in this style: ${s}. A single rounded-square app icon with a simple abstract symbol, centered on a plain soft background with a gentle shadow. Palette ${c}.`,
-  "ui-style": (s, c) =>
-    `Product UI in this interface style: ${s}. A landing page hero on a desktop browser screen with a matching phone screen beside it, straight-on view. Palette ${c}.`,
 };
 
 const RULES = "Original design, no real brands, no logos of existing companies, no watermark. Any small text is simple placeholder lines; only short words may be legible.";

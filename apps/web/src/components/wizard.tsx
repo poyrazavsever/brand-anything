@@ -33,13 +33,12 @@ import { RefCard } from "./ref-card";
 
 const STORAGE_KEY = "brand-anything:spec";
 
-type PickKey = "styleUniverse" | "logoType" | "mascot" | "appIcon" | "uiStyle";
+type PickKey = "styleUniverse" | "logoType" | "mascot" | "appIcon";
 const PICK_KEY: Record<string, PickKey> = {
   style: "styleUniverse",
   logo: "logoType",
   mascot: "mascot",
   "app-icon": "appIcon",
-  ui: "uiStyle",
 };
 
 /** Steps whose content is a grid of options get the full width; single inputs stay narrow. */
@@ -80,7 +79,9 @@ function trayFor(def: StepDef, spec: BrandSpec): TrayItem[] {
   return [];
 }
 
-const indexOf = (id: string | undefined) => Math.max(0, STEPS.findIndex((s) => s.id === id));
+/** Steps that were removed, and where a save that stopped on one picks up. */
+const MOVED_STEPS: Record<string, string> = { ui: "applications" };
+const indexOf = (id: string | undefined) => Math.max(0, STEPS.findIndex((s) => s.id === (id && MOVED_STEPS[id] ? MOVED_STEPS[id] : id)));
 
 export function Wizard() {
   const [spec, setSpec] = useState<BrandSpec>(emptySpec);

@@ -150,7 +150,7 @@ test("the 3D showcase is rendered from the flat board, landscape, after the logo
 test("the reference library: unique ids, every style world steers palettes and type", () => {
   const ids = REFERENCES.map((r) => r.id);
   assert.equal(new Set(ids).size, ids.length, "ids are unique");
-  assert.ok(REFERENCES.length >= 90);
+  assert.ok(REFERENCES.length >= 80);
   const known = new Set([...PALETTES, ...TYPE_PAIRS].flatMap((o) => o.tags));
   for (const r of REFERENCES.filter((x) => x.category === "style-universe")) {
     assert.ok(r.tags.length >= 2, `${r.id} has tags`);

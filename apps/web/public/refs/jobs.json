@@ -66,22 +66,6 @@
       "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133717_346bd89f-793b-48b0-b0a2-1f04069cf1dd.png",
       "file": "reference/ai-paper.webp"
     },
-    "ui-editorial": {
-      "hash": "c9f5afa6914b162b",
-      "status": "completed",
-      "remoteId": "5257cb60-c2b1-48f3-927b-170edf9ed755",
-      "updatedAt": "2026-12-10T13:46:55.970Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133729_5257cb60-c2b1-48f3-927b-170edf9ed755.png",
-      "file": "reference/ui-editorial.webp"
-    },
-    "ui-bento": {
-      "hash": "015908a9e340e842",
-      "status": "completed",
-      "remoteId": "faa18ab1-868c-4e12-9813-20586cacdaba",
-      "updatedAt": "2026-12-10T14:55:30.698Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144622_faa18ab1-868c-4e12-9813-20586cacdaba.png",
-      "file": "reference/ui-bento.webp"
-    },
     "su-playful-mascot": {
       "hash": "e023ff38e031448f",
       "status": "completed",
@@ -681,102 +665,6 @@
       "updatedAt": "2026-12-10T14:54:19.661Z",
       "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144525_7c2600fa-96e4-44e6-a932-691b3c71e9e9.png",
       "file": "reference/ai-mono.webp"
-    },
-    "ui-glassy": {
-      "hash": "125485727f2a573e",
-      "status": "completed",
-      "remoteId": "50c3c39c-4667-454b-8b91-e8fcaaaf4646",
-      "updatedAt": "2026-12-10T14:54:42.169Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144539_50c3c39c-4667-454b-8b91-e8fcaaaf4646.png",
-      "file": "reference/ui-glassy.webp"
-    },
-    "ui-minimal": {
-      "hash": "fa0cc3838d1dcca9",
-      "status": "completed",
-      "remoteId": "4ae4e7b8-5591-4b7b-94c8-feac98c23387",
-      "updatedAt": "2026-12-10T14:54:45.892Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144540_4ae4e7b8-5591-4b7b-94c8-feac98c23387.png",
-      "file": "reference/ui-minimal.webp"
-    },
-    "ui-gamified": {
-      "hash": "06290be94a5763d8",
-      "status": "completed",
-      "remoteId": "e3bc12a8-997d-48fb-b9bb-7402211b07b4",
-      "updatedAt": "2026-12-10T14:54:48.785Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144542_e3bc12a8-997d-48fb-b9bb-7402211b07b4.png",
-      "file": "reference/ui-gamified.webp"
-    },
-    "ui-neo-brutal": {
-      "hash": "9affacad0f2521a7",
-      "status": "completed",
-      "remoteId": "87d2e343-369d-4150-b8ca-f9399cdbf73d",
-      "updatedAt": "2026-12-10T14:54:58.944Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144553_87d2e343-369d-4150-b8ca-f9399cdbf73d.png",
-      "file": "reference/ui-neo-brutal.webp"
-    },
-    "ui-skeuo": {
-      "hash": "31b9c9ef12a2665f",
-      "status": "completed",
-      "remoteId": "da42c9e9-334c-47a3-88a9-7c3b3d6e6ef2",
-      "updatedAt": "2026-12-10T14:55:20.164Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144615_da42c9e9-334c-47a3-88a9-7c3b3d6e6ef2.png",
-      "file": "reference/ui-skeuo.webp"
-    },
-    "ui-dark-pro": {
-      "hash": "d3a4ee7d2634a724",
-      "status": "completed",
-      "remoteId": "e0b5d568-0245-4246-9538-267693bb2a03",
-      "updatedAt": "2026-12-10T14:55:27.825Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144618_e0b5d568-0245-4246-9538-267693bb2a03.png",
-      "file": "reference/ui-dark-pro.webp"
-    },
-    "ui-playful": {
-      "hash": "8862731fb9b2b7d1",
-      "status": "completed",
-      "remoteId": "4e4ad1c0-ebec-4a4b-9191-453360b2cca3",
-      "updatedAt": "2026-12-10T14:55:34.867Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144631_4e4ad1c0-ebec-4a4b-9191-453360b2cca3.png",
-      "file": "reference/ui-playful.webp"
-    },
-    "ui-retro-os": {
-      "hash": "5e10f514d4119fa4",
-      "status": "completed",
-      "remoteId": "f27e6076-0b17-461f-bc43-b28386e19b9d",
-      "updatedAt": "2026-12-10T14:55:57.622Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144654_f27e6076-0b17-461f-bc43-b28386e19b9d.png",
-      "file": "reference/ui-retro-os.webp"
-    },
-    "ui-material": {
-      "hash": "e2507b1992e5d87c",
-      "status": "completed",
-      "remoteId": "627add9f-defe-4507-84e4-5a11caf59d62",
-      "updatedAt": "2026-12-10T14:56:03.429Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144700_627add9f-defe-4507-84e4-5a11caf59d62.png",
-      "file": "reference/ui-material.webp"
-    },
-    "ui-swiss": {
-      "hash": "e5ea302800ab2878",
-      "status": "completed",
-      "remoteId": "9cf7a3b6-8ec9-426f-88ce-ec284739c3f7",
-      "updatedAt": "2026-12-10T14:56:07.582Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144704_9cf7a3b6-8ec9-426f-88ce-ec284739c3f7.png",
-      "file": "reference/ui-swiss.webp"
-    },
-    "ui-luxury": {
-      "hash": "920ed4d1814ff6a1",
-      "status": "completed",
-      "remoteId": "aaf0f619-8a03-4ec2-8562-4abf08193fd9",
-      "updatedAt": "2026-12-10T14:56:09.069Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144709_aaf0f619-8a03-4ec2-8562-4abf08193fd9.png",
-      "file": "reference/ui-luxury.webp"
-    },
-    "ui-pastel": {
-      "hash": "46820b0f06e9319b",
-      "status": "completed",
-      "remoteId": "afe95023-8379-4775-aebf-2916b903cdae",
-      "updatedAt": "2026-12-10T14:56:42.005Z",
-      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_144730_afe95023-8379-4775-aebf-2916b903cdae.png",
-      "file": "reference/ui-pastel.webp"
     }
   }
 }

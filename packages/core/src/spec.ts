@@ -67,7 +67,6 @@ export const BrandSpecSchema = z.object({
   logoType: PickSchema,
   mascot: PickSchema,
   appIcon: PickSchema,
-  uiStyle: PickSchema,
   applications: z
     .array(z.string())
     .default([])
@@ -105,7 +104,6 @@ export function emptySpec(): BrandSpec {
     logoType: { ids: [], note: "" },
     mascot: { ids: [], note: "" },
     appIcon: { ids: [], note: "" },
-    uiStyle: { ids: [], note: "" },
     applications: [],
     contact: { person: "", role: "", email: "", phone: "", web: "", address: "" },
     approvals: {},
