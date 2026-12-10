@@ -1,0 +1,27 @@
+{
+  "name": "@brand-anything/providers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "brand-anything": "./src/bin.ts"
+  },
+  "scripts": {
+    "cli": "tsx src/bin.ts",
+    "test": "tsx --test src/**/*.test.ts"
+  },
+  "dependencies": {
+    "@brand-anything/core": "workspace:*",
+    "@brand-anything/vectorize": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "tsx": "^4",
+    "typescript": "^5"
+  }
+}
