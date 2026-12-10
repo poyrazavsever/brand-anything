@@ -10,12 +10,17 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-6 pt-8 pb-24">
           <nav className="flex items-center justify-between">
             <Lockup size={36} dark />
-            <a
-              href="https://github.com/poyrazavsever/brand-anything"
-              className="text-sm text-stock hover:text-paper"
-            >
-              GitHub →
-            </a>
+            <div className="flex items-center gap-6">
+              <Link href="/kits" className="text-sm text-stock hover:text-paper">
+                Kitlerin
+              </Link>
+              <a
+                href="https://github.com/poyrazavsever/brand-anything"
+                className="text-sm text-stock hover:text-paper"
+              >
+                GitHub →
+              </a>
+            </div>
           </nav>
 
           <div className="mt-20 grid items-center gap-12 md:grid-cols-[1.3fr_1fr]">

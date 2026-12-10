@@ -165,7 +165,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 3 · Print:** business card, letterhead, A3/A2 poster, A5 flyer, tee, tote and mug templates → PDF (trim/bleed boxes, crop marks, outlined type) and SVG; the whole kit as one zip
 - [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~landing page~~ (one self-contained HTML file styled by the palette, fonts and UI style, with the mockups and contact details), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
 - [ ] **Phase 5 · Agents:** ~~a much bigger reference library~~ (98 cards with original code-drawn previews: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles, 14 UI styles; search and tag filters), ~~more providers~~ (fal and Replicate next to Higgsfield; CLI and skills landed in Phase 2)
-- [ ] **Studio UI polish:** real reference imagery, motion, kit viewer
+- [ ] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, landing page, zip), ~~motion~~, real reference imagery
 
 ## Our own brand
 

@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   DemoProvider,
@@ -83,6 +84,49 @@ export function runInfo(slug: string): RunInfo {
 export async function status(slug: string) {
   const s = await kitStatus(kitDir(slug), slug);
   return s && { ...s, run: runInfo(slug), provider: PROVIDER, providerLabel: PROVIDER_LABELS[PROVIDER], unit: PROVIDER_UNITS[PROVIDER] };
+}
+
+/** One line of the kit list. */
+export interface KitSummary {
+  slug: string;
+  name: string;
+  idea: string;
+  colors: string[];
+  /** Approved logo (palette-exact SVG), else the newest finished candidate. */
+  logo?: string;
+  /** "candidates" until the logo (and mascot) are approved. */
+  phase: "candidates" | "kit";
+  done: number;
+  total: number;
+  updatedAt?: string;
+}
+
+/** Every kit in the kits folder, newest first. */
+export async function listKits(): Promise<KitSummary[]> {
+  const dirs = await readdir(KITS_DIR, { withFileTypes: true }).catch(() => []);
+  const kits = await Promise.all(
+    dirs
+      .filter((d) => d.isDirectory() && validSlug(d.name))
+      .map(async (d): Promise<KitSummary | undefined> => {
+        const s = await kitStatus(kitDir(d.name), d.name).catch(() => undefined);
+        if (!s) return undefined;
+        const finished = s.jobs.filter((j) => j.record?.status === "completed" && j.record.file);
+        const updated = finished.map((j) => j.record!.updatedAt).sort();
+        const candidate = finished.filter((j) => j.job.stage === "logo").at(-1)?.record?.file;
+        return {
+          slug: s.slug,
+          name: s.spec.name,
+          idea: s.spec.idea,
+          colors: s.spec.palette.colors.map((c) => c.hex),
+          logo: s.logoSet.find((f) => f.endsWith("/logo.svg")) ?? candidate,
+          phase: s.pending.length ? "candidates" : "kit",
+          done: s.jobs.filter((j) => j.upToDate).length,
+          total: s.jobs.length,
+          updatedAt: updated.at(-1),
+        };
+      }),
+  );
+  return kits.filter((k): k is KitSummary => !!k).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 }
 
 export async function estimate(slug: string) {

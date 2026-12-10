@@ -1,6 +1,15 @@
+import { connection } from "next/server";
 import { BrandSpecSchema } from "@brand-anything/core";
 import { kitSlug, readSpec, writeSpec } from "@brand-anything/providers";
-import { guard, kitDir, status } from "@/lib/kits";
+import { guard, kitDir, listKits, status } from "@/lib/kits";
+
+/** GET → every kit, newest first (the kit list page). */
+export async function GET(req: Request) {
+  await connection();
+  const denied = guard(req);
+  if (denied) return denied;
+  return Response.json(await listKits());
+}
 
 /**
  * POST { spec } → saves the studio's spec as kits/<slug>/brand.json.

@@ -254,6 +254,16 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
             </motion.button>
             {!pending.length && (
               <a
+                href={`/kits/${status.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-full px-5 py-3.5 font-semibold text-paper ring-1 ring-white/30 transition hover:bg-white/10"
+              >
+                Kiti görüntüle ↗
+              </a>
+            )}
+            {!pending.length && (
+              <a
                 href={`/api/kits/${status.slug}/export`}
                 download
                 className="rounded-full px-5 py-3.5 font-semibold text-paper ring-1 ring-white/30 transition hover:bg-white/10"
