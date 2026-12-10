@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Inter, Outfit } from "next/font/google";
+import { Bricolage_Grotesque, Caveat, Inter, Outfit } from "next/font/google";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -13,6 +13,13 @@ const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin"],
   weight: ["800"],
+});
+
+// Signature logo preview (components/previews.tsx).
+const caveat = Caveat({
+  variable: "--font-script",
+  subsets: ["latin", "latin-ext"],
+  weight: ["700"],
 });
 
 const inter = Inter({
@@ -29,7 +36,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={`${bricolage.variable} ${inter.variable} ${outfit.variable} h-full antialiased`}>
+    <html lang="tr" className={`${bricolage.variable} ${inter.variable} ${outfit.variable} ${caveat.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

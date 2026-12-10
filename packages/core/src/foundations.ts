@@ -1,4 +1,4 @@
-import type { BrandColor, BrandFont } from "./spec";
+import type { BrandColor, BrandFont, BrandSpec } from "./spec";
 import { REFERENCES } from "./references";
 
 export interface PaletteOption {
@@ -58,3 +58,58 @@ function rank<T extends { tags: string[] }>(items: T[], universeIds: string[]): 
 
 export const rankPalettes = (u: string[]) => rank(PALETTES, u);
 export const rankTypePairs = (u: string[]) => rank(TYPE_PAIRS, u);
+
+/** What each product type tends to want from colour and type. */
+const PRODUCT_TAGS: Record<string, string[]> = {
+  saas: ["digital", "precise", "technical"],
+  "mobile-app": ["digital", "playful"],
+  "physical-product": ["crafted", "warm"],
+  ecommerce: ["familiar", "warm"],
+  service: ["restrained", "premium", "precise"],
+  "personal-brand": ["crafted", "expressive"],
+  event: ["expressive", "playful"],
+  "food-beverage": ["warm", "organic", "crafted"],
+  nonprofit: ["warm", "familiar", "organic"],
+};
+
+/** Personality axes as tags: only clear leanings count. */
+const AXIS_TAGS: Record<keyof BrandSpec["axes"], [string, string]> = {
+  restrainedExpressive: ["restrained", "expressive"],
+  geometricOrganic: ["geometric", "organic"],
+  familiarExperimental: ["familiar", "experimental"],
+  seriousPlayful: ["precise", "playful"],
+  luxuryAccessible: ["premium", "warm"],
+};
+
+/** Tag weights from the whole brief: style worlds count most, then personality, then product type. */
+export function briefTags(spec: BrandSpec): Map<string, number> {
+  const w = new Map<string, number>();
+  const add = (t: string, n: number) => w.set(t, (w.get(t) ?? 0) + n);
+  REFERENCES.filter((r) => spec.styleUniverse.ids.includes(r.id)).forEach((r) => r.tags.forEach((t) => add(t, 3)));
+  for (const [axis, [left, right]] of Object.entries(AXIS_TAGS) as [keyof BrandSpec["axes"], [string, string]][]) {
+    const v = spec.axes[axis];
+    if (v <= 35) add(left, v <= 15 ? 2.5 : 1.5);
+    if (v >= 65) add(right, v >= 85 ? 2.5 : 1.5);
+  }
+  (PRODUCT_TAGS[spec.productType ?? ""] ?? []).forEach((t) => add(t, 1));
+  return w;
+}
+
+export interface Ranked<T> {
+  option: T;
+  /** 0 when nothing in the brief points at it. */
+  score: number;
+}
+
+function rankBy<T extends { tags: string[] }>(items: T[], spec: BrandSpec): Ranked<T>[] {
+  const w = briefTags(spec);
+  return items
+    .map((option, i) => ({ option, i, score: option.tags.reduce((s, t) => s + (w.get(t) ?? 0), 0) }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map(({ option, score }) => ({ option, score }));
+}
+
+/** Palettes ranked for this brand: product type, personality and style worlds. */
+export const palettesFor = (spec: BrandSpec) => rankBy(PALETTES, spec);
+/** Type pairs ranked for this brand. */
+export const typePairsFor = (spec: BrandSpec) => rankBy(TYPE_PAIRS, spec);

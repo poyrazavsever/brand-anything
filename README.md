@@ -40,10 +40,10 @@ The studio asks one question per screen (20 in all, grouped as Idea · Personali
 | 01 | **Idea** | Five short questions: name, what it does, who it's for, product type (SaaS, mobile app, physical product, e-commerce, service, event, …) |
 | 02 | **Personality** | Five either/or questions, one per screen: restrained ↔ expressive, geometric ↔ organic, familiar ↔ experimental, serious ↔ playful, luxury ↔ accessible |
 | 03 | **Style worlds** | Pick from moodboards: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Neo-Brutalist, Retro, Dark Tech, Gamified, Clay 3D, … |
-| 04 | **Palette** | Options ranked by your style picks, each with color roles and hex values |
+| 04 | **Palette** | Options ranked for your product, personality and style picks, each with color roles and hex values |
 | 05 | **Typography** | Type pairs previewed with your real brand name |
-| 06 | **Logo type** | Wordmark, lettermark, symbol, mascot, emblem, or app-icon tile |
-| 07 | **Mascot** | Character archetypes, or none |
+| 06 | **Logo type** | Up to 3 of 11: wordmark, lettermark, symbol + name, abstract symbol, pictorial, negative space, monoline, signature, mascot, emblem, app-icon tile — previewed with your own name, palette and font |
+| 07 | **Mascot** | A kind of character (animal, human, abstract form, tech, living object, nature, fantasy creature, pixel), or none |
 | 08 | **App icon** | Flat, glossy, clay, gradient, line, pixel, paper |
 | 09 | **UI style** | Minimal, glassy, gamified, neo-brutal, soft-skeuo, dark pro |
 | 10 | **Applications** | 45 deliverables, pre-selected for your product type |

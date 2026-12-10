@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { APPLICATIONS } from "./catalog";
 import { initials, logoCandidates, pendingApprovals, planJobs } from "./prompts";
 import { REFERENCES } from "./references";
-import { emptySpec, type BrandSpec } from "./spec";
+import { palettesFor } from "./foundations";
+import { axisLabel } from "./steps";
+import { BrandSpecSchema, emptySpec, type BrandSpec } from "./spec";
 
 const spec = (patch: Partial<BrandSpec> = {}): BrandSpec => ({
   ...emptySpec(),
@@ -12,7 +14,7 @@ const spec = (patch: Partial<BrandSpec> = {}): BrandSpec => ({
   styleUniverse: { ids: ["su-playful-mascot", "su-clay-3d"], note: "" },
   palette: { colors: [{ name: "Cream", hex: "#FFF7E8", role: "background" }, { name: "Ink", hex: "#1B1A17", role: "text" }] },
   logoType: { ids: ["lt-wordmark", "lt-lettermark", "lt-symbol"], note: "" },
-  mascot: { ids: ["ms-cat"], note: "" },
+  mascot: { ids: ["ms-animal"], note: "" },
   appIcon: { ids: ["ai-clay"], note: "" },
   applications: APPLICATIONS.map((a) => a.id),
   approvals: { logo: "logo-1", mascot: "mascot-2" },
@@ -48,8 +50,20 @@ test("wordmark and lettermark logos ask for their letters; symbols ask for no te
   assert.match(wordmark.prompt, /brand name "Pati Kahve" in custom lettering/);
   assert.doesNotMatch(wordmark.prompt, /no text\b/);
   assert.match(lettermark.prompt, /letters "PK"/);
-  assert.match(symbol.prompt, /^Symbol logo mark\./);
+  assert.match(symbol.prompt, /^Abstract geometric symbol logo mark\./);
   assert.match(symbol.prompt, /no text\. Direction: /);
+});
+
+test("signature and combination logos carry the brand name", () => {
+  const [signature, combination] = planJobs(spec({ logoType: { ids: ["lt-signature", "lt-combination"], note: "" } })).filter((j) => j.stage === "logo");
+  assert.match(signature.prompt, /"Pati Kahve" written by hand/);
+  assert.match(combination.prompt, /symbol beside the brand name "Pati Kahve"/);
+  for (const j of [signature, combination]) assert.doesNotMatch(j.prompt, /no text\b/);
+});
+
+test("renamed mascot ids are read with their new names", () => {
+  const parsed = BrandSpecSchema.parse({ ...emptySpec(), name: "X", mascot: { ids: ["ms-cat"], note: "" } });
+  assert.deepEqual(parsed.mascot.ids, ["ms-animal"]);
 });
 
 test("empty user notes leave no gaps", () => {
@@ -97,4 +111,20 @@ test("candidate counts: 3 for one type, 2 per type otherwise", () => {
   const c = logoCandidates(spec({ logoType: { ids: ["lt-symbol"], note: "" } }));
   const prompts = planJobs(spec({ logoType: { ids: ["lt-symbol"], note: "" } })).filter((j) => j.stage === "logo").map((j) => j.prompt);
   assert.equal(new Set(prompts).size, c.length, "each candidate gets its own direction");
+});
+
+test("axis labels follow the slider", () => {
+  assert.equal(axisLabel("familiarExperimental", 0), "Çok tanıdık");
+  assert.equal(axisLabel("familiarExperimental", 35), "Biraz tanıdık");
+  assert.equal(axisLabel("familiarExperimental", 50), "Dengeli");
+  assert.equal(axisLabel("familiarExperimental", 80), "Deneysel");
+  assert.equal(axisLabel("luxuryAccessible", 100), "Çok erişilebilir");
+});
+
+test("palettes are ranked for the product and personality", () => {
+  const tech = palettesFor({ ...emptySpec(), productType: "saas", axes: { ...emptySpec().axes, seriousPlayful: 10 } });
+  assert.ok(tech[0].option.tags.includes("technical") || tech[0].option.tags.includes("digital"), tech[0].option.id);
+  const cafe = palettesFor({ ...emptySpec(), productType: "food-beverage", axes: { ...emptySpec().axes, geometricOrganic: 90 } });
+  assert.ok(cafe[0].option.tags.includes("organic"), cafe[0].option.id);
+  assert.equal(palettesFor(emptySpec()).every((r) => r.score === 0), true);
 });

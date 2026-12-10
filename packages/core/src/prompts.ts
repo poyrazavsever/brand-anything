@@ -80,6 +80,22 @@ function logoPrompt(typeId: string, typePrompt: string, spec: BrandSpec, context
       spec.logoType.note,
       `${style}, no other text`,
     );
+  if (typeId === "lt-signature")
+    return sentences(
+      `Signature logo: the brand name "${spec.name}" written by hand as a confident script signature`,
+      context,
+      "Fluid, natural pen or brush stroke, legible, spelled exactly as given",
+      spec.logoType.note,
+      `${style}, no other text`,
+    );
+  if (typeId === "lt-combination")
+    return sentences(
+      `Combination logo: a simple symbol beside the brand name "${spec.name}"`,
+      context,
+      "The symbol works on its own too; the name is set in a clean, distinctive typeface and spelled exactly as given",
+      spec.logoType.note,
+      `${style}, no other text`,
+    );
   return sentences(
     `${typePrompt} logo mark`,
     context,

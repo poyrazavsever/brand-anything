@@ -32,6 +32,14 @@ export interface ReferenceCard {
   inspiration?: string;
 }
 
+/** Ids that were renamed; old brand.json files are read with the new ones. */
+export const RENAMED_IDS: Record<string, string> = {
+  "ms-cat": "ms-animal",
+  "ms-blob": "ms-abstract",
+  "ms-robot": "ms-tech",
+  "ms-ghost": "ms-fantasy",
+};
+
 export const REFERENCES: ReferenceCard[] = [
   // ── Style universes ────────────────────────────────────────────────
   { id: "su-corporate-clean", category: "style-universe", title: "Kurumsal Temiz", blurb: "Bol beyaz alan, tek vurgu rengi, net grid.", prompt: "corporate clean: generous white space, one accent color, strict grid", tags: ["restrained", "geometric", "familiar"], swatch: ["#FFFFFF", "#0F172A", "#2563EB"], look: "flat" },
@@ -50,18 +58,25 @@ export const REFERENCES: ReferenceCard[] = [
   // ── Logo types ─────────────────────────────────────────────────────
   { id: "lt-wordmark", category: "logo-type", title: "Wordmark", blurb: "Sadece isim, özel tipografi.", prompt: "wordmark", tags: ["typographic"], swatch: ["#F4F1EA", "#111111"], look: "flat", glyph: "name" },
   { id: "lt-lettermark", category: "logo-type", title: "Lettermark", blurb: "Baş harflerden kurulmuş monogram.", prompt: "lettermark monogram", tags: ["typographic"], swatch: ["#111111", "#F4F1EA"], look: "flat", glyph: "BA" },
-  { id: "lt-symbol", category: "logo-type", title: "Sembol", blurb: "Soyut veya nesne tabanlı işaret.", prompt: "symbol", tags: ["symbol"], swatch: ["#F4F1EA", "#FF5B1F"], look: "flat", glyph: "◐" },
+  { id: "lt-combination", category: "logo-type", title: "Sembol + isim", blurb: "İşaret ve isim yan yana; en çok kullanılan düzen.", prompt: "combination mark: a symbol paired with the brand name", tags: ["symbol", "typographic"], swatch: ["#F4F1EA", "#111111", "#FF5B1F"], look: "flat", glyph: "◐ ab" },
+  { id: "lt-symbol", category: "logo-type", title: "Soyut sembol", blurb: "Geometrik, soyut bir işaret.", prompt: "abstract geometric symbol", tags: ["symbol"], swatch: ["#F4F1EA", "#FF5B1F"], look: "flat", glyph: "◐" },
+  { id: "lt-pictorial", category: "logo-type", title: "Resimsel ikon", blurb: "Gerçek bir nesneden sadeleştirilmiş işaret.", prompt: "pictorial mark: a simplified real-world object tied to the product", tags: ["symbol"], swatch: ["#F4F1EA", "#111111"], look: "flat", glyph: "cup" },
+  { id: "lt-negative-space", category: "logo-type", title: "Negatif alan", blurb: "Boşluğun içinde saklı ikinci bir anlam.", prompt: "negative-space mark with a hidden second shape", tags: ["symbol", "clever"], swatch: ["#111111", "#F4F1EA"], look: "flat", glyph: "◑" },
+  { id: "lt-monoline", category: "logo-type", title: "Tek çizgi", blurb: "Kesintisiz, eşit kalınlıkta tek bir çizgi.", prompt: "monoline mark drawn with one continuous stroke of even weight", tags: ["symbol", "minimal"], swatch: ["#F4F1EA", "#111111"], look: "line", glyph: "∿" },
+  { id: "lt-signature", category: "logo-type", title: "El yazısı / imza", blurb: "Kalemle ya da fırçayla yazılmış isim.", prompt: "signature script logo", tags: ["typographic", "crafted"], swatch: ["#F6F1E7", "#1E1B16"], look: "paper", glyph: "Sig" },
   { id: "lt-mascot", category: "logo-type", title: "Maskot", blurb: "Karakter = logo.", prompt: "mascot", tags: ["character"], swatch: ["#FFF7E8", "#1B1A17"], look: "flat", glyph: "•ᴥ•" },
   { id: "lt-emblem", category: "logo-type", title: "Amblem", blurb: "Rozet/mühür çerçevesi içinde.", prompt: "emblem inside a badge or seal frame", tags: ["heritage"], swatch: ["#1E3A2F", "#E9DFC6"], look: "flat", glyph: "✦" },
   { id: "lt-app-tile", category: "logo-type", title: "App ikon karosu", blurb: "Logo doğrudan kare ikon olarak tasarlanır.", prompt: "app-icon tile", tags: ["app", "icon"], swatch: ["#111111", "#F4F1EA", "#FF5B1F"], look: "glass", glyph: "▢" },
 
-  // ── Mascot archetypes ──────────────────────────────────────────────
-  { id: "ms-cat", category: "mascot", title: "Kedi", blurb: "Meraklı, bağımsız, internetin sevgilisi.", prompt: "cat: curious, independent", tags: ["animal"], swatch: ["#F4F1EA", "#111111"], look: "flat", glyph: "=^.^=" },
-  { id: "ms-blob", category: "mascot", title: "Blob", blurb: "Biçimsiz, sevimli, her şeye dönüşebilir.", prompt: "blob: shapeless, cute, can morph into anything", tags: ["abstract"], swatch: ["#7B5CFF", "#EEF0FF"], look: "glass", glyph: "• •" },
-  { id: "ms-robot", category: "mascot", title: "Robot", blurb: "Yardımsever teknoloji.", prompt: "robot: helpful technology", tags: ["tech"], swatch: ["#1CB0F6", "#FFFFFF"], look: "clay", glyph: "[•_•]" },
+  // ── Mascot kinds (general categories; the species/form is chosen in generation) ──
+  { id: "ms-animal", category: "mascot", title: "Hayvan", blurb: "Kedi, köpek, tilki, kuş… markana uyan bir hayvan.", prompt: "animal character, species chosen to fit the brand", tags: ["animal"], swatch: ["#FFE7C2", "#1B1A17"], look: "flat", glyph: "•ᴥ•" },
+  { id: "ms-human", category: "mascot", title: "İnsan karakter", blurb: "Stilize bir kişi: rehber, kahraman ya da usta.", prompt: "stylized human character: a guide, hero or maker", tags: ["human"], swatch: ["#DCEBFF", "#1B1A17"], look: "flat", glyph: "☺" },
+  { id: "ms-abstract", category: "mascot", title: "Soyut form", blurb: "Biçimsiz, sevimli, her şeye dönüşebilen.", prompt: "abstract blob-like character: shapeless, cute, can morph", tags: ["abstract"], swatch: ["#7B5CFF", "#EEF0FF"], look: "glass", glyph: "• •" },
+  { id: "ms-tech", category: "mascot", title: "Teknolojik", blurb: "Robot, yapay zekâ asistanı, makine.", prompt: "tech character: robot, AI assistant or friendly machine", tags: ["tech"], swatch: ["#1CB0F6", "#FFFFFF"], look: "clay", glyph: "[•_•]" },
   { id: "ms-object", category: "mascot", title: "Canlı nesne", blurb: "Ürünün kendisi karaktere dönüşür.", prompt: "living object: the product itself as a character", tags: ["product"], swatch: ["#FFC93C", "#1B1A17"], look: "flat", glyph: "◔◔" },
-  { id: "ms-ghost", category: "mascot", title: "Hayalet", blurb: "Hafif, yumuşak, ışıklı.", prompt: "ghost: light, soft, glowing", tags: ["soft"], swatch: ["#1A1033", "#FFD6F5"], look: "glass", glyph: "◡◡" },
-  { id: "ms-pixel", category: "mascot", title: "Piksel karakter", blurb: "8-bit, oyunsu.", prompt: "pixel character: 8-bit, game-like", tags: ["retro"], swatch: ["#FF2D87", "#FFFFFF"], look: "pixel", glyph: "▚▞" },
+  { id: "ms-nature", category: "mascot", title: "Doğa öğesi", blurb: "Yaprak, çiçek, bulut, güneş… canlanan doğa.", prompt: "nature character: a plant, flower, cloud or sun come to life", tags: ["nature"], swatch: ["#E3F4E1", "#1B1A17"], look: "flat", glyph: "✿" },
+  { id: "ms-fantasy", category: "mascot", title: "Fantastik yaratık", blurb: "Hayalet, ejderha, canavar; hayal ürünü.", prompt: "fantasy creature: ghost, dragon or friendly monster", tags: ["fantasy"], swatch: ["#1A1033", "#FFD6F5"], look: "glass", glyph: "◡◡" },
+  { id: "ms-pixel", category: "mascot", title: "Piksel / retro", blurb: "8-bit, oyunsu, nostaljik.", prompt: "pixel-art character: 8-bit, game-like", tags: ["retro"], swatch: ["#FF2D87", "#FFFFFF"], look: "pixel", glyph: "▚▞" },
   { id: "ms-none", category: "mascot", title: "Maskot istemiyorum", blurb: "Sadece logo ve sistem.", prompt: "none", tags: [], swatch: ["#E9E5DC", "#6B6B6B"], look: "flat", glyph: "—" },
 
   // ── App icon styles ────────────────────────────────────────────────

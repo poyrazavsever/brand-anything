@@ -257,6 +257,67 @@ function LogoTypePreview({ card, brand }: { card: ReferenceCard; brand: BrandLoo
           </svg>
         </div>
       );
+    case "lt-combination":
+      return (
+        <div className={`${frame} flex items-center justify-center gap-2.5 px-4`} style={{ background: bg }}>
+          <svg viewBox="0 0 40 40" className="h-10 w-10 shrink-0">
+            <rect width="40" height="40" rx="11" fill={primary} />
+            <circle cx="20" cy="20" r="9" fill={bg} />
+            <circle cx="27" cy="13" r="4" fill={fg} />
+          </svg>
+          <p className="truncate text-[19px] leading-none tracking-tight" style={{ ...display, color: fg }}>{name}</p>
+        </div>
+      );
+    case "lt-pictorial":
+      return (
+        <div className={frame} style={{ background: bg }}>
+          <svg viewBox="0 0 100 100" className="absolute left-1/2 top-[10%] h-[58%] -translate-x-1/2">
+            <path d="M24 38 h44 l-5 42 a8 8 0 0 1 -8 7 h-18 a8 8 0 0 1 -8 -7 Z" fill={fg} />
+            <path d="M68 48 q14 0 14 12 q0 12 -14 12" fill="none" stroke={fg} strokeWidth="7" />
+            <path d="M38 30 q-5 -8 0 -16 M50 30 q-5 -8 0 -16" fill="none" stroke={primary} strokeWidth="5" strokeLinecap="round" />
+            <path d="M34 56 h24" stroke={primary} strokeWidth="6" strokeLinecap="round" />
+          </svg>
+          {caption}
+        </div>
+      );
+    case "lt-negative-space":
+      return (
+        <div className={frame} style={{ background: bg }}>
+          <svg viewBox="0 0 100 100" className="absolute left-1/2 top-[10%] h-[58%] -translate-x-1/2">
+            <circle cx="50" cy="50" r="40" fill={fg} />
+            <path d="M36 30 h12 q20 0 20 20 q0 20 -20 20 h-12 Z" fill={bg} />
+            <path d="M48 42 l10 8 l-10 8 Z" fill={fg} />
+          </svg>
+          {caption}
+        </div>
+      );
+    case "lt-monoline":
+      return (
+        <div className={frame} style={{ background: bg }}>
+          <svg viewBox="0 0 100 100" className="absolute left-1/2 top-[10%] h-[58%] -translate-x-1/2">
+            <path
+              d="M18 70 C 18 30, 50 22, 50 50 S 82 72, 82 40 S 58 14, 40 30"
+              fill="none"
+              stroke={fg}
+              strokeWidth="6"
+              strokeLinecap="round"
+            />
+            <circle cx="82" cy="40" r="5" fill={primary} />
+          </svg>
+          {caption}
+        </div>
+      );
+    case "lt-signature":
+      return (
+        <div className={`${frame} grid place-items-center px-4`} style={{ background: bg }}>
+          <p className="-rotate-6 text-center text-[38px] leading-none" style={{ fontFamily: "var(--font-script), cursive", fontWeight: 700, color: fg }}>
+            {name}
+          </p>
+          <svg viewBox="0 0 100 10" className="absolute bottom-[22%] left-1/2 w-[46%] -translate-x-1/2" preserveAspectRatio="none">
+            <path d="M2 7 Q 40 1 98 4" fill="none" stroke={primary} strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </div>
+      );
     case "lt-app-tile":
       return (
         <div className={`${frame} grid place-items-center`} style={{ background: `${accent}55` }}>
@@ -299,18 +360,47 @@ function MascotPreview({ card }: { card: ReferenceCard }) {
   );
   let art: React.ReactNode;
   switch (card.id) {
-    case "ms-cat":
+    case "ms-animal":
       art = (
         <>
-          <path d="M24 46 L28 14 L46 32 Z M76 46 L72 14 L54 32 Z" fill={b} />
-          <ellipse cx="50" cy="58" rx="32" ry="28" fill={b} />
-          <circle cx="38" cy="56" r="8" fill={a} /><circle cx="62" cy="56" r="8" fill={a} />
-          <circle cx="39" cy="57" r="4" fill={b} /><circle cx="63" cy="57" r="4" fill={b} />
-          <path d="M47 68 L53 68 L50 72 Z" fill="#FF8FA3" />
+          <circle cx="26" cy="30" r="12" fill={b} /><circle cx="74" cy="30" r="12" fill={b} />
+          <circle cx="26" cy="30" r="5.5" fill="#FF9EB5" /><circle cx="74" cy="30" r="5.5" fill="#FF9EB5" />
+          <ellipse cx="50" cy="56" rx="32" ry="29" fill={b} />
+          <ellipse cx="50" cy="66" rx="15" ry="11" fill={a} />
+          {eyes(50, 12, 4.5)}
+          <ellipse cx="50" cy="61" rx="5" ry="3.5" fill={b} />
+          <path d="M45 69 q5 4 10 0" stroke={b} strokeWidth="2.5" fill="none" strokeLinecap="round" />
         </>
       );
       break;
-    case "ms-blob":
+    case "ms-human":
+      art = (
+        <>
+          <path d="M20 92 v-8 q0 -18 30 -20 q30 2 30 20 v8 Z" fill="#FF5B1F" />
+          <rect x="43" y="54" width="14" height="12" fill="#E8B48E" />
+          <ellipse cx="50" cy="40" rx="21" ry="23" fill="#F3C9A6" />
+          <path d="M28 40 q-2 -26 24 -26 q22 0 20 24 q-8 -12 -26 -12 q-10 4 -18 14 Z" fill={b} />
+          <circle cx="42" cy="44" r="3" fill={b} /><circle cx="58" cy="44" r="3" fill={b} />
+          <path d="M44 53 q6 5 12 0" stroke={b} strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <circle cx="36" cy="51" r="3" fill="#FF9EB5" opacity="0.7" /><circle cx="64" cy="51" r="3" fill="#FF9EB5" opacity="0.7" />
+        </>
+      );
+      break;
+    case "ms-nature":
+      art = (
+        <>
+          <path d="M50 92 v-26" stroke="#3E8E5A" strokeWidth="4" strokeLinecap="round" />
+          <path d="M50 78 q-18 -2 -22 -14 q16 -2 22 14 Z M50 74 q16 -4 22 -16 q-16 0 -22 16 Z" fill="#7FD1AE" stroke="#3E8E5A" strokeWidth="1.5" />
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((r) => (
+            <ellipse key={r} cx="50" cy="16" rx="8" ry="12" fill="#FFC93C" transform={`rotate(${r} 50 36)`} />
+          ))}
+          <circle cx="50" cy="36" r="15" fill="#FF8A3D" />
+          <circle cx="45" cy="34" r="2.5" fill={b} /><circle cx="55" cy="34" r="2.5" fill={b} />
+          <path d="M45 41 q5 4 10 0" stroke={b} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </>
+      );
+      break;
+    case "ms-abstract":
       art = (
         <>
           <path d="M20 62 C 14 34, 40 18, 58 24 S 90 40, 84 64 S 60 92, 40 86 S 24 80, 20 62 Z" fill={b} opacity="0.9" />
@@ -320,7 +410,7 @@ function MascotPreview({ card }: { card: ReferenceCard }) {
         </>
       );
       break;
-    case "ms-robot":
+    case "ms-tech":
       art = (
         <>
           <line x1="50" y1="14" x2="50" y2="26" stroke={b} strokeWidth="3" />
@@ -344,12 +434,17 @@ function MascotPreview({ card }: { card: ReferenceCard }) {
         </>
       );
       break;
-    case "ms-ghost":
+    case "ms-fantasy":
       art = (
         <>
-          <path d="M24 86 V48 a26 26 0 0 1 52 0 V86 l-9 -7 l-8 7 l-9 -7 l-9 7 l-8 -7 Z" fill={b} style={{ filter: `drop-shadow(0 0 10px ${b})` }} />
-          {eyes(50, 10, 4.5)}
-          <ellipse cx="50" cy="62" rx="4" ry="5" fill={feat} />
+          <path d="M30 36 q-6 -16 -2 -24 q8 8 12 20 Z M70 36 q6 -16 2 -24 q-8 8 -12 20 Z" fill="#FFC93C" />
+          <path d="M22 88 V52 a28 28 0 0 1 56 0 V88 l-9 -7 l-9 7 l-10 -7 l-10 7 l-9 -7 Z" fill={b} style={{ filter: `drop-shadow(0 0 10px ${b})` }} />
+          <path d="M14 58 q-6 -12 6 -16 q0 10 6 14 Z M86 58 q6 -12 -6 -16 q0 10 -6 14 Z" fill={b} opacity="0.85" />
+          <circle cx="50" cy="50" r="11" fill="#fff" />
+          <circle cx="50" cy="51" r="6" fill={feat} />
+          <circle cx="52" cy="49" r="2" fill="#fff" />
+          <path d="M40 68 q10 6 20 0" stroke={feat} strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M44 69 l2 4 l2 -3.5 M52 69.5 l2 3.5 l2 -4" fill="#fff" />
         </>
       );
       break;

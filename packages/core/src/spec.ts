@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RENAMED_IDS } from "./references";
 
 /** Every axis is 0..100 — 0 means fully the left label, 100 fully the right. */
 export const AxesSchema = z.object({
@@ -35,7 +36,7 @@ export const FontSchema = z.object({
 
 /** Selection made on a reference-driven step: chosen card ids + optional free note. */
 export const PickSchema = z.object({
-  ids: z.array(z.string()).default([]),
+  ids: z.array(z.string().transform((id) => RENAMED_IDS[id] ?? id)).default([]),
   note: z.string().default(""),
 });
 

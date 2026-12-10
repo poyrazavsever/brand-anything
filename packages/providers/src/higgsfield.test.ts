@@ -12,7 +12,7 @@ function fullSpec(): BrandSpec {
     styleUniverse: { ids: ["su-playful-mascot"], note: "" },
     palette: { colors: [{ name: "Ink", hex: "#111111", role: "text" }, { name: "Paper", hex: "#F4F1EA", role: "background" }, { name: "Orange", hex: "#FF5B1F", role: "primary" }] },
     logoType: { ids: ["lt-symbol", "lt-wordmark", "lt-mascot", "lt-emblem"], note: "" },
-    mascot: { ids: ["ms-cat"], note: "" },
+    mascot: { ids: ["ms-animal"], note: "" },
     appIcon: { ids: ["ai-flat"], note: "" },
     applications: ["business-card", "tshirt", "mug", "coffee-cup", "landing-page"],
     approvals: { logo: "logo-2", mascot: "mascot-1" },

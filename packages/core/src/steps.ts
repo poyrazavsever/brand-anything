@@ -38,6 +38,8 @@ export interface StepDef {
   placeholder?: string;
   /** The step can't be skipped. */
   required?: boolean;
+  /** The options explain themselves: the studio shows no question title. */
+  hideQuestion?: boolean;
   /** `axis` steps: which personality axis. */
   axis?: keyof Axes;
   /** `references` steps: which library category to show. */
@@ -75,17 +77,17 @@ export const STEPS: StepDef[] = [
   // ── Idea ──────────────────────────────────────────────────────────
   { id: "name", kind: "text", section: "idea", field: "name", required: true, title: "Ad", question: "Markanın adı ne?", hint: "Henüz kesin değilse çalışma adı da olur.", placeholder: "ör. Pati Kahve" },
   { id: "idea", kind: "text", section: "idea", field: "idea", multiline: true, title: "Fikir", question: "Ne yapıyor, neden var?", hint: "Serbestçe anlat; ne kadar detay, o kadar iyi sonuç.", placeholder: "ör. Kedilerin de hoş karşılandığı küçük bir mahalle kahvecisi…" },
-  { id: "product-type", kind: "product-type", section: "idea", title: "Ürün tipi", question: "Ne tür bir şey bu?", hint: "Kitte hangi uygulamaların önceden işaretleneceğini belirler." },
+  { id: "product-type", kind: "product-type", section: "idea", hideQuestion: true, title: "Ürün tipi", question: "Ne tür bir şey bu?", hint: "Kitte hangi uygulamaların önceden işaretleneceğini belirler." },
   { id: "audience", kind: "text", section: "idea", field: "audience", title: "Hedef kitle", question: "Kimin için?", placeholder: "ör. 25-35 yaş, şehirli kahve severler" },
   { id: "competitors", kind: "text", section: "idea", field: "competitors", title: "Referans markalar", question: "Rakiplerin ya da sevdiğin markalar var mı?", hint: "İsteğe bağlı; geçebilirsin.", placeholder: "ör. Kronotrop, Petra" },
   // ── Personality: one axis per step ────────────────────────────────
   ...AXES.map(
-    (a): StepDef => ({ id: `axis-${a.key}`, kind: "axis", section: "personality", axis: a.key, title: `${a.left} ↔ ${a.right}`, question: a.question }),
+    (a): StepDef => ({ id: `axis-${a.key}`, kind: "axis", section: "personality", hideQuestion: true, axis: a.key, title: `${a.left} ↔ ${a.right}`, question: a.question }),
   ),
   // ── Visual language ───────────────────────────────────────────────
   { id: "style", kind: "references", section: "visual", category: "style-universe", multi: true, title: "Stil evreni", question: "Hangi dünyalar sana yakın?", hint: "Markanın genel havası. Birden fazla seçebilirsin; paletler ve fontlar buna göre sıralanır." },
-  { id: "palette", kind: "palette", section: "visual", title: "Palet", question: "Hangi palet markan gibi hissettiriyor?", hint: "Stil seçimlerine göre sıraladık; ilk üçü önerimiz. Her palet senin adınla önizleniyor." },
-  { id: "typography", kind: "typography", section: "visual", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?", hint: "Her çift bir başlık ve bir metin fontundan oluşuyor; örnekler seçtiğin paletle." },
+  { id: "palette", kind: "palette", section: "visual", title: "Palet", question: "Hangi palet markan gibi hissettiriyor?", hint: "Ürününe, kişiliğine ve stil seçimlerine göre sıraladık; ilk üçü önerimiz. Her palet senin adınla önizleniyor." },
+  { id: "typography", kind: "typography", section: "visual", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?", hint: "Ürününe, kişiliğine ve stil seçimlerine göre sıraladık. Her çift bir başlık ve bir metin fontu; örnekler seçtiğin paletle." },
   { id: "logo", kind: "references", section: "visual", category: "logo-type", multi: true, max: 3, title: "Logo tipi", question: "Logon nasıl bir şey olsun?", hint: "Örnekler senin adın, paletin ve fontunla çizildi. En fazla üç tip seç; her tipten aday üretilir." },
   { id: "mascot", kind: "references", section: "visual", category: "mascot", title: "Maskot", question: "Bir karakterin olsun mu?", hint: "Bir karakter markayı akılda kalıcı yapar; sticker'dan uygulama ikonuna her yerde kullanılır. İstemezsen son seçenek." },
   { id: "app-icon", kind: "references", section: "visual", category: "app-icon", multi: true, title: "Uygulama ikonu", question: "İkonun hangi stilde olsun?", hint: "Ana ekranda nasıl duracağını baş harfinle görüyorsun. Birden fazla seçebilirsin." },
@@ -95,6 +97,22 @@ export const STEPS: StepDef[] = [
   { id: "review", kind: "review", section: "kit", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et.", hint: "Bir cevabı değiştirmek için yanındaki Düzenle'ye bas." },
   { id: "generate", kind: "generate", section: "kit", title: "Üret", question: "Logonu seç, kitini üret.", hint: "Önce logo adayları üretilir; seçtiğin logo ile kitin tamamlanır." },
 ];
+
+/**
+ * Where a 0–100 axis value sits, in words: "Çok sade", "Biraz sade",
+ * "Dengeli", "Biraz dışavurumcu", "Çok dışavurumcu"…
+ */
+export function axisLabel(key: keyof Axes, v: number): string {
+  const a = AXES.find((x) => x.key === key)!;
+  const lo = (w: string) => w.toLocaleLowerCase("tr");
+  if (v <= 10) return `Çok ${lo(a.left)}`;
+  if (v <= 30) return a.left;
+  if (v <= 44) return `Biraz ${lo(a.left)}`;
+  if (v < 56) return "Dengeli";
+  if (v < 70) return `Biraz ${lo(a.right)}`;
+  if (v < 90) return a.right;
+  return `Çok ${lo(a.right)}`;
+}
 
 /** Whether the step's answer lets the user move on. */
 export function stepComplete(step: StepDef, spec: BrandSpec): boolean {

@@ -8,11 +8,14 @@ import {
   PRODUCT_TYPES,
   SECTIONS,
   STEPS,
+  axisLabel,
+  BrandSpecSchema,
   defaultApplications,
   emptySpec,
   planJobs,
+  palettesFor,
   rankPalettes,
-  rankTypePairs,
+  typePairsFor,
   referencesFor,
   stepComplete,
   type BrandSpec,
@@ -21,7 +24,7 @@ import {
 } from "@brand-anything/core";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { GenerateStep } from "./generate";
-import { ProductTypeArt } from "./illustrations";
+import { AxisArt, ProductTypeArt } from "./illustrations";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
 import { brandLook } from "./previews";
 import { RefCard } from "./ref-card";
@@ -108,8 +111,10 @@ export function Wizard() {
       try {
         // Steps are saved by id, so adding or splitting steps never lands the user on the wrong one.
         const saved = JSON.parse(raw) as { spec: BrandSpec; stepId?: string; furthestId?: string };
+        // Older saves lack newer fields or use renamed ids; the schema fills and migrates them.
+        const parsed = BrandSpecSchema.safeParse({ ...emptySpec(), ...saved.spec });
         // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from storage
-        setSpec({ ...emptySpec(), ...saved.spec }); // older saves lack newer fields
+        setSpec(parsed.success ? parsed.data : { ...emptySpec(), ...saved.spec });
         setStep(indexOf(saved.stepId));
         setFurthest(Math.max(indexOf(saved.stepId), indexOf(saved.furthestId)));
       } catch {}
@@ -166,18 +171,26 @@ export function Wizard() {
             initial="enter"
             animate="center"
             exit="exit"
-            className={WIDE.has(def.kind) ? "" : def.kind === "product-type" ? "mx-auto max-w-3xl pt-[3vh]" : "mx-auto max-w-2xl pt-[8vh]"}
+            className={
+              WIDE.has(def.kind)
+                ? ""
+                : def.kind === "product-type" || def.kind === "axis"
+                  ? "mx-auto max-w-3xl pt-[3vh]"
+                  : "mx-auto max-w-2xl pt-[8vh]"
+            }
           >
-            <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-extrabold leading-tight md:text-5xl">
-              {def.question}
-            </motion.h1>
+            {!def.hideQuestion && (
+              <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-extrabold leading-tight md:text-5xl">
+                {def.question}
+              </motion.h1>
+            )}
             {def.hint && (
-              <motion.p variants={partVariants} className="mt-3 max-w-3xl text-lg text-graphite">
+              <motion.p variants={partVariants} className={`max-w-3xl text-lg text-graphite ${def.hideQuestion ? "mt-6" : "mt-3"}`}>
                 {def.hint}
               </motion.p>
             )}
 
-            <motion.div variants={partVariants} className="mt-10">
+            <motion.div variants={partVariants} className={def.hideQuestion && !def.hint ? "mt-6" : "mt-10"}>
               {def.kind === "text" && <TextStep key={def.id} def={def} spec={spec} update={update} onSubmit={next} />}
               {def.kind === "product-type" && (
                 <ProductTypeStep
@@ -350,26 +363,65 @@ function ProductTypeStep({ spec, onPick }: { spec: BrandSpec; onPick: (id: Brand
   );
 }
 
-/** One personality axis: two labelled ends and a slider between them. */
+/** Picture keys for the two ends of each axis. */
+const AXIS_POLES: Record<keyof BrandSpec["axes"], [string, string]> = {
+  restrainedExpressive: ["restrained", "expressive"],
+  geometricOrganic: ["geometric", "organic"],
+  familiarExperimental: ["familiar", "experimental"],
+  seriousPlayful: ["serious", "playful"],
+  luxuryAccessible: ["luxury", "accessible"],
+};
+
+/**
+ * One personality axis: two illustrated ends that grow with the slider, and a
+ * label that says where the slider sits ("Çok tanıdık" … "Çok deneysel").
+ */
 function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandSpec["axes"] }) {
   const a = AXES.find((x) => x.key === axisKey)!;
+  const [leftPole, rightPole] = AXIS_POLES[axisKey];
   const v = spec.axes[axisKey];
   const set = (n: number) => update({ axes: { ...spec.axes, [axisKey]: n } });
-  const side = (label: string, hint: string, target: number, on: boolean) => (
-    <button
+  const label = axisLabel(axisKey, v);
+  const side = (title: string, hint: string, pole: string, target: number, weight: number) => (
+    <motion.button
       type="button"
       onClick={() => set(target)}
-      className={`rounded-2xl border p-5 text-left transition ${on ? "border-ink bg-white" : "border-line bg-white/50 hover:border-stock"}`}
+      animate={{ scale: 0.9 + 0.12 * weight, opacity: 0.5 + 0.5 * weight }}
+      whileHover={{ y: -4 }}
+      whileTap={{ scale: 0.95 }}
+      transition={pop}
+      className={`rounded-3xl border bg-white p-2.5 text-left transition-[border-color,box-shadow] ${
+        weight > 0.6 ? "border-ink shadow-[0_0_0_3px_var(--signal)]" : "border-line hover:border-stock"
+      }`}
     >
-      <span className="block font-display text-2xl font-extrabold">{label}</span>
-      <span className="mt-1 block text-sm text-graphite">{hint}</span>
-    </button>
+      <span className={`grid aspect-[5/4] place-items-center rounded-2xl transition-colors ${weight > 0.6 ? "bg-signal/15" : "bg-paper"}`}>
+        <motion.span className="block w-[78%]" animate={{ rotate: weight > 0.6 ? [0, -4, 3, 0] : 0 }} transition={{ duration: 0.45 }}>
+          <AxisArt pole={pole} className="w-full" />
+        </motion.span>
+      </span>
+      <span className="block px-2 pt-3 font-display text-2xl font-extrabold">{title}</span>
+      <span className="block px-2 pb-1.5 text-sm text-graphite">{hint}</span>
+    </motion.button>
   );
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3">
-        {side(a.left, a.leftHint, 20, v < 40)}
-        {side(a.right, a.rightHint, 80, v > 60)}
+      <div className="grid grid-cols-2 gap-5">
+        {side(a.left, a.leftHint, leftPole, 10, (100 - v) / 100)}
+        {side(a.right, a.rightHint, rightPole, 90, v / 100)}
+      </div>
+      <div className="mt-8 flex h-10 items-center justify-center">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={label}
+            initial={{ opacity: 0, y: 12, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.8 }}
+            transition={pop}
+            className="rounded-full bg-ink px-5 py-2 font-display text-lg font-extrabold text-paper"
+          >
+            {label}
+          </motion.span>
+        </AnimatePresence>
       </div>
       <input
         type="range"
@@ -378,12 +430,15 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
         step={5}
         value={v}
         aria-label={`${a.left} – ${a.right}`}
+        aria-valuetext={label}
         onChange={(e) => set(Number(e.target.value))}
-        className="mt-8 w-full accent-[var(--signal)]"
+        className="mt-5 w-full accent-[var(--signal)]"
       />
-      <p className="mt-2 text-center text-sm text-graphite">
-        {v < 40 ? a.left : v > 60 ? a.right : "Dengeli"}
-      </p>
+      <div className="mt-1 flex justify-between text-xs text-graphite/70">
+        <span>Çok {a.left.toLocaleLowerCase("tr")}</span>
+        <span>Dengeli</span>
+        <span>Çok {a.right.toLocaleLowerCase("tr")}</span>
+      </div>
     </div>
   );
 }
@@ -434,11 +489,11 @@ function ReferencesStep({ def, spec, pick, onChange }: { def: StepDef; spec: Bra
 }
 
 function PaletteStep({ spec, update }: StepProps) {
-  const options = useMemo(() => rankPalettes(spec.styleUniverse.ids), [spec.styleUniverse.ids]);
+  const options = useMemo(() => palettesFor(spec), [spec]);
   const name = spec.name.trim() || "Brand Anything";
   return (
     <StaggerGrid className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {options.map((p, i) => {
+      {options.map(({ option: p, score }, i) => {
         const role = (r: string) => p.colors.find((c) => c.role === r)?.hex;
         const bg = role("background") ?? p.colors[0].hex;
         const fg = role("text") ?? "#111111";
@@ -459,7 +514,7 @@ function PaletteStep({ spec, update }: StepProps) {
               <span className="absolute bottom-[10%] left-[8%] rounded-full px-3.5 py-1.5 text-xs font-semibold" style={{ background: primary, color: bg }}>
                 Başla
               </span>
-              {i < 3 && spec.styleUniverse.ids.length > 0 && (
+              {i < 3 && score > 0 && (
                 <span className="absolute right-[6%] bottom-[10%] rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-signal">önerilen</span>
               )}
             </div>
@@ -479,7 +534,8 @@ function PaletteStep({ spec, update }: StepProps) {
 }
 
 function TypeStep({ spec, update }: StepProps) {
-  const options = useMemo(() => rankTypePairs(spec.styleUniverse.ids), [spec.styleUniverse.ids]);
+  const ranked = useMemo(() => typePairsFor(spec), [spec]);
+  const options = ranked.map((r) => r.option);
   const families = [...new Set(options.flatMap((o) => [o.display.family, o.body.family]))];
   const fg = spec.palette.colors.find((c) => c.role === "text")?.hex ?? "#111111";
   const bg = spec.palette.colors.find((c) => c.role === "background")?.hex ?? "#FFFFFF";
@@ -488,7 +544,7 @@ function TypeStep({ spec, update }: StepProps) {
     <>
       <link rel="stylesheet" href={fontHref(families)} />
       <StaggerGrid className="grid gap-5 md:grid-cols-2">
-        {options.map((t) => (
+        {options.map((t, i) => (
           <SelectCard
             key={t.id}
             selected={spec.typography.pickId === t.id}
@@ -496,8 +552,11 @@ function TypeStep({ spec, update }: StepProps) {
             className="overflow-hidden p-6"
             style={{ background: bg, color: fg }}
           >
-            <p lang="en" className="text-xs uppercase tracking-[0.16em] opacity-60">
-              {t.name} · {t.display.family} + {t.body.family}
+            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.16em]">
+              <span lang="en" className="opacity-60">
+                {t.name} · {t.display.family} + {t.body.family}
+              </span>
+              {i < 3 && ranked[i].score > 0 && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-signal">önerilen</span>}
             </p>
             <p className="mt-4 text-5xl leading-none" style={{ fontFamily: `'${t.display.family}'`, fontWeight: t.display.weight }}>
               {spec.name || "Brand Anything"}
@@ -594,9 +653,7 @@ function answer(step: StepDef, spec: BrandSpec): string {
     case "product-type":
       return PRODUCT_TYPES.find((t) => t.id === spec.productType)?.label ?? "—";
     case "axis": {
-      const a = AXES.find((x) => x.key === step.axis)!;
-      const v = spec.axes[a.key];
-      return v < 40 ? a.left : v > 60 ? a.right : "Dengeli";
+      return axisLabel(step.axis!, spec.axes[step.axis!]);
     }
     case "references": {
       const pick = spec[PICK_KEY[step.id]] as Pick;
