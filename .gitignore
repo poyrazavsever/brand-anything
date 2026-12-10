@@ -8,8 +8,8 @@ dist/
 !.env.example
 .DS_Store
 # generated kits
-kits/
-kits-demo/
+/kits/
+/kits-demo/
 # brandkit scratch
 brandkit/**/r*.json
 brandkit/**/logo-result-*.json
