@@ -33,10 +33,12 @@ You don't need to know design vocabulary. The studio keeps showing big grids of 
 
 ## The flow
 
+The studio asks one question per screen (20 in all, grouped as Idea · Personality · Visual language · Kit). Text answers move on with Enter.
+
 | # | Step | What you do |
 |---|---|---|
-| 01 | **Idea** | Name, what it does, who it's for, product type (SaaS, mobile app, physical product, e-commerce, service, event, …) |
-| 02 | **Personality** | Five sliders: restrained ↔ expressive, geometric ↔ organic, familiar ↔ experimental, serious ↔ playful, luxury ↔ accessible |
+| 01 | **Idea** | Five short questions: name, what it does, who it's for, product type (SaaS, mobile app, physical product, e-commerce, service, event, …) |
+| 02 | **Personality** | Five either/or questions, one per screen: restrained ↔ expressive, geometric ↔ organic, familiar ↔ experimental, serious ↔ playful, luxury ↔ accessible |
 | 03 | **Style worlds** | Pick from moodboards: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Neo-Brutalist, Retro, Dark Tech, Gamified, Clay 3D, … |
 | 04 | **Palette** | Options ranked by your style picks, each with color roles and hex values |
 | 05 | **Typography** | Type pairs previewed with your real brand name |

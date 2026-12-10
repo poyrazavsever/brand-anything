@@ -1,37 +1,102 @@
 import type { ReferenceCategory } from "./references";
+import type { Axes, BrandSpec, ProductType } from "./spec";
 
-export type StepKind = "brief" | "axes" | "references" | "palette" | "typography" | "applications" | "review" | "generate";
+export type StepKind =
+  | "text"
+  | "product-type"
+  | "axis"
+  | "references"
+  | "palette"
+  | "typography"
+  | "applications"
+  | "review"
+  | "generate";
+
+/** Steps are grouped into sections for the progress bar. */
+export type StepSection = "idea" | "personality" | "visual" | "kit";
+
+export const SECTIONS: { id: StepSection; title: string }[] = [
+  { id: "idea", title: "Fikir" },
+  { id: "personality", title: "Kişilik" },
+  { id: "visual", title: "Görsel dil" },
+  { id: "kit", title: "Kit" },
+];
+
+export type TextField = "name" | "idea" | "audience" | "competitors";
 
 export interface StepDef {
   id: string;
   kind: StepKind;
+  section: StepSection;
   title: string;
   question: string;
-  /** For `references` steps: which library category to show. */
+  /** One line under the question. */
+  hint?: string;
+  /** `text` steps: which brand.json field the answer goes to. */
+  field?: TextField;
+  multiline?: boolean;
+  placeholder?: string;
+  /** The step can't be skipped. */
+  required?: boolean;
+  /** `axis` steps: which personality axis. */
+  axis?: keyof Axes;
+  /** `references` steps: which library category to show. */
   category?: ReferenceCategory;
   multi?: boolean;
 }
 
-/** The question graph shared by the web wizard, the CLI and the agent skill. */
-export const STEPS: StepDef[] = [
-  { id: "brief", kind: "brief", title: "Fikir", question: "Ne yapıyorsun? Markanı bize anlat." },
-  { id: "axes", kind: "axes", title: "Kişilik", question: "Markan bu eksenlerde nerede duruyor?" },
-  { id: "style", kind: "references", category: "style-universe", multi: true, title: "Stil evreni", question: "Hangi dünyalar sana yakın? Birden fazla seçebilirsin." },
-  { id: "palette", kind: "palette", title: "Palet", question: "Bu paletlerden hangisi markan gibi hissettiriyor?" },
-  { id: "typography", kind: "typography", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?" },
-  { id: "logo", kind: "references", category: "logo-type", multi: true, title: "Logo tipi", question: "Logon nasıl bir şey olsun?" },
-  { id: "mascot", kind: "references", category: "mascot", title: "Maskot", question: "Bir karakterin olsun mu? Olacaksa hangi arketip?" },
-  { id: "app-icon", kind: "references", category: "app-icon", multi: true, title: "Uygulama ikonu", question: "İkonun hangi stilde olsun?" },
-  { id: "ui", kind: "references", category: "ui-style", multi: true, title: "UI stili", question: "Arayüzün hangi hissi versin?" },
-  { id: "applications", kind: "applications", title: "Uygulamalar", question: "Kitte neler olsun? Ürün tipine göre önceden işaretledik." },
-  { id: "review", kind: "review", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et." },
-  { id: "generate", kind: "generate", title: "Üret", question: "Logonu seç, kitini üret." },
+export const PRODUCT_TYPES: { id: ProductType; label: string }[] = [
+  { id: "saas", label: "SaaS / web uygulaması" },
+  { id: "mobile-app", label: "Mobil uygulama" },
+  { id: "physical-product", label: "Fiziksel ürün" },
+  { id: "ecommerce", label: "E-ticaret" },
+  { id: "service", label: "Hizmet / ajans" },
+  { id: "personal-brand", label: "Kişisel marka" },
+  { id: "event", label: "Etkinlik" },
+  { id: "food-beverage", label: "Yeme-içme" },
+  { id: "nonprofit", label: "Sivil toplum" },
 ];
 
-export const AXES: { key: string; left: string; right: string }[] = [
-  { key: "restrainedExpressive", left: "Sade", right: "Dışavurumcu" },
-  { key: "geometricOrganic", left: "Geometrik", right: "Organik" },
-  { key: "familiarExperimental", left: "Tanıdık", right: "Deneysel" },
-  { key: "seriousPlayful", left: "Ciddi", right: "Oyuncu" },
-  { key: "luxuryAccessible", left: "Lüks", right: "Erişilebilir" },
+export const AXES: { key: keyof Axes; left: string; right: string; question: string; leftHint: string; rightHint: string }[] = [
+  { key: "restrainedExpressive", left: "Sade", right: "Dışavurumcu", question: "Markan sessiz mi konuşsun, yüksek sesle mi?", leftHint: "az renk, bol boşluk, sakin", rightHint: "cesur renk, güçlü şekiller, enerji" },
+  { key: "geometricOrganic", left: "Geometrik", right: "Organik", question: "Şekiller cetvelle mi çizilmiş gibi olsun, elle mi?", leftHint: "net açılar, düzen, grid", rightHint: "yumuşak, akışkan, el yapımı" },
+  { key: "familiarExperimental", left: "Tanıdık", right: "Deneysel", question: "İlk bakışta tanıdık mı gelsin, şaşırtsın mı?", leftHint: "güven veren, alışılmış", rightHint: "yeni, beklenmedik, cesur" },
+  { key: "seriousPlayful", left: "Ciddi", right: "Oyuncu", question: "Ciddi mi duruyor, oyuncu mu?", leftHint: "profesyonel, ölçülü", rightHint: "esprili, sıcak, eğlenceli" },
+  { key: "luxuryAccessible", left: "Lüks", right: "Erişilebilir", question: "Lüks mü hissettirsin, herkese açık mı?", leftHint: "seçkin, premium, az ve öz", rightHint: "samimi, ulaşılabilir, herkes için" },
 ];
+
+/**
+ * The question graph shared by the web wizard, the CLI and the agent skill.
+ * One question per step: the studio shows exactly one input at a time.
+ */
+export const STEPS: StepDef[] = [
+  // ── Idea ──────────────────────────────────────────────────────────
+  { id: "name", kind: "text", section: "idea", field: "name", required: true, title: "Ad", question: "Markanın adı ne?", hint: "Henüz kesin değilse çalışma adı da olur.", placeholder: "ör. Pati Kahve" },
+  { id: "idea", kind: "text", section: "idea", field: "idea", multiline: true, title: "Fikir", question: "Ne yapıyor, neden var?", hint: "Serbestçe anlat; ne kadar detay, o kadar iyi sonuç.", placeholder: "ör. Kedilerin de hoş karşılandığı küçük bir mahalle kahvecisi…" },
+  { id: "product-type", kind: "product-type", section: "idea", title: "Ürün tipi", question: "Ne tür bir şey bu?", hint: "Kitte hangi uygulamaların önceden işaretleneceğini belirler." },
+  { id: "audience", kind: "text", section: "idea", field: "audience", title: "Hedef kitle", question: "Kimin için?", placeholder: "ör. 25-35 yaş, şehirli kahve severler" },
+  { id: "competitors", kind: "text", section: "idea", field: "competitors", title: "Referans markalar", question: "Rakiplerin ya da sevdiğin markalar var mı?", hint: "İsteğe bağlı; geçebilirsin.", placeholder: "ör. Kronotrop, Petra" },
+  // ── Personality: one axis per step ────────────────────────────────
+  ...AXES.map(
+    (a): StepDef => ({ id: `axis-${a.key}`, kind: "axis", section: "personality", axis: a.key, title: `${a.left} ↔ ${a.right}`, question: a.question }),
+  ),
+  // ── Visual language ───────────────────────────────────────────────
+  { id: "style", kind: "references", section: "visual", category: "style-universe", multi: true, title: "Stil evreni", question: "Hangi dünyalar sana yakın?", hint: "Birden fazla seçebilirsin." },
+  { id: "palette", kind: "palette", section: "visual", title: "Palet", question: "Hangi palet markan gibi hissettiriyor?" },
+  { id: "typography", kind: "typography", section: "visual", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?" },
+  { id: "logo", kind: "references", section: "visual", category: "logo-type", multi: true, title: "Logo tipi", question: "Logon nasıl bir şey olsun?", hint: "En fazla üç tip seç; her tipten aday üretilir." },
+  { id: "mascot", kind: "references", section: "visual", category: "mascot", title: "Maskot", question: "Bir karakterin olsun mu?" },
+  { id: "app-icon", kind: "references", section: "visual", category: "app-icon", multi: true, title: "Uygulama ikonu", question: "İkonun hangi stilde olsun?" },
+  { id: "ui", kind: "references", section: "visual", category: "ui-style", multi: true, title: "UI stili", question: "Arayüzün hangi hissi versin?" },
+  // ── Kit ───────────────────────────────────────────────────────────
+  { id: "applications", kind: "applications", section: "kit", title: "Uygulamalar", question: "Kitte neler olsun?", hint: "Ürün tipine göre önceden işaretledik." },
+  { id: "review", kind: "review", section: "kit", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et." },
+  { id: "generate", kind: "generate", section: "kit", title: "Üret", question: "Logonu seç, kitini üret." },
+];
+
+/** Whether the step's answer lets the user move on. */
+export function stepComplete(step: StepDef, spec: BrandSpec): boolean {
+  if (!step.required) return true;
+  if (step.kind === "text" && step.field) return spec[step.field].trim().length > 0;
+  return true;
+}

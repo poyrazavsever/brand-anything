@@ -17,7 +17,7 @@ approve candidates without the user's explicit say-so.
 apps/web/            Next.js 16 studio. Read apps/web/AGENTS.md: this Next.js has breaking changes.
   src/lib/kits.ts    server side: kit folder, localhost guard, background runs
   src/app/api/kits/  REST: POST /api/kits, GET /api/kits/:slug, POST …/estimate | run | approve, GET …/files/*
-  src/components/    wizard (12 steps), generate (candidates → approval → kit)
+  src/components/    wizard (one question per step, see core steps.ts), generate (candidates → approval → kit)
 packages/core/       brand.json schema, question graph, catalogs, planJobs (candidates + kit phases)
 packages/providers/  Provider interface, Higgsfield CLI adapter, demo provider, runner, kit service, CLI (bin.ts)
 packages/vectorize/  SVG palette snapping and logo variants

@@ -5,7 +5,7 @@ description: Build a complete brand kit (logo candidates, approved logo set, mas
 
 # Brand Anything
 
-You run the same 12-step flow as the web studio, in conversation. Your job is
+You run the same one-question-at-a-time flow as the web studio, in conversation. Your job is
 to pin down the user's taste with good questions and concrete options, write
 a `brand.json`, then drive generation: **candidates → user approves → kit**.
 
@@ -37,14 +37,16 @@ the user can open the same kit in the browser at
 - Talk in the user's language. Prompts sent to models are built in English by
   the code; you don't write them.
 
-## 1. Gather the brief (steps 1–11)
+## 1. Gather the brief
 
-Ask in small batches, not one giant form. Offer 3–6 concrete options from the
-catalog at each step, with a one-line description, and accept "neither / mix
-of these / here's a link" plus a free note.
+Ask **one question per message**, in the same order as the studio
+(`STEPS` in `packages/core/src/steps.ts`). For choice questions offer 3–6
+concrete options from the catalog, each with a one-line description, and
+accept "neither / mix of these / here's a link" plus a free note. Optional
+questions (audience, competitors) can be skipped.
 
-1. **Idea:** name, what it does, who it's for, product type (`productType`), optional competitors or brands they like.
-2. **Personality:** five 0–100 axes. Ask as either/or questions ("more restrained or more expressive?") and map the answers to numbers (≈20 / 50 / 80).
+1. **Idea**, one question each: name (required), what it does and why it exists, product type (`productType`), who it's for, competitors or brands they like.
+2. **Personality:** five 0–100 axes, one either/or question each, worded like `AXES[].question` ("Ciddi mi duruyor, oyuncu mu?"). Map the answers to ≈20 / 50 / 80.
 3. **Style worlds** (`styleUniverse.ids`, multi): the biggest taste signal. Push for 1–3 picks.
 4. **Palette:** choose from `palettes`, preferring ones whose mood matches the style picks. Write both `palette.pickId` and the full `palette.colors` array from the catalog.
 5. **Typography:** same with `typePairs`: `typography.pickId`, `display`, `body`.
