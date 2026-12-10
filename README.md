@@ -42,7 +42,7 @@ The studio asks one question per screen (20 in all, grouped as Idea · Personali
 | 03 | **Style worlds** | Pick from 36 moodboards, searchable and filterable by feel: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Bauhaus, Japandi, Vaporwave, Anatolian, … |
 | 04 | **Palette** | Options ranked for your product, personality and style picks, each with color roles and hex values |
 | 05 | **Typography** | Type pairs previewed with your real brand name |
-| 06 | **Logo type** | Up to 3 of 11: wordmark, lettermark, symbol + name, abstract symbol, pictorial, negative space, monoline, signature, mascot, emblem, app-icon tile — previewed with your own name, palette and font |
+| 06 | **Logo type** | Up to 3 of 11: wordmark, lettermark, symbol + name, abstract symbol, pictorial, negative space, monoline, signature, mascot, emblem, app-icon tile — each with a generated example |
 | 07 | **Mascot** | A kind of character (animal, human, abstract form, tech, living object, nature, fantasy creature, pixel), or none |
 | 08 | **App icon** | Flat, glossy, clay, gradient, line, pixel, paper |
 | 09 | **UI style** | Minimal, glassy, gamified, neo-brutal, soft-skeuo, dark pro |
@@ -165,7 +165,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 3 · Print:** business card, letterhead, A3/A2 poster, A5 flyer, tee, tote and mug templates → PDF (trim/bleed boxes, crop marks, outlined type) and SVG; the whole kit as one zip
 - [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~landing page~~ (one self-contained HTML file styled by the palette, fonts and UI style, with the mockups and contact details), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
 - [x] **Phase 5 · Agents:** ~~a much bigger reference library~~ (98 cards with original code-drawn previews: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles, 14 UI styles; search and tag filters), ~~more providers~~ (fal and Replicate next to Higgsfield; CLI and skills landed in Phase 2)
-- [x] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, landing page, zip), ~~motion~~, ~~real reference imagery~~ (97 generated previews, 3.5 MB of WebP, made with `pnpm ba refs`; logo-type and app-icon cards keep their drawings in your own name and palette)
+- [x] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, landing page, zip), ~~motion~~, ~~real reference imagery~~ (97 generated previews, 3.5 MB of WebP, made with `pnpm ba refs`; a card without one falls back to its code-drawn preview)
 
 ## Our own brand
 
