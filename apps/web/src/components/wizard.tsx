@@ -19,20 +19,9 @@ import {
   type Pick,
   type StepDef,
 } from "@brand-anything/core";
-import {
-  AppWindow,
-  Briefcase,
-  Coffee,
-  HeartHandshake,
-  Package,
-  ShoppingBag,
-  Smartphone,
-  Ticket,
-  UserRound,
-  type LucideIcon,
-} from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { GenerateStep } from "./generate";
+import { ProductTypeArt } from "./illustrations";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
 import { brandLook } from "./previews";
 import { RefCard } from "./ref-card";
@@ -177,7 +166,7 @@ export function Wizard() {
             initial="enter"
             animate="center"
             exit="exit"
-            className={WIDE.has(def.kind) ? "" : "mx-auto max-w-2xl pt-[8vh]"}
+            className={WIDE.has(def.kind) ? "" : def.kind === "product-type" ? "mx-auto max-w-3xl pt-[3vh]" : "mx-auto max-w-2xl pt-[8vh]"}
           >
             <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-extrabold leading-tight md:text-5xl">
               {def.question}
@@ -325,42 +314,35 @@ function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; o
   );
 }
 
-const PRODUCT_ICONS: Record<string, LucideIcon> = {
-  saas: AppWindow,
-  "mobile-app": Smartphone,
-  "physical-product": Package,
-  ecommerce: ShoppingBag,
-  service: Briefcase,
-  "personal-brand": UserRound,
-  event: Ticket,
-  "food-beverage": Coffee,
-  nonprofit: HeartHandshake,
-};
-
 function ProductTypeStep({ spec, onPick }: { spec: BrandSpec; onPick: (id: BrandSpec["productType"] & string) => void }) {
   return (
-    <StaggerGrid className="grid gap-3 sm:grid-cols-2">
+    <StaggerGrid className="grid grid-cols-2 gap-4 sm:grid-cols-3">
       {PRODUCT_TYPES.map((t) => {
-        const Icon = PRODUCT_ICONS[t.id] ?? Package;
         const on = spec.productType === t.id;
         return (
           <motion.button
             key={t.id}
             type="button"
             variants={itemVariants}
-            whileHover={{ y: -3 }}
+            whileHover="hover"
             whileTap={{ scale: 0.96 }}
             onClick={() => onPick(t.id)}
-            className={`group flex items-center gap-4 rounded-2xl border p-3 pr-5 text-left text-lg transition-colors ${on ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
+            aria-pressed={on}
+            className={`overflow-hidden rounded-3xl border p-2 text-left transition-[border-color,box-shadow] ${
+              on ? "border-ink bg-white shadow-[0_0_0_3px_var(--signal)]" : "border-line bg-white hover:border-stock hover:shadow-[0_16px_36px_-22px_rgb(17_17_17/0.5)]"
+            }`}
           >
-            <motion.span
-              animate={on ? { rotate: [0, -12, 10, 0], scale: [1, 1.15, 1] } : { rotate: 0, scale: 1 }}
-              transition={{ duration: 0.45 }}
-              className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl transition-colors ${on ? "bg-signal text-ink" : "bg-paper text-ink group-hover:bg-signal/15"}`}
-            >
-              <Icon size={24} strokeWidth={2} aria-hidden />
-            </motion.span>
-            {t.label}
+            <span className={`grid aspect-[5/4] place-items-center rounded-2xl transition-colors ${on ? "bg-signal/15" : "bg-paper"}`}>
+              <motion.span
+                className="block w-[78%]"
+                variants={{ hover: { y: -4, rotate: -3, scale: 1.06 } }}
+                animate={on ? { rotate: [0, -6, 5, 0], scale: [1, 1.1, 1] } : {}}
+                transition={{ type: "spring", stiffness: 300, damping: 14 }}
+              >
+                <ProductTypeArt id={t.id} className="w-full" />
+              </motion.span>
+            </span>
+            <span className="block px-2 pb-1.5 pt-2.5 font-semibold">{t.label}</span>
           </motion.button>
         );
       })}

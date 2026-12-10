@@ -12,7 +12,6 @@
   "dependencies": {
     "@brand-anything/core": "workspace:*",
     "@brand-anything/providers": "workspace:*",
-    "lucide-react": "^1.89.0",
     "motion": "^15.0.2",
     "next": "16.5.1",
     "react": "19.3.1",
