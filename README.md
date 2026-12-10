@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/lockup-on-dark.svg" />
-    <img src="docs/lockup-on-light.svg" width="460" alt="Brand Anything" />
+    <img src="docs/lockup-on-light.svg" width="640" alt="Brand Anything" />
   </picture>
 </p>
 
@@ -135,7 +135,7 @@ packages/vectorize/       SVG palette snapping · transparent, mono and reverse 
 skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
   logo/                   mark.svg · lockup-{dark,light}[-transparent].svg · wordmark-{dark,light}.svg
-  fonts/build_lockup.py   outlines the wordmark from the real font
+  fonts/build_lockup.py   outlines the Outfit 800 wordmark and builds the lockups
 docs/PLAN.md              full product & architecture plan (Turkish)
 ```
 
