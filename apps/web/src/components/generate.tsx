@@ -104,8 +104,14 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   // Print files are local and free: render them as soon as the logo is picked or the brief changes.
   const [printed, setPrinted] = useState<{ key: string; error?: string }>();
   const print = status?.print;
-  const printNeeded = !!print && print.ready && print.printable.length > 0 && !print.upToDate && !running;
-  const printKey = printNeeded ? `${slug}:${status?.spec.approvals.logo}:${status?.spec.approvals.mascot}:${print?.printable.join()}` : "";
+  const book = status?.brandbook;
+  const printNeeded = !!print && print.ready && print.printable.length > 0 && !print.upToDate;
+  const bookNeeded = !!book && book.ready && !book.upToDate;
+  // Changes whenever something the local files are made from changes, so a stale render is retried once per change.
+  const printKey =
+    (printNeeded || bookNeeded) && !running
+      ? JSON.stringify([slug, status?.spec.approvals, print?.printable, status?.jobs.map((j) => j.record?.updatedAt)])
+      : "";
   const printing = !!printKey && printed?.key !== printKey;
   const printError = printed?.key === printKey ? printed.error : undefined;
   useEffect(() => {
@@ -323,11 +329,17 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
         </AnimatePresence>
       </Section>
 
+      {status.iconVector && (
+        <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-signal">
+          Uygulama ikonu, vektör (SVG) ↓
+        </a>
+      )}
+
       {!pending.length && status.print.printable.length > 0 && (
         <Section
           title="Baskı ve mockup"
           hint={
-            printing
+            printing && printNeeded
               ? "Baskı dosyaları hazırlanıyor… (yerel, kredi harcamaz)"
               : "Her biri gerçek ölçüde PDF (taşma payı + kesim işaretleri), SVG ve PNG; mockup'lar bu tasarımın basılmış hâli."
           }
@@ -343,7 +355,7 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
                     key={id}
                     file={file}
                     mockup={kitJobs.find((j) => j.job.artwork === id)}
-                    waiting={printing || !status.print.upToDate}
+                    waiting={(printing && printNeeded) || !status.print.upToDate}
                     {...tileProps}
                   />
                 );
@@ -353,11 +365,19 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
         </Section>
       )}
 
-      {status.iconVector && (
-        <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-signal">
-          Uygulama ikonu, vektör (SVG) ↓
-        </a>
+      {!pending.length && status.brandbook.ready && (
+        <Section
+          title="Marka kılavuzu"
+          hint={
+            printing && bookNeeded
+              ? "Hazırlanıyor… (yerel, kredi harcamaz)"
+              : "Logo, renkler, tipografi, maskot, ikon ve uygulamalar tek PDF'te; kit doldukça kendini günceller."
+          }
+        >
+          <Brandbook book={status.brandbook} slug={status.slug} waiting={printing && bookNeeded} />
+        </Section>
       )}
+
 
       <ConfirmDialog pending={confirm} demo={demo} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
     </div>
@@ -500,6 +520,60 @@ function PrintCard({
         )}
       </div>
     </motion.div>
+  );
+}
+
+/** The brand book: its cover large, the other pages as a strip, and the PDF. */
+function Brandbook({ book, slug, waiting }: { book: Status["brandbook"]; slug: string; waiting: boolean }) {
+  const url = (f: string) => `/api/kits/${slug}/files/${f}?v=${encodeURIComponent(book.pages.length + (book.pdf ?? ""))}`;
+  const [open, setOpen] = useState(0);
+  const pages = book.pages;
+  if (!pages.length)
+    return <div className="shimmer grid aspect-[297/210] max-w-xl place-items-center rounded-3xl border border-line text-sm text-graphite">Hazırlanıyor…</div>;
+  const shown = Math.min(open, pages.length - 1);
+  return (
+    <div className={`grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] ${waiting ? "opacity-50" : ""}`}>
+      <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_24px_50px_-30px_rgb(17_17_17/0.5)]">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.img
+            key={pages[shown]}
+            src={url(pages[shown])}
+            alt={`Sayfa ${shown + 1}`}
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.25 }}
+            className="block aspect-[297/210] w-full"
+          />
+        </AnimatePresence>
+      </div>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-3 gap-2">
+          {pages.map((p, i) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setOpen(i)}
+              className={`overflow-hidden rounded-lg border bg-white transition ${i === shown ? "border-ink ring-2 ring-signal" : "border-line hover:border-graphite"}`}
+              aria-label={`Sayfa ${i + 1}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url(p)} alt="" className="block aspect-[297/210] w-full" loading="lazy" />
+            </button>
+          ))}
+        </div>
+        {book.pdf && (
+          <div className="mt-auto flex flex-wrap gap-3">
+            <a href={url(book.pdf)} download className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper">
+              PDF&apos;i indir ↓
+            </a>
+            <a href={url(book.pdf)} target="_blank" rel="noreferrer" className="rounded-full px-5 py-3 text-sm font-semibold ring-1 ring-line hover:bg-white">
+              Yeni sekmede aç
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

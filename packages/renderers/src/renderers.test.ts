@@ -3,9 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inflateRawSync, inflateSync } from "node:zlib";
 import { APPLICATIONS, emptySpec, type BrandSpec } from "@brand-anything/core";
+import { encodePng } from "@brand-anything/vectorize";
 import {
   PRINTABLE,
   rasterizePage,
+  pictureFrom,
+  renderBrandbook,
   fontkitOutliner,
   markFromSvg,
   pageToSvg,
@@ -45,7 +48,7 @@ const reverse = markFromSvg(`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" 
 const assets = { spec, logo: symbol, logoOnDark: reverse };
 
 function fills(nodes: Node[]): string[] {
-  return nodes.flatMap((n) => (n.kind === "group" ? fills(n.children) : [n.fill]));
+  return nodes.flatMap((n) => (n.kind === "group" ? fills(n.children) : n.kind === "image" ? [] : [n.fill]));
 }
 const textPaths = (p: Page) => p.nodes.filter((n) => n.kind === "path").length;
 
@@ -191,4 +194,23 @@ test("pages rasterize to the trim area, transparent where nothing prints", () =>
 
 test("every print template is flagged in the catalog, and only those", () => {
   assert.deepEqual(APPLICATIONS.filter((a) => a.print).map((a) => a.id).sort(), [...PRINTABLE].sort());
+});
+
+test("the brand book has its sections, sized pages and embedded pictures", () => {
+  const png = encodePng({ width: 2, height: 2, data: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128]) });
+  const picture = pictureFrom(png)!;
+  assert.deepEqual([picture.format, picture.width, picture.height], ["png", 2, 2]);
+  const doc = renderBrandbook(
+    { ...assets, mascot: symbol, icon: picture, applications: [{ name: "Kupa", picture }], contents: [{ path: "print/", label: "Baskı" }] },
+    boxes,
+  );
+  // cover, brand, logo, colours, type, mascot, icon, applications, contents
+  assert.equal(doc.pages.length, 9);
+  assert.ok(doc.pages.every((p) => p.w === 297 && p.h === 210 && p.bleed === 0));
+  const pdf = pagesToPdf(doc.pages, "Kılavuz");
+  assert.equal((pdf.toString("latin1").match(/\/Subtype \/Image/g) ?? []).length, 2, "one picture object (+ its alpha mask), shared by both pages");
+  assert.match(pdf.toString("latin1"), /\/SMask \d+ 0 R/);
+  assert.match(pageToSvg(doc.pages[7]), /<image [^>]*href="data:image\/png;base64,/);
+  const without = renderBrandbook({ ...assets, applications: [], contents: [] }, boxes);
+  assert.equal(without.pages.length, 5, "sections without material are left out");
 });

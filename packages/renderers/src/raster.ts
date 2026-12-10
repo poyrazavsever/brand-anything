@@ -10,6 +10,7 @@
 import { encodePng, type RasterImage } from "@brand-anything/vectorize";
 import type { Node, Page } from "./ir";
 import { pathOps, roundRectOps } from "./pdf";
+import { imageRect, picturePixels } from "./picture";
 
 type Pt = [number, number];
 type Matrix = [number, number, number]; // scale, dx, dy (groups only scale uniformly)
@@ -135,6 +136,32 @@ export function rasterizePage(page: Page, widthPx: number): RasterImage {
   const paint = (n: Node, m: Matrix) => {
     if (n.kind === "group") {
       for (const c of n.children) paint(c, [m[0] * n.scale, m[1] + n.x * m[0], m[2] + n.y * m[0]]);
+      return;
+    }
+    if (n.kind === "image") {
+      const r = imageRect(n);
+      const src = picturePixels(n.image);
+      // clip to the node's box; nearest-neighbour sampling is plenty for previews
+      const x0 = Math.max(0, Math.round((Math.max(r.x, n.x) * m[0] + m[1]) * px));
+      const x1 = Math.min(width, Math.round((Math.min(r.x + r.w, n.x + n.w) * m[0] + m[1]) * px));
+      const y0 = Math.max(0, Math.round((Math.max(r.y, n.y) * m[0] + m[2]) * px));
+      const y1 = Math.min(height, Math.round((Math.min(r.y + r.h, n.y + n.h) * m[0] + m[2]) * px));
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const o = (y * width + x) * 4;
+          if (!src) {
+            data.set([200, 200, 200, 255], o); // JPEG: a neutral stand-in
+            continue;
+          }
+          const u = ((x + 0.5) / px - m[1]) / m[0];
+          const v = ((y + 0.5) / px - m[2]) / m[0];
+          const sx = Math.min(src.width - 1, Math.max(0, Math.floor(((u - r.x) / r.w) * src.width)));
+          const sy = Math.min(src.height - 1, Math.max(0, Math.floor(((v - r.y) / r.h) * src.height)));
+          const s = (sy * src.width + sx) * 4;
+          const a = src.data[s + 3] / 255;
+          for (let c = 0; c < 3; c++) data[o + c] = Math.round(src.data[s + c] * a + data[o + c] * (1 - a));
+          data[o + 3] = Math.max(data[o + 3], src.data[s + 3]);
+        }
       return;
     }
     if (!/^#[0-9a-f]{3,6}$/i.test(n.fill)) return; // "none" and the like

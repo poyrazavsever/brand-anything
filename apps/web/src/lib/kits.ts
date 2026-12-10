@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { DemoProvider, HiggsfieldProvider, kitStatus, renderPrint, runKit, type KitRunResult, type Provider } from "@brand-anything/providers";
+import { DemoProvider, HiggsfieldProvider, kitStatus, renderLocal, runKit, type KitRunResult, type Provider } from "@brand-anything/providers";
 
 /**
  * Local-only server side of the studio. Generation spends the user's
@@ -87,11 +87,11 @@ export function startRun(slug: string, opts: { only?: string[]; force?: boolean 
 const g2 = globalThis as unknown as { __baPrints?: Map<string, Promise<unknown>> };
 const prints = (g2.__baPrints ??= new Map());
 
-/** Renders the print files (local, no credits). Concurrent calls share one render. */
+/** Renders the print files and the brand book when stale (local, no credits). Concurrent calls share one render. */
 export function printKit(slug: string) {
   let p = prints.get(slug);
   if (!p) {
-    p = renderPrint(kitDir(slug)).finally(() => prints.delete(slug));
+    p = renderLocal(kitDir(slug), { brandbook: true }).finally(() => prints.delete(slug));
     prints.set(slug, p);
   }
   return p;

@@ -12,11 +12,12 @@
  *   fonts/            brand fonts (TTF) used to outline text in print files
  */
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import {
   BrandSpecSchema,
+  APPLICATIONS,
   pendingApprovals,
   planJobs,
   type ApprovalSlot,
@@ -33,6 +34,8 @@ import {
   pageToSvg,
   pageToPng,
   pagesToPdf,
+  pictureFrom,
+  renderBrandbook,
   renderPrintDocs,
   zip,
   type Outliner,
@@ -90,6 +93,18 @@ export interface KitStatus {
   /** Vector copy of the app icon, when the model returned a raster. */
   iconVector?: string;
   print: PrintStatus;
+  brandbook: BrandbookStatus;
+}
+
+export interface BrandbookStatus {
+  /** The logo is approved: the book can be made (it grows as the kit fills up). */
+  ready: boolean;
+  /** brandbook/brandbook.pdf once rendered. */
+  pdf?: string;
+  /** One PNG preview per page. */
+  pages: string[];
+  /** Rendered from the current brief, approvals and generated files. */
+  upToDate: boolean;
 }
 
 export interface PrintFile {
@@ -183,6 +198,7 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
   const icon = state?.jobs["app-icon"];
   const iconVector = icon?.status === "completed" && !icon.file?.endsWith(".svg") && present(ICON_VECTOR) ? ICON_VECTOR : undefined;
   const print = await printStatus(kitDir, spec);
+  const brandbook = await brandbookStatus(kitDir, spec, state, print);
   return {
     slug,
     spec,
@@ -192,6 +208,7 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
     mascotSet: set("mascot"),
     iconVector,
     print,
+    brandbook,
   };
 }
 
@@ -273,10 +290,9 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
   const revoked = (["logo", "mascot"] as const).filter((s) => stored.approvals[s] && !spec.approvals[s]);
   if (revoked.length && !opts.dryRun) await writeSpec(kitDir, spec);
   // Mockups of printable items are made from the print files: render those first.
-  const renderIfStale = async () => {
-    const print = (await kitStatus(kitDir, ""))!.print;
-    if (opts.renderPrint && print.ready && print.printable.length && !print.upToDate)
-      await renderPrint(kitDir, { outliner: opts.outliner }).catch((e) => opts.log?.(`baskı dosyaları: ${e instanceof Error ? e.message : e}`));
+  const renderIfStale = async (book = false) => {
+    if (!opts.renderPrint) return;
+    await renderLocal(kitDir, { outliner: opts.outliner, brandbook: book }).catch((e) => opts.log?.(`yerel dosyalar: ${e instanceof Error ? e.message : e}`));
   };
   if (!opts.dryRun) await renderIfStale();
   const files = (await kitStatus(kitDir, ""))!.print.files;
@@ -293,8 +309,8 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
     await finalizeMark(kitDir, final, "logo");
     await finalizeMark(kitDir, final, "mascot");
     if (summary.done.includes("app-icon")) await vectorizeIcon(kitDir, final);
-    // Print files are local and free: keep them in step with the kit.
-    await renderIfStale();
+    // Print files and the brand book are local and free: keep them in step with the kit.
+    await renderIfStale(true);
   }
   return { ...summary, revoked };
 }
@@ -344,6 +360,130 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   return files;
 }
 
+// ── Brand book ───────────────────────────────────────────────────────────
+
+const BRANDBOOK_DIR = "brandbook";
+const BRANDBOOK_MANIFEST = "brandbook/manifest.json";
+
+/** Kit files the book is made from, relative to the kit folder, in a stable order. */
+function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus) {
+  const present = (f?: string) => !!f && existsSync(join(/*turbopackIgnore: true*/ kitDir, f));
+  const mark = (slot: ApprovalSlot, v: string) => (spec.approvals[slot] ? `${slot}/approved/${slot}${v}.svg` : undefined);
+  const done = (id: string) => (state?.jobs[id]?.status === "completed" ? state.jobs[id].file : undefined);
+  const iconFile = present(ICON_VECTOR) ? ICON_VECTOR : done("app-icon");
+  const apps = spec.applications.flatMap((id) => {
+    const app = APPLICATIONS.find((a) => a.id === id);
+    if (!app || app.group === "digital") return [];
+    const printed = print.files.find((f) => f.id === id);
+    const mockup = done(`mockup-${id}`);
+    const file = present(mockup) && /\.(png|jpe?g)$/i.test(mockup!) ? mockup : printed?.pngs[0];
+    return present(file) ? [{ name: app.name, detail: printed?.size, file: file! }] : [];
+  });
+  const files = {
+    logo: mark("logo", "-transparent"),
+    logoReverse: mark("logo", "-reverse"),
+    logoMono: mark("logo", "-mono"),
+    mascot: mark("mascot", "-transparent"),
+    mascotReverse: mark("mascot", "-reverse"),
+    mascotMono: mark("mascot", "-mono"),
+    icon: iconFile,
+  };
+  const all = [...Object.values(files), ...apps.map((a) => a.file)].filter(present) as string[];
+  const hash = createHash("sha1").update(
+    JSON.stringify({
+      v: 1,
+      spec: [spec.name, spec.idea, spec.audience, spec.axes, spec.styleUniverse.ids, spec.palette.colors, spec.typography, spec.applications, spec.approvals],
+      files: all.map((f) => [f, createHash("sha1").update(readFileSync(join(/*turbopackIgnore: true*/ kitDir, f))).digest("hex")]),
+    }),
+  );
+  return { files, apps, present, hash: hash.digest("hex").slice(0, 16) };
+}
+
+async function brandbookStatus(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus): Promise<BrandbookStatus> {
+  const ready = print.ready;
+  const file = join(/*turbopackIgnore: true*/ kitDir, BRANDBOOK_MANIFEST);
+  const manifest = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as { hash: string; pdf: string; pages: string[] }) : undefined;
+  if (!ready || !manifest) return { ready, pages: [], upToDate: false };
+  return { ready, pdf: manifest.pdf, pages: manifest.pages, upToDate: manifest.hash === brandbookInputs(kitDir, spec, state, print).hash };
+}
+
+/**
+ * Renders the brand book (brandbook/brandbook.pdf plus a PNG preview per
+ * page) from whatever the kit holds now: it grows as mockups and the icon
+ * arrive. Local and free; needs the approved logo.
+ */
+export async function renderBrandbookFile(kitDir: string, opts: { outliner?: Outliner } = {}): Promise<BrandbookStatus> {
+  const status = await kitStatus(kitDir, "");
+  if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
+  if (!status.brandbook.ready) throw new Error("Marka kılavuzu için önce logoyu onayla");
+  const { spec } = status;
+  const state = await readState(kitDir);
+  const inputs = brandbookInputs(kitDir, spec, state, status.print);
+  const read = (f: string) => readFile(join(kitDir, f), "utf8");
+  const svgMark = async (f?: string, strip = false) => (inputs.present(f) ? markFromSvg(strip ? stripBackground(await read(f!)) : await read(f!)) : undefined);
+  const picture = async (f: string) => pictureFrom(new Uint8Array(await readFile(join(kitDir, f))));
+  const icon = inputs.files.icon
+    ? inputs.files.icon.endsWith(".svg")
+      ? await svgMark(inputs.files.icon)
+      : await picture(inputs.files.icon)
+    : undefined;
+  const applications = (
+    await Promise.all(inputs.apps.map(async (a) => ({ name: a.name, detail: a.detail, picture: await picture(a.file) })))
+  ).filter((a): a is { name: string; detail: string | undefined; picture: NonNullable<typeof a.picture> } => !!a.picture);
+  const has = (d: string) => existsSync(join(kitDir, d));
+  const contents = [
+    ["brandbook/", "Bu kılavuz (PDF)"],
+    ["logo/approved/", "Logo: ana, şeffaf, tek renk, ters (SVG)"],
+    ...(spec.approvals.mascot ? [["mascot/approved/", "Maskot, aynı dört varyant (SVG)"]] : []),
+    ...(has("app-icon") ? [["app-icon/", "Uygulama ikonu"]] : []),
+    ...(has("mockup") ? [["mockup/", "Mockup'lar"]] : []),
+    ...(status.print.files.length ? [["print/", "Baskıya hazır PDF, SVG ve PNG"]] : []),
+    ["fonts/", "Yazı tipleri (Google Fonts, OFL)"],
+    ["palette.css", "Renkler, CSS değişkenleri olarak (zip'te)"],
+  ].map(([path, label]) => ({ path, label }));
+
+  const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
+  const doc = renderBrandbook(
+    {
+      spec,
+      logo: (await svgMark(inputs.files.logo))!,
+      logoOnDark: (await svgMark(inputs.files.logoReverse, true))!,
+      logoMono: await svgMark(inputs.files.logoMono),
+      mascot: await svgMark(inputs.files.mascot),
+      mascotOnDark: await svgMark(inputs.files.mascotReverse, true),
+      mascotMono: await svgMark(inputs.files.mascotMono),
+      icon,
+      applications,
+      contents,
+    },
+    outliner,
+  );
+
+  const dir = join(kitDir, BRANDBOOK_DIR);
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  const pdf = `${BRANDBOOK_DIR}/brandbook.pdf`;
+  await writeFile(join(kitDir, pdf), pagesToPdf(doc.pages, `${spec.name} · Marka kılavuzu`));
+  const pages: string[] = [];
+  for (const page of doc.pages) {
+    const f = `${BRANDBOOK_DIR}/page-${page.name}.png`;
+    await writeFile(join(kitDir, f), pageToPng(page, 1200));
+    pages.push(f);
+  }
+  await writeFileAtomic(join(kitDir, BRANDBOOK_MANIFEST), JSON.stringify({ hash: inputs.hash, pdf, pages }, null, 2) + "\n");
+  return { ready: true, pdf, pages, upToDate: true };
+}
+
+/** Brings print files (and, with `brandbook`, the brand book) up to date. Local and free. */
+export async function renderLocal(kitDir: string, opts: { outliner?: Outliner; brandbook?: boolean } = {}): Promise<void> {
+  let s = (await kitStatus(kitDir, ""))!;
+  if (s.print.ready && s.print.printable.length && !s.print.upToDate) {
+    await renderPrint(kitDir, opts);
+    s = (await kitStatus(kitDir, ""))!;
+  }
+  if (opts.brandbook && s.brandbook.ready && !s.brandbook.upToDate) await renderBrandbookFile(kitDir, opts);
+}
+
 async function walk(dir: string): Promise<string[]> {
   if (!existsSync(dir)) return [];
   const out: string[] = [];
@@ -364,12 +504,12 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
   const status = await kitStatus(kitDir, slug);
   if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
   const { spec } = status;
-  const include = ["logo/approved", "mascot/approved", "app-icon", "mockup", "print", "fonts"];
+  const include = ["brandbook", "logo/approved", "mascot/approved", "app-icon", "mockup", "print", "fonts"];
   const files = (await Promise.all(include.map((d) => walk(join(kitDir, d))))).flat().sort();
   const entries = await Promise.all(
     files
       .map((f) => relative(kitDir, f).split(sep).join("/"))
-      .filter((f) => f !== PRINT_MANIFEST)
+      .filter((f) => f !== PRINT_MANIFEST && f !== BRANDBOOK_MANIFEST && !f.startsWith("brandbook/page-"))
       .map(async (f) => ({ name: `${slug}/${f}`, data: await readFile(join(kitDir, f)) })),
   );
   const vars = spec.palette.colors.map((c) => `  --${c.role}: ${c.hex}; /* ${c.name} */`).join("\n");
@@ -382,6 +522,7 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
     `Renkler: ${spec.palette.colors.map((c) => `${c.name} ${c.hex}`).join(", ")}`,
     `Yazı tipleri: ${type.join(" + ") || "—"}`,
     "",
+    "brandbook/         marka kılavuzu (PDF)",
     "logo/approved/     logo: ana, şeffaf, tek renk, ters (SVG, palete birebir)",
     "mascot/approved/   maskot, aynı dört varyant",
     "app-icon/          uygulama ikonu",

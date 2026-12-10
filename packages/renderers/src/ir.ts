@@ -8,7 +8,30 @@
 export type Node =
   | { kind: "rect"; x: number; y: number; w: number; h: number; fill: string; r?: number }
   | { kind: "path"; d: string; fill: string; evenOdd?: boolean }
-  | { kind: "group"; x: number; y: number; scale: number; children: Node[] };
+  | { kind: "group"; x: number; y: number; scale: number; children: Node[] }
+  | ImageNode;
+
+/**
+ * A raster picture (mockup, app icon) in the box x, y, w, h: "cover" fills
+ * the box and crops, "contain" fits inside it. PNG or JPEG file bytes.
+ */
+export interface ImageNode {
+  kind: "image";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fit: "cover" | "contain";
+  image: Picture;
+}
+
+export interface Picture {
+  format: "png" | "jpeg";
+  bytes: Uint8Array;
+  /** Pixel size. */
+  width: number;
+  height: number;
+}
 
 export interface Page {
   /** File-name part, e.g. "front". */

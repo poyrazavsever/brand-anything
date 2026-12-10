@@ -19,7 +19,7 @@ export interface BrandAssets {
   mascot?: Mark;
 }
 
-interface Ctx {
+export interface Ctx {
   spec: BrandSpec;
   o: Outliner;
   logo: Mark;
@@ -49,16 +49,16 @@ export function contrast(a: string, b: string): number {
 }
 
 /** Ink or paper, whichever reads better on `ground`. */
-const on = (ctx: Ctx, ground: string) => (contrast(ctx.c.ink, ground) >= contrast(ctx.c.bg, ground) ? ctx.c.ink : ctx.c.bg);
+export const on = (ctx: Ctx, ground: string) => (contrast(ctx.c.ink, ground) >= contrast(ctx.c.bg, ground) ? ctx.c.ink : ctx.c.bg);
 
-function text(ctx: Ctx, s: string, o: { font: FontRef; size: number; x: number; y: number; fill: string; anchor?: Anchor; tracking?: number }): Node {
+export function text(ctx: Ctx, s: string, o: { font: FontRef; size: number; x: number; y: number; fill: string; anchor?: Anchor; tracking?: number }): Node {
   const w = ctx.o.measure(s, o.font, o.size, o.tracking);
   const x = o.anchor === "middle" ? o.x - w / 2 : o.anchor === "end" ? o.x - w : o.x;
   return { kind: "path", d: ctx.o.outline(s, o.font, o.size, x, o.y, o.tracking), fill: o.fill };
 }
 
 /** Largest size ≤ max at which the text fits in `width`. */
-const fit = (ctx: Ctx, s: string, font: FontRef, max: number, width: number) => Math.min(max, (max * width) / Math.max(1e-6, ctx.o.measure(s, font, max)));
+export const fit = (ctx: Ctx, s: string, font: FontRef, max: number, width: number) => Math.min(max, (max * width) / Math.max(1e-6, ctx.o.measure(s, font, max)));
 
 const bleedRect = (p: { w: number; h: number; bleed: number }, fill: string, y0 = -p.bleed, y1 = p.h + p.bleed): Node => ({
   kind: "rect",
@@ -206,6 +206,14 @@ export const PRINTABLE = Object.keys(TEMPLATES);
 
 /** Print documents for the brief's selected applications that have a template. */
 export function renderPrintDocs(assets: BrandAssets, o: Outliner, only?: string[]): PrintDoc[] {
+  const ctx = makeCtx(assets, o);
+  return (only ?? ctx.spec.applications)
+    .filter((id) => TEMPLATES[id])
+    .map((id) => ({ id, name: APPLICATIONS.find((a) => a.id === id)!.name, pages: TEMPLATES[id](ctx) }));
+}
+
+/** Colours, fonts and trimmed marks every layout draws from. */
+export function makeCtx(assets: BrandAssets, o: Outliner): Ctx {
   const { spec } = assets;
   const role = (r: string) => spec.palette.colors.find((c) => c.role === r)?.hex.toUpperCase();
   const ink = role("text") ?? "#111111";
@@ -223,9 +231,7 @@ export function renderPrintDocs(assets: BrandAssets, o: Outliner, only?: string[
     body: { family: spec.typography.body?.family ?? spec.typography.display?.family ?? "Inter", weight: spec.typography.body?.weight ?? 400 },
     contact: Object.fromEntries(Object.entries(spec.contact).map(([key, v]) => [key, v.trim()])) as BrandSpec["contact"],
   };
-  return (only ?? spec.applications)
-    .filter((id) => TEMPLATES[id])
-    .map((id) => ({ id, name: APPLICATIONS.find((a) => a.id === id)!.name, pages: TEMPLATES[id](ctx) }));
+  return ctx;
 }
 
 /** Fonts the templates will ask for. */

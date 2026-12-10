@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { emptySpec, type BrandSpec } from "@brand-anything/core";
 import { encodePng, parseShapes } from "@brand-anything/vectorize";
 import type { Outliner } from "@brand-anything/renderers";
-import { approve, exportKit, kitSlug, kitStatus, readSpec, renderPrint, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 import type { Provider, ProviderRequest } from "./types";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="rgb(255,247,232)" d="M 0 0 L 10 0 L 10 10 L 0 10 L 0 0 z"/><path fill="rgb(20,20,20)" d="M 1 1 z"/></svg>`;
@@ -241,3 +241,34 @@ test("brand.json is never seen half-written, so concurrent saves keep approvals"
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the brand book follows the kit: stale when a mockup lands, re-rendered by the run, zipped", () =>
+  kit(async (dir) => {
+    const p = new Fake();
+    const realPng = async (url: string, dest: string) => {
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(dest, url.endsWith(".svg") ? SVG : encodePng({ width: 3, height: 4, data: new Uint8Array(48).fill(200) }));
+    };
+    await writeSpec(dir, spec({ applications: ["mug", "favicon"] }));
+    await runKit(dir, p, { download: realPng });
+    assert.equal((await kitStatus(dir, "x"))!.brandbook.ready, false);
+    await assert.rejects(renderBrandbookFile(dir, { outliner: boxes }), /önce logoyu onayla/);
+
+    await approve(dir, "logo", "logo-1");
+    const first = await renderBrandbookFile(dir, { outliner: boxes });
+    assert.equal(first.pdf, "brandbook/brandbook.pdf");
+    // cover, brand, logo, colours, type, contents: no picture of the mug exists yet
+    assert.equal(first.pages.length, 6);
+    assert.ok((await kitStatus(dir, "x"))!.brandbook.upToDate);
+
+    // The kit run brings the icon and the mug mockup: the book is stale, and the run renders it again.
+    await runKit(dir, p, { download: realPng, renderPrint: true, outliner: boxes });
+    const s = (await kitStatus(dir, "x"))!;
+    assert.ok(s.jobs.find((j) => j.job.id === "mockup-mug")!.upToDate);
+    assert.ok(s.brandbook.upToDate, "re-rendered after the run");
+    assert.equal(s.brandbook.pages.length, 8, "the icon and applications pages joined");
+
+    const names = (await exportKit(dir, "pati-kahve")).toString("latin1");
+    assert.ok(names.includes("pati-kahve/brandbook/brandbook.pdf"));
+    assert.ok(!names.includes("brandbook/page-01.png"), "previews stay out of the zip");
+  }));

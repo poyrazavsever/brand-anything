@@ -8,6 +8,7 @@
  *   run     <kit> [--dry-run] [--only a,b] [--force] [--concurrency n]
  *   approve <kit> <logo-2|mascot-1>           pick a candidate; unlocks the kit phase
  *   print   <kit>                              print-ready PDF/SVG from the approved logo (local, free)
+ *   brandbook <kit>                            the brand book PDF from what the kit holds (local, free)
  *   export  <kit> [--out file.zip]             the finished kit as one zip
  *
  * --demo uses a placeholder provider that spends nothing (use a separate --kits folder).
@@ -36,7 +37,7 @@ import {
 } from "@brand-anything/core";
 import { DemoProvider } from "./demo";
 import { HiggsfieldProvider } from "./higgsfield";
-import { approve, exportKit, kitSlug, kitStatus, readSpec, renderPrint, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 
 // `pnpm ba …` runs inside packages/providers; resolve paths from where the user typed it.
 if (process.env.INIT_CWD) process.chdir(process.env.INIT_CWD);
@@ -48,6 +49,7 @@ const USAGE = `Kullanım:
   brand-anything run     <kit> [--dry-run] [--only id,id] [--force] [--concurrency n] [--demo]
   brand-anything approve <kit> <aday-id>      (ör. logo-2, mascot-1)
   brand-anything print   <kit>                baskıya hazır PDF/SVG (yerel, kredi harcamaz)
+  brand-anything brandbook <kit>              marka kılavuzu PDF (yerel, kredi harcamaz)
   brand-anything export  <kit> [--out kit.zip] kitin tamamı tek zip`;
 
 const { values, positionals } = parseArgs({
@@ -160,6 +162,12 @@ async function printStatus(dir: string) {
           ? `Baskı dosyaları güncel değil: brand-anything print ${dir}`
           : "Baskı dosyaları logo onayından sonra hazırlanır.",
     );
+  if (s.brandbook.ready)
+    console.log(
+      s.brandbook.pdf && s.brandbook.upToDate
+        ? `Marka kılavuzu: ${s.brandbook.pdf} (${s.brandbook.pages.length} sayfa)`
+        : `Marka kılavuzu güncel değil: brand-anything brandbook ${dir}`,
+    );
 }
 
 try {
@@ -203,6 +211,10 @@ try {
     const files = await renderPrint(dir);
     if (!files.length) console.log("Seçili uygulamalar arasında baskı şablonu olan yok (kartvizit, antet, afiş, el ilanı, tişört, bez çanta, kupa).");
     for (const f of files) console.log(`  ${f.name.padEnd(18)} ${f.size.padEnd(26)} ${[f.pdf, ...f.svgs].join(", ")}`);
+  } else if (command === "brandbook") {
+    const dir = await resolveKit(target);
+    const book = await renderBrandbookFile(dir);
+    console.log(`Marka kılavuzu: ${join(dir, book.pdf!)} (${book.pages.length} sayfa)`);
   } else if (command === "export") {
     const dir = await resolveKit(target);
     const slug = basename(dir);

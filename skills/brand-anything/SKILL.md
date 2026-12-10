@@ -19,6 +19,7 @@ pnpm ba run <kit> --dry-run       # credit estimate; creates no jobs
 pnpm ba run <kit>                 # generate what the plan holds now
 pnpm ba approve <kit> <logo-N|mascot-N>
 pnpm ba print <kit>               # print-ready PDF/SVG; local, spends nothing
+pnpm ba brandbook <kit>           # the brand book PDF; local, spends nothing
 pnpm ba export <kit>              # the finished kit as one zip
 ```
 
@@ -125,7 +126,9 @@ in a way that regenerates the approved candidate, the approval is dropped and
    those items are generated from these print files (their page PNGs are the
    image references), so they show the real design; a mockup only reruns
    when its artwork changed.
-3. `pnpm ba export kits/<slug>` packs the finished kit into `<slug>-kit.zip`.
+3. The run also writes the brand book (`brandbook/brandbook.pdf`) from what
+   the kit holds; `pnpm ba brandbook kits/<slug>` redoes it. `pnpm ba export
+   kits/<slug>` packs the finished kit, brand book included, into `<slug>-kit.zip`.
 4. Finish with a short report: the kit folder and zip, the approved logo set,
    the icon, mockups and print files, total credits spent, and anything that
    failed (with the command to retry it). If the business card or letterhead

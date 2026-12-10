@@ -120,6 +120,7 @@ pnpm ba approve kits/<name> logo-2
 pnpm ba status kits/<name>
 pnpm ba run kits/<name> --only mockup-mug --force   # redo one item
 pnpm ba print kits/<name>            # print-ready PDF/SVG (local, no credits)
+pnpm ba brandbook kits/<name>        # the brand book PDF (local, no credits)
 pnpm ba export kits/<name>           # the finished kit as <name>-kit.zip
 ```
 
@@ -133,7 +134,7 @@ packages/core/            brand.json schema · question graph · reference libra
                           application catalog · palette & type options · planJobs (candidates + kit)
 packages/providers/       provider interface · Higgsfield CLI adapter · demo provider
                           runner · kit service · CLI (`pnpm ba`)
-packages/renderers/       print templates · outlined type (fontkit) · SVG, PDF and zip writers
+packages/renderers/       print templates · brand book · outlined type (fontkit) · rasterizer · SVG, PDF and zip writers
 packages/vectorize/       PNG decoding and tracing · palette snapping · transparent, layer-aware mono and reverse variants
 skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
@@ -151,7 +152,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 2 · Generation:** Higgsfield adapter, candidates → approval → kit, SVG palette snapping and logo variants, studio generate step, CLI, agent skill
 - [x] **Phase 2.5 · Vectors:** PNG mascots and app icons traced to palette-exact SVG, layer-aware one-color variant, a mascot set beside the logo set
 - [x] **Phase 3 · Print:** business card, letterhead, A3/A2 poster, A5 flyer, tee, tote and mug templates → PDF (trim/bleed boxes, crop marks, outlined type) and SVG; the whole kit as one zip
-- [ ] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), 3D showcase grid, landing page template, brandbook
+- [ ] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), 3D showcase grid, landing page template
 - [ ] **Phase 5 · Agents:** a much bigger reference library, more providers (CLI and skills landed in Phase 2)
 - [ ] **Studio UI polish:** real reference imagery, motion, kit viewer
 

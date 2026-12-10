@@ -107,7 +107,7 @@ export function trimMark(mark: Mark): Mark {
         y0 = Math.min(y0, oy + n.y * s);
         x1 = Math.max(x1, ox + (n.x + n.w) * s);
         y1 = Math.max(y1, oy + (n.y + n.h) * s);
-      } else {
+      } else if (n.kind === "path") {
         const nums = (n.d.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? []).map(Number);
         // Absolute paths only (what our pipeline writes); control points may overshoot slightly.
         for (let i = 0; i + 1 < nums.length; i += 2) {

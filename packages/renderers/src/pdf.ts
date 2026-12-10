@@ -6,7 +6,8 @@
  */
 import { deflateSync } from "node:zlib";
 import { parseColor } from "@brand-anything/vectorize";
-import type { Node, Page } from "./ir";
+import type { Node, Page, Picture } from "./ir";
+import { imageRect, picturePixels } from "./picture";
 
 const PT = 72 / 25.4; // points per mm
 /** Room around the bleed for crop marks, mm. */
@@ -162,15 +163,42 @@ export function roundRectOps(x: number, y: number, w: number, h: number, r: numb
   ].join("\n");
 }
 
-function draw(n: Node): string {
+function draw(n: Node, image: (p: Picture) => string): string {
   switch (n.kind) {
     case "rect":
       return `${rgb(n.fill)}\n${n.r ? roundRectOps(n.x, n.y, n.w, n.h, n.r) : `${f(n.x)} ${f(n.y)} ${f(n.w)} ${f(n.h)} re`}\nf`;
     case "path":
       return n.d ? `${rgb(n.fill)}\n${pathOps(n.d)}\n${n.evenOdd ? "f*" : "f"}` : "";
     case "group":
-      return `q\n${f(n.scale)} 0 0 ${f(n.scale)} ${f(n.x)} ${f(n.y)} cm\n${n.children.map(draw).join("\n")}\nQ`;
+      return `q\n${f(n.scale)} 0 0 ${f(n.scale)} ${f(n.x)} ${f(n.y)} cm\n${n.children.map((c) => draw(c, image)).join("\n")}\nQ`;
+    case "image": {
+      const r = imageRect(n);
+      // y points down here, so the unit square is flipped back to draw upright
+      return `q\n${f(n.x)} ${f(n.y)} ${f(n.w)} ${f(n.h)} re W n\n${f(r.w)} 0 0 ${f(-r.h)} ${f(r.x)} ${f(r.y + r.h)} cm\n/${image(n.image)} Do\nQ`;
+    }
   }
+}
+
+/** Image XObject(s) for a picture: JPEG as is, PNG as Flate RGB with an alpha soft mask. */
+function pictureObjects(p: Picture, add: (body: string | Buffer) => number): number {
+  const stream = (dict: string, data: Uint8Array) =>
+    add(Buffer.concat([Buffer.from(`<< ${dict} /Length ${data.length} >>\nstream\n`, "latin1"), data, Buffer.from("\nendstream", "latin1")]));
+  const size = `/Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /BitsPerComponent 8`;
+  if (p.format === "jpeg") return stream(`${size} /ColorSpace /DeviceRGB /Filter /DCTDecode`, p.bytes);
+  const img = picturePixels(p)!;
+  const n = img.width * img.height;
+  const rgbBytes = Buffer.alloc(n * 3);
+  const alpha = Buffer.alloc(n);
+  let opaque = true;
+  for (let i = 0; i < n; i++) {
+    rgbBytes[i * 3] = img.data[i * 4];
+    rgbBytes[i * 3 + 1] = img.data[i * 4 + 1];
+    rgbBytes[i * 3 + 2] = img.data[i * 4 + 2];
+    alpha[i] = img.data[i * 4 + 3];
+    if (alpha[i] !== 255) opaque = false;
+  }
+  const mask = opaque ? "" : ` /SMask ${stream(`${size} /ColorSpace /DeviceGray /Filter /FlateDecode`, deflateSync(alpha))} 0 R`;
+  return stream(`${size} /ColorSpace /DeviceRGB /Filter /FlateDecode${mask}`, deflateSync(rgbBytes));
 }
 
 /** Crop marks at the trim corners, kept outside the bleed. In trim coordinates (mm). */
@@ -197,7 +225,15 @@ export function pagesToPdf(pages: Page[], title = ""): Buffer {
   const catalog = add(""); // filled in below
   const tree = add("");
   const kids: number[] = [];
+  const pictures = new Map<Uint8Array, { name: string; obj: number }>();
   for (const p of pages) {
+    const used = new Set<string>();
+    const image = (pic: Picture) => {
+      let x = pictures.get(pic.bytes);
+      if (!x) pictures.set(pic.bytes, (x = { name: `Im${pictures.size + 1}`, obj: pictureObjects(pic, add) }));
+      used.add(x.name);
+      return x.name;
+    };
     const marks = p.bleed > 0;
     const m = marks ? MARGIN : 0;
     const [W, H] = [p.w + 2 * (p.bleed + m), p.h + 2 * (p.bleed + m)];
@@ -207,15 +243,17 @@ export function pagesToPdf(pages: Page[], title = ""): Buffer {
       `1 0 0 1 ${f(o)} ${f(o)} cm`,
       "q",
       `${f(-p.bleed)} ${f(-p.bleed)} ${f(p.w + 2 * p.bleed)} ${f(p.h + 2 * p.bleed)} re W n`,
-      ...p.nodes.map(draw),
+      ...p.nodes.map((n) => draw(n, image)),
       "Q",
       marks ? cropMarks(p) : "",
     ].join("\n");
     const data = deflateSync(Buffer.from(content, "latin1"));
     const stream = add(Buffer.concat([Buffer.from(`<< /Length ${data.length} /Filter /FlateDecode >>\nstream\n`, "latin1"), data, Buffer.from("\nendstream", "latin1")]));
+    const resources = (names: Set<string>) =>
+      names.size ? `/XObject << ${[...pictures.values()].filter((x) => names.has(x.name)).map((x) => `/${x.name} ${x.obj} 0 R`).join(" ")} >>` : "";
     const box = (a: number, b: number) => `[${f(a * PT)} ${f(a * PT)} ${f((W - b) * PT)} ${f((H - b) * PT)}]`;
     kids.push(
-      add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${f(W * PT)} ${f(H * PT)}] /BleedBox ${box(m, m)} /TrimBox ${box(o, o)} /Contents ${stream} 0 R /Resources << >> >>`),
+      add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${f(W * PT)} ${f(H * PT)}] /BleedBox ${box(m, m)} /TrimBox ${box(o, o)} /Contents ${stream} 0 R /Resources << ${resources(used)} >> >>`),
     );
   }
   objects[catalog - 1] = Buffer.from(`<< /Type /Catalog /Pages ${tree} 0 R >>`, "latin1");
