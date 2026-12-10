@@ -28,6 +28,11 @@ export interface GenerationJob {
    * image references when the model accepts them.
    */
   dependsOn?: string[];
+  /**
+   * Application id whose print files (one PNG per page) are passed as image
+   * references ahead of the dependencies: the mockup shows the real design.
+   */
+  artwork?: string;
 }
 
 /** English prompt text for the picked references (titles and blurbs are Turkish UI copy). */
@@ -150,6 +155,14 @@ export function pendingApprovals(spec: BrandSpec, plan: GenerationJob[] = planJo
  * Agents (Claude Code / Codex / Antigravity) and the CLI execute this plan;
  * it is the single orchestration contract.
  */
+/** How multi-page artwork should be staged in the mockup (English, prompt text). */
+const ARTWORK_PAGES: Record<string, string> = {
+  "business-card": "front and back; show two cards, one of each side",
+  tshirt: "front chest print and back print; show the shirt so both are visible",
+  mug: "a wrap-around print; the artwork wraps the mug's body",
+  "tote-bag": "printed on one side of the bag",
+};
+
 export function planJobs(spec: BrandSpec): GenerationJob[] {
   const hex = spec.palette.colors.map((c) => c.hex);
   const bg = spec.palette.colors.find((c) => c.role === "background")?.hex ?? "#F7F7F5";
@@ -227,14 +240,23 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
       stage: "mockup",
       phase: "kit",
       model: "seedream_v5_pro",
-      prompt: sentences(
-        `Photorealistic studio product mockup of a ${app.prompt} branded with the supplied logo`,
-        context,
-        `Brand colors ${hex.join(", ")}`,
-        "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
-      ),
+      prompt: app.print
+        ? sentences(
+            `Photorealistic studio product mockup of a ${app.prompt}`,
+            `The first supplied images are the exact flat print artwork${ARTWORK_PAGES[app.id] ? ` (${ARTWORK_PAGES[app.id]})` : ""}: print it on the product exactly as given, same layout, colors, text and proportions`,
+            "Do not redraw, translate or add any graphics or text",
+            context,
+            "Soft daylight, premium editorial set, true-to-life materials",
+          )
+        : sentences(
+            `Photorealistic studio product mockup of a ${app.prompt} branded with the supplied logo`,
+            context,
+            `Brand colors ${hex.join(", ")}`,
+            "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
+          ),
       params: { aspect_ratio: "3:4" }, // seedream_v5_pro has no 4:5
       dependsOn: [approved.logo!],
+      ...(app.print ? { artwork: app.id } : {}),
     });
   }
   return jobs;

@@ -145,7 +145,7 @@ export function pathOps(d: string): string {
   return ops.join("\n");
 }
 
-function roundRect(x: number, y: number, w: number, h: number, r: number): string {
+export function roundRectOps(x: number, y: number, w: number, h: number, r: number): string {
   r = Math.min(r, w / 2, h / 2);
   const k = r * 0.4477; // r × (1 − 0.5523)
   return [
@@ -165,7 +165,7 @@ function roundRect(x: number, y: number, w: number, h: number, r: number): strin
 function draw(n: Node): string {
   switch (n.kind) {
     case "rect":
-      return `${rgb(n.fill)}\n${n.r ? roundRect(n.x, n.y, n.w, n.h, n.r) : `${f(n.x)} ${f(n.y)} ${f(n.w)} ${f(n.h)} re`}\nf`;
+      return `${rgb(n.fill)}\n${n.r ? roundRectOps(n.x, n.y, n.w, n.h, n.r) : `${f(n.x)} ${f(n.y)} ${f(n.w)} ${f(n.h)} re`}\nf`;
     case "path":
       return n.d ? `${rgb(n.fill)}\n${pathOps(n.d)}\n${n.evenOdd ? "f*" : "f"}` : "";
     case "group":

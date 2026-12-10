@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import type { GenerationJob } from "@brand-anything/core";
-import { encodePng } from "@brand-anything/vectorize";
+import { decodePng, encodePng } from "@brand-anything/vectorize";
 import type { Provider, ProviderRequest, RemoteJob } from "./types";
 
 /** Credit prices as Higgsfield quotes them, so demo estimates look real. */
@@ -36,6 +37,8 @@ export class DemoProvider implements Provider {
     const j = this.jobs.get(id);
     if (!j) return { id, status: "failed" };
     await new Promise((r) => setTimeout(r, Math.max(0, j.doneAt - Date.now())));
+    const art = j.req.job.artwork ? j.req.imageReferences.filter((r) => r.endsWith(".png") && existsSync(r)) : [];
+    if (art.length) return { id, status: "completed", resultUrl: `data:image/png;base64,${this.staged(art, id).toString("base64")}` };
     if (j.req.job.model !== "recraft_v4_1")
       return { id, status: "completed", resultUrl: `data:image/png;base64,${this.raster(j.req, id).toString("base64")}` };
     return { id, status: "completed", resultUrl: `data:image/svg+xml;base64,${Buffer.from(this.picture(j.req, id)).toString("base64")}` };
@@ -50,6 +53,40 @@ export class DemoProvider implements Provider {
       accent: colors[2] ?? hsl(hue, 0.8, 0.55),
       shape: parseInt(id.slice(6, 8), 16) % 3,
     };
+  }
+
+  /**
+   * A stand-in mockup that shows the real artwork: the print pages laid side
+   * by side on a soft backdrop with a shadow (3:4, like the real model's output).
+   */
+  private staged(files: string[], id: string): Buffer {
+    const [W, H] = [600, 800];
+    const hue = parseInt(id.slice(0, 6), 16) % 360;
+    const bg = rgb(hsl(hue, 0.25, 0.9));
+    const data = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([bg[0], bg[1], bg[2], 255], i * 4);
+    const pages = files.map((f) => decodePng(readFileSync(f)));
+    const gap = 24;
+    const box = (W - 80 - gap * (pages.length - 1)) / pages.length;
+    pages.forEach((p, k) => {
+      const s = Math.min(box / p.width, (H - 200) / p.height);
+      const [w, h] = [Math.round(p.width * s), Math.round(p.height * s)];
+      const x0 = Math.round(40 + k * (box + gap) + (box - w) / 2);
+      const y0 = Math.round((H - h) / 2);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const sx = Math.min(p.width - 1, Math.floor(x / s));
+          const sy = Math.min(p.height - 1, Math.floor(y / s));
+          const src = (sy * p.width + sx) * 4;
+          const a = p.data[src + 3] / 255;
+          // shadow below the sheet, then the artwork over a white sheet (garments print on white)
+          const o = ((y0 + y) * W + x0 + x) * 4;
+          for (let c = 0; c < 3; c++) data[o + c] = Math.round(p.data[src + c] * a + 255 * (1 - a));
+          const so = ((Math.min(H - 1, y0 + y + 10)) * W + Math.min(W - 1, x0 + x + 6)) * 4;
+          if (y >= h - 10 || x >= w - 6) for (let c = 0; c < 3; c++) data[so + c] = Math.round(data[so + c] * 0.8);
+        }
+    });
+    return encodePng({ width: W, height: H, data });
   }
 
   /** The same character as `picture`, painted as a 512px PNG with soft edges. */

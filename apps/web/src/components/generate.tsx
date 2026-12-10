@@ -312,9 +312,11 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
               <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.approvals.logo} />
               <MarkSet title="Maskot seti" files={status.mascotSet} slug={status.slug} version={status.spec.approvals.mascot} />
               <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
-                {kitJobs.map((j) => (
-                  <Tile key={j.job.id} view={j} {...tileProps} />
-                ))}
+                {kitJobs
+                  .filter((j) => !j.job.artwork)
+                  .map((j) => (
+                    <Tile key={j.job.id} view={j} {...tileProps} />
+                  ))}
               </StaggerGrid>
             </motion.div>
           )}
@@ -323,16 +325,29 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
 
       {!pending.length && status.print.printable.length > 0 && (
         <Section
-          title="Baskı dosyaları"
-          hint={printing ? "Hazırlanıyor… (yerel, kredi harcamaz)" : "Gerçek ölçüde PDF (taşma payı + kesim işaretleri) ve SVG; yazılar çizgiye çevrili."}
+          title="Baskı ve mockup"
+          hint={
+            printing
+              ? "Baskı dosyaları hazırlanıyor… (yerel, kredi harcamaz)"
+              : "Her biri gerçek ölçüde PDF (taşma payı + kesim işaretleri), SVG ve PNG; mockup'lar bu tasarımın basılmış hâli."
+          }
         >
           {printError ? (
             <p className="rounded-2xl bg-signal/10 px-4 py-3 text-sm">Baskı dosyaları hazırlanamadı: {printError}</p>
           ) : (
             <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
-              {(status.print.files.length ? status.print.files : status.print.printable.map((id) => ({ id, name: APPLICATIONS.find((a) => a.id === id)?.name ?? id, size: "", pdf: "", svgs: [] as string[] }))).map((f) => (
-                <PrintCard key={f.id} file={f} slug={status.slug} waiting={printing || !status.print.upToDate} />
-              ))}
+              {status.print.printable.map((id) => {
+                const file = status.print.files.find((f) => f.id === id) ?? { id, name: APPLICATIONS.find((a) => a.id === id)?.name ?? id, size: "", pdf: "", svgs: [], pngs: [] };
+                return (
+                  <PrintCard
+                    key={id}
+                    file={file}
+                    mockup={kitJobs.find((j) => j.job.artwork === id)}
+                    waiting={printing || !status.print.upToDate}
+                    {...tileProps}
+                  />
+                );
+              })}
             </StaggerGrid>
           )}
         </Section>
@@ -349,33 +364,138 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   );
 }
 
-/** A print document: first page as a preview, PDF and per-page SVG downloads. */
-function PrintCard({ file, slug, waiting }: { file: { id: string; name: string; size: string; pdf: string; svgs: string[] }; slug: string; waiting: boolean }) {
-  const preview = file.svgs[0];
+/**
+ * One printable item: its mockup (the print file, photographed on the
+ * product) and the flat design, with every file to download.
+ */
+function PrintCard({
+  file,
+  mockup,
+  slug,
+  waiting,
+  running,
+  busy,
+  onRegenerate,
+}: {
+  file: { id: string; name: string; size: string; pdf: string; svgs: string[]; pngs: string[] };
+  mockup?: JobView;
+  slug: string;
+  waiting: boolean;
+  running: boolean;
+  busy: boolean;
+  onRegenerate: (v: JobView) => void;
+}) {
   const url = (f: string) => `/api/kits/${slug}/files/${f}`;
+  const record = mockup?.record;
+  const photo = record?.status === "completed" && record.file ? record.file : undefined;
+  const fresh = !!photo && mockup!.upToDate;
+  const [view, setView] = useState<"mockup" | "design">();
+  const shown = view ?? (fresh ? "mockup" : "design");
+  const design = file.pngs[0] ?? file.svgs[0];
+  const label = (f: string, ext: string) => (file.svgs.length > 1 ? `${ext} ${f.split("-").pop()!.replace(/\.\w+$/, "")} ↓` : `${ext} ↓`);
+  const mockupState =
+    record?.status === "submitted"
+      ? "Mockup üretiliyor…"
+      : record?.status === "failed"
+        ? "Mockup üretilemedi"
+        : photo && !fresh
+          ? "Mockup eski: tasarım değişti"
+          : !photo
+            ? running
+              ? "Mockup sırada"
+              : "Mockup henüz üretilmedi"
+            : undefined;
+
   return (
     <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="overflow-hidden rounded-3xl border border-line bg-white">
-      <div className="relative grid aspect-[4/3] place-items-center bg-[repeating-conic-gradient(#efebe3_0_25%,#f8f6f1_0_50%)] bg-[length:16px_16px] p-5">
-        {preview && !waiting ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`${url(preview)}?v=${encodeURIComponent(file.size)}`} alt={file.name} className="max-h-full max-w-full shadow-[0_8px_24px_-12px_rgb(17_17_17/0.45)]" />
-        ) : (
-          <span className="shimmer absolute inset-0 grid place-items-center text-sm text-graphite">Hazırlanıyor…</span>
+      <div className="relative aspect-square">
+        <AnimatePresence mode="wait" initial={false}>
+          {waiting ? (
+            <motion.span key="wait" exit={{ opacity: 0 }} className="shimmer absolute inset-0 grid place-items-center text-sm text-graphite">
+              Hazırlanıyor…
+            </motion.span>
+          ) : shown === "mockup" && photo ? (
+            <motion.img
+              key={`m${record!.updatedAt}`}
+              src={`${url(photo)}?v=${encodeURIComponent(record!.updatedAt)}`}
+              alt={`${file.name} mockup`}
+              initial={{ opacity: 0, scale: 1.04 }}
+              animate={{ opacity: fresh ? 1 : 0.45, scale: 1, filter: fresh ? "grayscale(0)" : "grayscale(1)" }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <motion.div
+              key="design"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 grid place-items-center bg-[repeating-conic-gradient(#efebe3_0_25%,#f8f6f1_0_50%)] bg-[length:16px_16px] p-6"
+            >
+              {design && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`${url(design)}?v=${encodeURIComponent(file.size + file.pdf)}`} alt={file.name} className="h-full w-full object-contain drop-shadow-[0_8px_14px_rgb(17_17_17/0.25)]" />
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {!waiting && (
+          <div className="absolute left-3 top-3 flex rounded-full bg-white/90 p-0.5 text-xs font-semibold shadow-sm backdrop-blur">
+            {(["mockup", "design"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                disabled={v === "mockup" && !photo}
+                className={`relative rounded-full px-2.5 py-1 transition disabled:opacity-40 ${shown === v ? "text-paper" : "text-ink"}`}
+              >
+                {shown === v && <motion.span layoutId={`pv-${file.id}`} className="absolute inset-0 rounded-full bg-ink" transition={pop} />}
+                <span className="relative">{v === "mockup" ? "Mockup" : "Tasarım"}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {!waiting && shown === "mockup" && mockupState && photo && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs">{mockupState}</span>
         )}
       </div>
       <div className="px-4 py-3">
-        <p className="truncate text-sm font-semibold">{file.name}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-sm font-semibold">{file.name}</p>
+          {mockup && photo && (
+            <button
+              type="button"
+              title="Mockup'ı yeniden üret"
+              disabled={running || busy}
+              onClick={() => onRegenerate(mockup)}
+              className="shrink-0 rounded-full px-2.5 py-1 text-sm text-graphite hover:bg-paper disabled:opacity-30"
+            >
+              ↻
+            </button>
+          )}
+        </div>
         <p className="truncate text-xs text-graphite">{file.size || "—"}</p>
+        {!photo && !waiting && mockupState && <p className="truncate text-xs text-graphite/70">{mockupState}</p>}
         {!waiting && file.pdf && (
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-signal">
             <a href={url(file.pdf)} download>
               PDF ↓
             </a>
-            {file.svgs.map((s) => (
-              <a key={s} href={url(s)} download>
-                {file.svgs.length > 1 ? `SVG ${s.split("-").pop()!.replace(".svg", "")} ↓` : "SVG ↓"}
+            {file.svgs.map((f) => (
+              <a key={f} href={url(f)} download>
+                {label(f, "SVG")}
               </a>
             ))}
+            {file.pngs.map((f) => (
+              <a key={f} href={url(f)} download>
+                {label(f, "PNG")}
+              </a>
+            ))}
+            {photo && (
+              <a href={url(photo)} download>
+                Mockup ↓
+              </a>
+            )}
           </div>
         )}
       </div>
@@ -579,6 +699,16 @@ function Tile({
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <span className="truncate text-sm font-semibold">{jobLabel(job.id)}</span>
           <div className="flex shrink-0 gap-1">
+            {hasImage && job.phase === "kit" && (
+              <a
+                href={`/api/kits/${slug}/files/${record!.file}`}
+                download
+                title="İndir"
+                className="rounded-full px-2.5 py-1 text-sm text-graphite hover:bg-paper"
+              >
+                ↓
+              </a>
+            )}
             {hasImage && (
               <button
                 type="button"

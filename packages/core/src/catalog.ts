@@ -21,6 +21,8 @@ export interface Application {
   bleed?: number;
   /** Product types that get this item pre-selected. */
   defaultFor?: ProductType[];
+  /** Has a print template (packages/renderers): print files, and a mockup made from them. */
+  print?: true;
 }
 
 const ALL: ProductType[] = [
@@ -42,23 +44,23 @@ export const GROUP_LABELS: Record<ApplicationGroup, string> = {
 
 export const APPLICATIONS: Application[] = [
   // stationery
-  { id: "business-card", name: "Kartvizit", prompt: "business card", group: "stationery", size: { w: 85, h: 55, unit: "mm" }, bleed: 3, defaultFor: ALL },
-  { id: "letterhead", name: "Antetli kâğıt A4", prompt: "A4 letterhead", group: "stationery", size: { w: 210, h: 297, unit: "mm" }, bleed: 3, defaultFor: ["service", "nonprofit"] },
+  { id: "business-card", name: "Kartvizit", prompt: "business card", group: "stationery", size: { w: 85, h: 55, unit: "mm" }, bleed: 3, defaultFor: ALL, print: true },
+  { id: "letterhead", name: "Antetli kâğıt A4", prompt: "A4 letterhead", group: "stationery", size: { w: 210, h: 297, unit: "mm" }, bleed: 3, defaultFor: ["service", "nonprofit"], print: true },
   { id: "envelope-dl", name: "Zarf DL", prompt: "DL envelope", group: "stationery", size: { w: 220, h: 110, unit: "mm" }, bleed: 3 },
   { id: "notebook", name: "Not defteri", prompt: "notebook", group: "stationery", size: { w: 148, h: 210, unit: "mm" }, bleed: 3 },
   { id: "id-badge", name: "Yaka kartı + askı", prompt: "ID badge with lanyard", group: "stationery", size: { w: 54, h: 86, unit: "mm" }, bleed: 2, defaultFor: ["event"] },
   { id: "stamp", name: "Kaşe", prompt: "rubber stamp", group: "stationery", size: { w: 40, h: 40, unit: "mm" } },
   { id: "email-signature", name: "E-posta imzası", prompt: "email signature", group: "stationery", size: { w: 600, h: 160, unit: "px" }, defaultFor: ["service", "saas"] },
   // apparel
-  { id: "tshirt", name: "Tişört", prompt: "t-shirt", group: "apparel", size: { w: 300, h: 400, unit: "mm" }, defaultFor: ALL },
+  { id: "tshirt", name: "Tişört", prompt: "t-shirt", group: "apparel", size: { w: 300, h: 400, unit: "mm" }, defaultFor: ALL, print: true },
   { id: "sweatshirt", name: "Sweatshirt", prompt: "sweatshirt", group: "apparel", size: { w: 300, h: 400, unit: "mm" } },
   { id: "hoodie", name: "Hoodie", prompt: "hoodie", group: "apparel", size: { w: 300, h: 400, unit: "mm" } },
   { id: "cap", name: "Şapka", prompt: "baseball cap", group: "apparel", size: { w: 110, h: 55, unit: "mm" } },
   { id: "apron", name: "Önlük", prompt: "apron", group: "apparel", size: { w: 250, h: 250, unit: "mm" }, defaultFor: ["food-beverage"] },
   // merch
-  { id: "mug", name: "Kupa", prompt: "mug", group: "merch", size: { w: 200, h: 85, unit: "mm" }, defaultFor: ["saas", "service"] },
+  { id: "mug", name: "Kupa", prompt: "mug", group: "merch", size: { w: 200, h: 85, unit: "mm" }, defaultFor: ["saas", "service"], print: true },
   { id: "thermos", name: "Termos", prompt: "thermos", group: "merch", size: { w: 220, h: 160, unit: "mm" } },
-  { id: "tote-bag", name: "Bez çanta", prompt: "canvas tote bag", group: "merch", size: { w: 300, h: 300, unit: "mm" }, defaultFor: ALL },
+  { id: "tote-bag", name: "Bez çanta", prompt: "canvas tote bag", group: "merch", size: { w: 300, h: 300, unit: "mm" }, defaultFor: ALL, print: true },
   { id: "paper-bag", name: "Kâğıt çanta", prompt: "paper shopping bag", group: "merch", size: { w: 320, h: 410, unit: "mm" }, defaultFor: PHYSICAL },
   { id: "keychain", name: "Anahtarlık", prompt: "keychain", group: "merch", size: { w: 40, h: 40, unit: "mm" } },
   { id: "sticker", name: "Sticker seti", prompt: "sticker set", group: "merch", size: { w: 60, h: 60, unit: "mm" }, bleed: 2, defaultFor: DIGITAL },
@@ -74,9 +76,9 @@ export const APPLICATIONS: Application[] = [
   { id: "pouch", name: "Poşet / doypack", prompt: "stand-up pouch", group: "packaging", size: { w: 160, h: 230, unit: "mm" }, bleed: 3 },
   { id: "basket-tag", name: "Sepet / hediye etiketi", prompt: "gift tag", group: "packaging", size: { w: 50, h: 90, unit: "mm" }, bleed: 2 },
   // print
-  { id: "poster-a3", name: "Afiş A3", prompt: "A3 poster", group: "print", size: { w: 297, h: 420, unit: "mm" }, bleed: 3, defaultFor: ALL },
-  { id: "poster-a2", name: "Afiş A2", prompt: "A2 poster", group: "print", size: { w: 420, h: 594, unit: "mm" }, bleed: 3, defaultFor: ["event"] },
-  { id: "flyer", name: "El ilanı A5", prompt: "A5 flyer", group: "print", size: { w: 148, h: 210, unit: "mm" }, bleed: 3 },
+  { id: "poster-a3", name: "Afiş A3", prompt: "A3 poster", group: "print", size: { w: 297, h: 420, unit: "mm" }, bleed: 3, defaultFor: ALL, print: true },
+  { id: "poster-a2", name: "Afiş A2", prompt: "A2 poster", group: "print", size: { w: 420, h: 594, unit: "mm" }, bleed: 3, defaultFor: ["event"], print: true },
+  { id: "flyer", name: "El ilanı A5", prompt: "A5 flyer", group: "print", size: { w: 148, h: 210, unit: "mm" }, bleed: 3, print: true },
   { id: "rollup", name: "Roll-up banner", prompt: "roll-up banner", group: "print", size: { w: 850, h: 2000, unit: "mm" }, bleed: 5, defaultFor: ["event"] },
   { id: "booklet", name: "Broşür / kitapçık", prompt: "booklet", group: "print", size: { w: 148, h: 210, unit: "mm" }, bleed: 3 },
   { id: "book-cover", name: "Kitap kapağı", prompt: "book cover", group: "print", size: { w: 135, h: 210, unit: "mm" }, bleed: 3 },

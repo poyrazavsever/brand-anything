@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
 import type { GenerationJob } from "@brand-anything/core";
 import type { Provider, RemoteStatus } from "./types";
@@ -35,6 +35,8 @@ export interface RunOptions {
   concurrency?: number;
   log?: (line: string) => void;
   download?: (url: string, dest: string) => Promise<void>;
+  /** Absolute paths of a job's artwork files (`job.artwork`), sent as the first image references. */
+  artwork?: (job: GenerationJob) => string[];
 }
 
 export interface RunSummary {
@@ -64,6 +66,32 @@ export function orderJobs(jobs: GenerationJob[]): GenerationJob[] {
   };
   jobs.forEach((j) => visit(j, []));
   return out;
+}
+
+/** Content hashes of artwork files: new artwork means a stale mockup. */
+export function artworkHashes(files: string[]): string[] {
+  return files.map((f) => (existsSync(f) ? "art:" + createHash("sha1").update(readFileSync(f)).digest("hex").slice(0, 16) : "art:missing"));
+}
+
+/**
+ * Writes a file so readers never see it half-written: a temp file, then a
+ * rename (retried briefly, since Windows refuses while a reader has it open).
+ */
+export async function writeFileAtomic(file: string, data: string | Uint8Array): Promise<void> {
+  const tmp = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`;
+  await writeFile(tmp, data);
+  for (let i = 0; ; i++) {
+    try {
+      await rename(tmp, file);
+      return;
+    } catch (e) {
+      if (i >= 20 || !["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) {
+        await rm(tmp, { force: true });
+        throw e;
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
 }
 
 export function jobHash(job: GenerationJob, refs: string[]): string {
@@ -107,7 +135,8 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
   const summary: RunSummary = { done: [], cached: [], failed: [], skipped: [] };
 
   // Validate everything up front: a bad plan should fail before any credit is spent.
-  for (const job of jobs) provider.validate({ job, imageReferences: (job.dependsOn ?? []).map(() => "") });
+  const artworkOf = (job: GenerationJob) => (job.artwork ? (opts.artwork?.(job) ?? []) : []);
+  for (const job of jobs) provider.validate({ job, imageReferences: [...artworkOf(job), ...(job.dependsOn ?? [])].map(() => "") });
 
   // Which jobs to run: `only` plus whatever they need that isn't finished.
   const wanted = new Set<string>();
@@ -129,7 +158,7 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
     const toPrice: GenerationJob[] = [];
     for (const job of jobs) {
       const prev = prior?.jobs[job.id];
-      const refs = (job.dependsOn ?? []).map((d) => prior?.jobs[d]?.remoteId ?? "");
+      const refs = [...(job.dependsOn ?? []).map((d) => prior?.jobs[d]?.remoteId ?? ""), ...artworkHashes(artworkOf(job))];
       const depReruns = (job.dependsOn ?? []).some((d) => reruns.has(d));
       const fresh = prev?.status === "completed" && prev.hash === jobHash(job, refs) && !depReruns;
       const forced = opts.force && (!opts.only || opts.only.includes(job.id));
@@ -159,7 +188,7 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
   const stateFile = join(opts.outDir, "jobs.json");
   const state = await loadState(stateFile, provider.name);
   let saving = Promise.resolve();
-  const save = () => (saving = saving.then(() => writeFile(stateFile, JSON.stringify(state, null, 2) + "\n")));
+  const save = () => (saving = saving.then(() => writeFileAtomic(stateFile, JSON.stringify(state, null, 2) + "\n")));
   const record = (id: string, patch: Partial<JobRecord> & Pick<JobRecord, "hash" | "status">) => {
     state.jobs[id] = { ...state.jobs[id], ...patch, updatedAt: new Date().toISOString() };
     return save();
@@ -186,7 +215,8 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
     if (p) return p;
     p = (async () => {
       const refs = await Promise.all((job.dependsOn ?? []).map((d) => run(byId.get(d)!)));
-      const hash = jobHash(job, refs.map((r) => r ?? ""));
+      const art = artworkOf(job);
+      const hash = jobHash(job, [...refs.map((r) => r ?? ""), ...artworkHashes(art)]);
       const prev = state.jobs[job.id];
       const upToDate = prev?.status === "completed" && prev.hash === hash && prev.file && existsSync(join(opts.outDir, prev.file));
 
@@ -194,6 +224,11 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
       if (refs.some((r) => !r)) {
         summary.skipped.push(job.id);
         log(`${job.id}: atlandı (bağımlılığı tamamlanmadı)`);
+        return undefined;
+      }
+      if (job.artwork && (!art.length || art.some((f) => !existsSync(f)))) {
+        summary.skipped.push(job.id);
+        log(`${job.id}: atlandı (baskı dosyaları hazır değil)`);
         return undefined;
       }
       if (upToDate && !(opts.force && (!opts.only || opts.only.includes(job.id)))) {
@@ -213,7 +248,8 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
           }
           if (!finished) {
             log(`${job.id}: başlatılıyor (${job.model})`);
-            const created = await provider.submit({ job, imageReferences: refs as string[] });
+            // Artwork goes first, as local paths: the Higgsfield CLI uploads them itself.
+            const created = await provider.submit({ job, imageReferences: [...art, ...(refs as string[])] });
             await record(job.id, { hash, status: "submitted", remoteId: created.id, error: undefined });
             finished = await provider.wait(created.id);
           }

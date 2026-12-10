@@ -5,6 +5,7 @@ import { inflateRawSync, inflateSync } from "node:zlib";
 import { APPLICATIONS, emptySpec, type BrandSpec } from "@brand-anything/core";
 import {
   PRINTABLE,
+  rasterizePage,
   fontkitOutliner,
   markFromSvg,
   pageToSvg,
@@ -168,4 +169,26 @@ test("contact details come from the brief; empty ones leave no gaps or placehold
     textPaths(renderPrintDocs({ ...assets, spec: { ...spec, contact: { ...spec.contact, ...contact } } }, boxes, ["letterhead"])[0].pages[0]);
   assert.equal(letter({}), 2, "name beside the symbol + footer");
   assert.equal(letter({ web: "x.com", email: "a@x.com", phone: "1" }), 5);
+});
+
+test("pages rasterize to the trim area, transparent where nothing prints", () => {
+  const page = { name: "x", w: 20, h: 10, bleed: 3, nodes: [
+    { kind: "rect" as const, x: -3, y: -3, w: 26, h: 16, fill: "#FF0000" },
+    { kind: "group" as const, x: 10, y: 0, scale: 2, children: [{ kind: "path" as const, d: "M0 0h5v5h-5Z", fill: "#0000ff" }] },
+  ] };
+  const img = rasterizePage(page, 200);
+  assert.deepEqual([img.width, img.height], [200, 100]);
+  const at = (x: number, y: number) => [...img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)];
+  assert.deepEqual(at(0, 0), [255, 0, 0, 255], "bleed is cut off, trim corner is red");
+  assert.deepEqual(at(150, 50), [0, 0, 255, 255], "group transform applied");
+  assert.deepEqual(at(99, 50), [255, 0, 0, 255]);
+  const edge = at(100, 50); // exactly on the square's left edge: fully covered
+  assert.deepEqual(edge, [0, 0, 255, 255]);
+  const tee = rasterizePage({ name: "t", w: 10, h: 10, bleed: 0, nodes: [{ kind: "path", d: "M2 2h2v2h-2Z", fill: "#000" }] }, 10);
+  assert.equal(tee.data[3], 0, "empty area stays transparent");
+  assert.equal(tee.data[(3 * 10 + 3) * 4 + 3], 255);
+});
+
+test("every print template is flagged in the catalog, and only those", () => {
+  assert.deepEqual(APPLICATIONS.filter((a) => a.print).map((a) => a.id).sort(), [...PRINTABLE].sort());
 });

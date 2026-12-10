@@ -16,12 +16,14 @@ class Fake implements Provider {
   name = "fake";
   n = 0;
   submitted: string[] = [];
+  refs: Record<string, string[]> = {};
   validate() {}
   async estimate() {
     return 1;
   }
   async submit(r: ProviderRequest) {
     this.submitted.push(r.job.id);
+    this.refs[r.job.id] = r.imageReferences;
     return { id: `r-${r.job.id}-${++this.n}`, status: "queued" as const };
   }
   async wait(id: string) {
@@ -73,9 +75,23 @@ test("candidates → approve → kit, with the palette-exact logo set", () =>
     assert.deepEqual(status.pending, []);
     assert.ok(status.jobs.some((j) => j.job.id === "mockup-mug"));
 
+    // A printable item's mockup is made from its print file, so it waits for one.
     p.submitted = [];
-    await runKit(dir, p, { download });
-    assert.deepEqual(p.submitted.sort(), ["app-icon", "mockup-mug"]);
+    let r = await runKit(dir, p, { download });
+    assert.deepEqual(p.submitted, ["app-icon"]);
+    assert.deepEqual(r.skipped, ["mockup-mug"]);
+
+    r = await runKit(dir, p, { download, renderPrint: true, outliner: boxes });
+    assert.deepEqual(r.done, ["mockup-mug"]);
+    const [art, logo] = p.refs["mockup-mug"];
+    assert.ok(art.endsWith(join("print", "mug.png")) && existsSync(art), "artwork first, as a local file");
+    assert.match(logo, /^r-logo-2-/);
+    assert.ok((await kitStatus(dir, "x"))!.jobs.find((j) => j.job.id === "mockup-mug")!.upToDate);
+
+    // Print files re-render after a brief change, but the mockup only reruns when its artwork changed.
+    await writeSpec(dir, { ...(await readSpec(dir))!, contact: { ...emptySpec().contact, web: "x.com" } });
+    r = await runKit(dir, p, { download, renderPrint: true, outliner: boxes });
+    assert.deepEqual(r.cached.includes("mockup-mug"), true, "the mug shows no contact details: same artwork, no new credits");
   }));
 
 test("approve refuses unfinished, stale or wrong-slot candidates", () =>
@@ -211,3 +227,17 @@ test("print files follow the approved logo, and the kit exports as one zip", () 
     assert.ok(!names.some((n) => n.includes("logo/logo-")), "unpicked candidates stay out");
     assert.ok(!names.includes("pati-kahve/print/manifest.json"));
   }));
+
+test("brand.json is never seen half-written, so concurrent saves keep approvals", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ba-kit-"));
+  try {
+    const s = { ...spec(), approvals: { logo: "logo-2" } };
+    await writeSpec(dir, s);
+    // The studio saves twice in a row on load (React dev effects); each save reads approvals first.
+    const save = async () => writeSpec(dir, { ...spec(), approvals: (await readSpec(dir))!.approvals });
+    await Promise.all(Array.from({ length: 40 }, save));
+    assert.deepEqual((await readSpec(dir))!.approvals, { logo: "logo-2" });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

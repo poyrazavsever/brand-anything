@@ -121,7 +121,10 @@ in a way that regenerates the approved candidate, the approval is dropped and
 2. On a yes, `pnpm ba run kits/<slug>`. The run also renders the print files
    (`print/*.pdf` and `*.svg`) for the business card, letterhead, posters,
    flyer, tee, tote and mug when those are selected. That part is local and
-   free; `pnpm ba print kits/<slug>` redoes it on its own.
+   free; `pnpm ba print kits/<slug>` redoes it on its own. The mockups of
+   those items are generated from these print files (their page PNGs are the
+   image references), so they show the real design; a mockup only reruns
+   when its artwork changed.
 3. `pnpm ba export kits/<slug>` packs the finished kit into `<slug>-kit.zip`.
 4. Finish with a short report: the kit folder and zip, the approved logo set,
    the icon, mockups and print files, total credits spent, and anything that

@@ -31,13 +31,14 @@ import {
   loadGoogleFonts,
   markFromSvg,
   pageToSvg,
+  pageToPng,
   pagesToPdf,
   renderPrintDocs,
   zip,
   type Outliner,
 } from "@brand-anything/renderers";
 import { decodePng, isPng, logoVariants, stripBackground, traceRaster } from "@brand-anything/vectorize";
-import { jobHash, runPlan, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
+import { artworkHashes, jobHash, runPlan, writeFileAtomic, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
 import type { Provider } from "./types";
 
 export function kitSlug(name: string): string {
@@ -60,7 +61,7 @@ export async function readSpec(kitDir: string): Promise<BrandSpec | undefined> {
 
 export async function writeSpec(kitDir: string, spec: BrandSpec): Promise<void> {
   await mkdir(kitDir, { recursive: true });
-  await writeFile(join(kitDir, "brand.json"), JSON.stringify(BrandSpecSchema.parse(spec), null, 2) + "\n");
+  await writeFileAtomic(join(kitDir, "brand.json"), JSON.stringify(BrandSpecSchema.parse(spec), null, 2) + "\n");
 }
 
 export async function readState(kitDir: string): Promise<KitState | undefined> {
@@ -99,6 +100,8 @@ export interface PrintFile {
   size: string;
   pdf: string;
   svgs: string[];
+  /** One PNG per page (trim area): previews, and the artwork mockups are generated from. */
+  pngs: string[];
 }
 
 export interface PrintStatus {
@@ -116,7 +119,7 @@ const PRINT_MANIFEST = "print/manifest.json";
 /** Everything the print files depend on. */
 function printHash(spec: BrandSpec): string {
   const input = {
-    v: 1,
+    v: 2, // 2: page PNGs
     name: spec.name,
     idea: spec.idea,
     palette: spec.palette.colors,
@@ -142,10 +145,15 @@ const VARIANTS = ["", "-transparent", "-mono", "-reverse"];
 const markFiles = (slot: ApprovalSlot) => VARIANTS.map((v) => `${slot}/approved/${slot}${v}.svg`);
 const ICON_VECTOR = "app-icon/app-icon-vector.svg";
 
-function views(plan: GenerationJob[], state: KitState | undefined): JobView[] {
+/** Absolute paths of the page PNGs a mockup is generated from (empty until print files exist). */
+function artworkResolver(kitDir: string, files: PrintFile[]) {
+  return (job: GenerationJob) => (files.find((f) => f.id === job.artwork)?.pngs ?? []).map((p) => join(/*turbopackIgnore: true*/ kitDir, p));
+}
+
+function views(plan: GenerationJob[], state: KitState | undefined, artwork: (job: GenerationJob) => string[]): JobView[] {
   return plan.map((job) => {
     const record = state?.jobs[job.id];
-    const refs = (job.dependsOn ?? []).map((d) => state?.jobs[d]?.remoteId ?? "");
+    const refs = [...(job.dependsOn ?? []).map((d) => state?.jobs[d]?.remoteId ?? ""), ...artworkHashes(job.artwork ? artwork(job) : [])];
     return { job, record, upToDate: record?.status === "completed" && record.hash === jobHash(job, refs) };
   });
 }
@@ -156,7 +164,7 @@ function views(plan: GenerationJob[], state: KitState | undefined): JobView[] {
  * regenerated, so the approval no longer holds.
  */
 function validApprovals(spec: BrandSpec, state: KitState | undefined): BrandSpec["approvals"] {
-  const candidates = views(planJobs({ ...spec, approvals: {} }), state);
+  const candidates = views(planJobs({ ...spec, approvals: {} }), state, () => []);
   const ok = (id?: string) => (id && candidates.find((v) => v.job.id === id)?.upToDate ? id : undefined);
   const a: BrandSpec["approvals"] = {};
   if (ok(spec.approvals.logo)) a.logo = spec.approvals.logo;
@@ -174,15 +182,16 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
   const set = (slot: ApprovalSlot) => (spec.approvals[slot] ? markFiles(slot).filter(present) : []);
   const icon = state?.jobs["app-icon"];
   const iconVector = icon?.status === "completed" && !icon.file?.endsWith(".svg") && present(ICON_VECTOR) ? ICON_VECTOR : undefined;
+  const print = await printStatus(kitDir, spec);
   return {
     slug,
     spec,
     pending: pendingApprovals(spec, plan),
-    jobs: views(plan, state),
+    jobs: views(plan, state, artworkResolver(kitDir, print.files)),
     logoSet: set("logo"),
     mascotSet: set("mascot"),
     iconVector,
-    print: await printStatus(kitDir, spec),
+    print,
   };
 }
 
@@ -263,7 +272,15 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
   const spec = { ...stored, approvals: validApprovals(stored, await readState(kitDir)) };
   const revoked = (["logo", "mascot"] as const).filter((s) => stored.approvals[s] && !spec.approvals[s]);
   if (revoked.length && !opts.dryRun) await writeSpec(kitDir, spec);
-  const summary = await runPlan(planJobs(spec), provider, { ...opts, outDir: kitDir });
+  // Mockups of printable items are made from the print files: render those first.
+  const renderIfStale = async () => {
+    const print = (await kitStatus(kitDir, ""))!.print;
+    if (opts.renderPrint && print.ready && print.printable.length && !print.upToDate)
+      await renderPrint(kitDir, { outliner: opts.outliner }).catch((e) => opts.log?.(`baskı dosyaları: ${e instanceof Error ? e.message : e}`));
+  };
+  if (!opts.dryRun) await renderIfStale();
+  const files = (await kitStatus(kitDir, ""))!.print.files;
+  const summary = await runPlan(planJobs(spec), provider, { ...opts, outDir: kitDir, artwork: artworkResolver(kitDir, files) });
   if (!opts.dryRun) {
     const approvals = { ...spec.approvals };
     for (const slot of ["logo", "mascot"] as const)
@@ -277,9 +294,7 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
     await finalizeMark(kitDir, final, "mascot");
     if (summary.done.includes("app-icon")) await vectorizeIcon(kitDir, final);
     // Print files are local and free: keep them in step with the kit.
-    const print = (await kitStatus(kitDir, ""))!.print;
-    if (opts.renderPrint && print.ready && print.printable.length && !print.upToDate)
-      await renderPrint(kitDir, { outliner: opts.outliner }).catch((e) => opts.log?.(`baskı dosyaları: ${e instanceof Error ? e.message : e}`));
+    await renderIfStale();
   }
   return { ...summary, revoked };
 }
@@ -314,15 +329,18 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
     const pdf = `print/${doc.id}.pdf`;
     await writeFile(join(kitDir, pdf), pagesToPdf(doc.pages, `${spec.name} · ${doc.name}`));
     const svgs: string[] = [];
+    const pngs: string[] = [];
     for (const page of doc.pages) {
-      const svg = doc.pages.length > 1 ? `print/${doc.id}-${page.name}.svg` : `print/${doc.id}.svg`;
-      await writeFile(join(kitDir, svg), pageToSvg(page));
-      svgs.push(svg);
+      const base = doc.pages.length > 1 ? `print/${doc.id}-${page.name}` : `print/${doc.id}`;
+      await writeFile(join(kitDir, `${base}.svg`), pageToSvg(page));
+      await writeFile(join(kitDir, `${base}.png`), pageToPng(page));
+      svgs.push(`${base}.svg`);
+      pngs.push(`${base}.png`);
     }
     const p = doc.pages[0];
-    files.push({ id: doc.id, name: doc.name, size: `${p.w} × ${p.h} mm${p.bleed ? ` · ${p.bleed} mm taşma` : ""}`, pdf, svgs });
+    files.push({ id: doc.id, name: doc.name, size: `${p.w} × ${p.h} mm${p.bleed ? ` · ${p.bleed} mm taşma` : ""}`, pdf, svgs, pngs });
   }
-  await writeFile(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(spec), files }, null, 2) + "\n");
+  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(spec), files }, null, 2) + "\n");
   return files;
 }
 
