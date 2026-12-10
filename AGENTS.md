@@ -6,10 +6,14 @@ brand kit for the user or changing the code.
 ## Making a brand kit for the user
 
 Follow [`skills/brand-anything/SKILL.md`](skills/brand-anything/SKILL.md). In short:
-ask the brief, write `brand.json` with ids from `pnpm ba catalog`, then
-`pnpm ba init`, `run --dry-run`, get a yes, `run`, let the user pick
+answer the brief yourself from what you know about the project, honestly and
+step by step, and let the user correct it; write `brand.json` with ids from
+`catalog`, then `init`, `run --dry-run`, get a yes, `run`, let the user pick
 candidates, `approve`, and run again for the kit. Never spend credits or
 approve candidates without the user's explicit say-so.
+
+`.claude/skills/brand-anything/SKILL.md` is a copy of the skill for Claude
+Code; keep the two identical (a test checks).
 
 ## Working on the code
 

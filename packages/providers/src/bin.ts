@@ -41,8 +41,10 @@ import { PROVIDER_LABELS, PROVIDER_UNITS, createProvider, providerName } from ".
 import { runReferenceImages } from "./refs";
 import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 
-// `pnpm ba …` runs inside packages/providers; resolve paths from where the user typed it.
-if (process.env.INIT_CWD) process.chdir(process.env.INIT_CWD);
+// Resolve paths from where the user typed the command: ba.mjs passes BA_CWD;
+// `pnpm ba …` runs inside packages/providers and pnpm passes INIT_CWD.
+const callerDir = process.env.BA_CWD ?? process.env.INIT_CWD;
+if (callerDir) process.chdir(callerDir);
 
 const USAGE = `Kullanım:
   brand-anything catalog [--json]              geçerli seçenekler ve id'ler (agent'lar için)
@@ -83,7 +85,7 @@ function catalog() {
   return {
     steps: STEPS.map((s) => ({ id: s.id, title: s.title, question: s.question, multi: !!s.multi })),
     productTypes: ProductTypeSchema.options,
-    axes: AXES.map((a) => ({ key: a.key, left: a.left, right: a.right, range: "0 = left … 100 = right" })),
+    axes: AXES.map((a) => ({ key: a.key, question: a.question, left: a.left, right: a.right, leftHint: a.leftHint, rightHint: a.rightHint, range: "0 = left … 100 = right" })),
     styleUniverse: refs("style-universe"),
     palettes: PALETTES.map((p) => ({ id: p.id, name: p.name, premise: p.premise, colors: p.colors })),
     typePairs: TYPE_PAIRS.map((t) => ({ id: t.id, name: t.name, premise: t.premise, display: t.display, body: t.body })),

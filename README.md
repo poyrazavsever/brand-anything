@@ -133,7 +133,20 @@ pnpm ba brandbook kits/<name>        # the brand book PDF (local, no credits)
 pnpm ba export kits/<name>           # the finished kit as <name>-kit.zip
 ```
 
-Open a CLI-made kit in the studio with `/studio?kit=<name>`. The agent skill in [`skills/brand-anything/SKILL.md`](skills/brand-anything/SKILL.md) walks Claude Code, Codex or Antigravity through the whole flow in conversation (Claude Code picks it up from `.claude/skills/`, Codex and Antigravity from `AGENTS.md`).
+Open a CLI-made kit in the studio with `/studio?kit=<name>`.
+
+### Use it from your own project
+
+The main way in is the agent skill, [`skills/brand-anything/SKILL.md`](skills/brand-anything/SKILL.md). Start a new product, give the skill to your coding agent, and it answers the brand brief itself from what it knows about the project, honestly and one step at a time, with the evidence for each answer. You correct it, approve the spend, pick the logo, and the kit lands in your project's `brand/` folder.
+
+1. Clone this repository once and run `pnpm install` in it.
+2. Make the skill available to your agent:
+   - **Claude Code:** copy `skills/brand-anything/` to `~/.claude/skills/` (every project) or to `<project>/.claude/skills/`.
+   - **Codex, Antigravity:** point them at the skill file from the project's `AGENTS.md`.
+3. Set `BRAND_ANYTHING_DIR` to the clone, or tell the agent where it is.
+4. In your project, ask for a brand kit. The agent runs the CLI from your project root through `node $BRAND_ANYTHING_DIR/ba.mjs …`, so paths resolve there and the kit is written to `brand/<name>/`.
+
+To browse the kit, run `BRAND_KITS_DIR=<project>/brand pnpm dev` in the clone and open `http://localhost:3000/kits/<name>`.
 
 ## Project structure
 

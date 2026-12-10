@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { APPLICATIONS } from "./catalog";
 import { initials, logoCandidates, logoSpellsName, pendingApprovals, planJobs } from "./prompts";
@@ -187,4 +188,10 @@ test("dropped applications are removed from older brand.json files", () => {
   const old = BrandSpecSchema.parse({ ...spec(), applications: ["mug", "landing-page"] });
   assert.deepEqual(old.applications, ["mug"]);
   assert.ok(!APPLICATIONS.some((a) => a.id === "landing-page"));
+});
+
+test("the agent skill Claude Code loads is the same as the published one", () => {
+  const root = new URL("../../../", import.meta.url);
+  const read = (p: string) => readFileSync(new URL(p, root), "utf8").replace(/\r\n/g, "\n");
+  assert.equal(read(".claude/skills/brand-anything/SKILL.md"), read("skills/brand-anything/SKILL.md"), "copy skills/brand-anything/SKILL.md to .claude/skills/");
 });
