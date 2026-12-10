@@ -1,4 +1,5 @@
 import type { BrandSpec, ReferenceCard } from "@brand-anything/core";
+import { MoreLogoTypePreview, MoreStylePreview, moreMascotArt } from "./previews-more";
 
 /*
  * Original, code-drawn previews for reference cards: no third-party imagery.
@@ -189,7 +190,7 @@ function StylePreview({ card }: { card: ReferenceCard }) {
         </div>
       );
     default:
-      return <div className={frame} style={{ background: `linear-gradient(135deg, ${a}, ${b})` }} />;
+      return MoreStylePreview({ card }) ?? <div className={frame} style={{ background: `linear-gradient(135deg, ${a}, ${b})` }} />;
   }
 }
 
@@ -330,7 +331,7 @@ function LogoTypePreview({ card, brand }: { card: ReferenceCard; brand: BrandLoo
         </div>
       );
     default:
-      return <div className={frame} style={{ background: bg }} />;
+      return MoreLogoTypePreview({ card, brand }) ?? <div className={frame} style={{ background: bg }} />;
   }
 }
 
@@ -464,6 +465,7 @@ function MascotPreview({ card }: { card: ReferenceCard }) {
       );
       break;
   }
+  art ??= moreMascotArt(card.id, b, feat);
   const bg = card.look === "glass" ? `radial-gradient(90% 80% at 50% 30%, ${b}44, ${a})` : a;
   return (
     <div className={`${frame} grid place-items-center`} style={{ background: bg, imageRendering: card.look === "pixel" ? "pixelated" : undefined }}>
@@ -496,14 +498,49 @@ export function IconTile({ card, brand, size = "100%" }: { card: ReferenceCard; 
     case "pixel":
       Object.assign(tile, { fontFamily: "ui-monospace, monospace", backgroundImage: `linear-gradient(45deg, ${b}18 25%, transparent 25%, transparent 75%, ${b}18 75%)`, backgroundSize: "8px 8px" });
       break;
+    case "mono":
+      Object.assign(tile, { color: b, textShadow: `0 0 6px ${b}, 0 0 14px ${b}` });
+      break;
     case "paper":
       Object.assign(tile, { backgroundImage: `linear-gradient(225deg, ${c} 0 16%, ${b}22 16% 19%, ${a} 19%)` });
+      break;
+  }
+  // Styles that share a look get their own detail.
+  let glyph: React.ReactNode = brand.initials[0];
+  switch (card.id) {
+    case "ai-duotone":
+      tile.background = `linear-gradient(135deg, ${a} 50%, ${b} 50%)`;
+      tile.color = "#fff";
+      break;
+    case "ai-isometric":
+      Object.assign(tile, { background: `linear-gradient(160deg, ${b}, ${a})`, boxShadow: `inset 0 -8px 0 ${a}cc, 0 6px 0 ${a}66`, color: "#fff" });
+      break;
+    case "ai-emboss":
+      Object.assign(tile, { color: a, textShadow: `-1px -1px 0 #fff, 1px 1px 2px ${b}` });
+      break;
+    case "ai-mesh":
+      tile.background = `radial-gradient(70% 70% at 20% 20%, ${a}, transparent), radial-gradient(70% 70% at 80% 80%, ${b}, transparent), #FFE14D`;
+      tile.color = "#fff";
+      break;
+    case "ai-skeuo":
+      Object.assign(tile, { background: `linear-gradient(180deg, #fff6, transparent 50%), linear-gradient(160deg, ${a}, ${b}aa)`, boxShadow: `inset 0 1px 0 #fff, inset 0 -6px 10px ${b}55`, color: b });
+      break;
+    case "ai-mascot-face":
+      glyph = (
+        <svg viewBox="0 0 40 40" className="block h-[1.1em] w-[1.1em]">
+          <circle cx="13" cy="18" r="4.5" fill={b} />
+          <circle cx="27" cy="18" r="4.5" fill={b} />
+          <circle cx="14.5" cy="16.5" r="1.5" fill="#fff" />
+          <circle cx="28.5" cy="16.5" r="1.5" fill="#fff" />
+          <path d="M14 27 q6 5 12 0" stroke={b} strokeWidth="2.5" fill="none" strokeLinecap="round" />
+        </svg>
+      );
       break;
   }
   return (
     <span className="grid aspect-square place-items-center rounded-[24%] text-[34px] leading-none shadow-md" style={tile}>
       <span className={card.look === "line" ? "font-light" : ""} style={card.look === "line" ? { WebkitTextStroke: `1.5px ${b}`, color: "transparent" } : undefined}>
-        {brand.initials[0]}
+        {glyph}
       </span>
     </span>
   );
@@ -537,8 +574,22 @@ function UiPreview({ card }: { card: ReferenceCard }) {
   const glass = id === "ui-glassy";
   const game = id === "ui-gamified";
   const skeuo = id === "ui-skeuo";
-  const dark = id === "ui-dark-pro";
-  const panel: React.CSSProperties = brutal
+  const dark = id === "ui-dark-pro" || id === "ui-luxury";
+  const serif = id === "ui-editorial" || id === "ui-luxury";
+  const square = ["ui-editorial", "ui-swiss", "ui-luxury", "ui-retro-os"].includes(id);
+  const extra: Record<string, { panel: React.CSSProperties; button: React.CSSProperties }> = {
+    "ui-editorial": { panel: { background: "transparent", borderTop: `2px solid ${b}` }, button: { background: b, color: a, letterSpacing: "0.12em" } },
+    "ui-bento": { panel: { background: "#fff", borderRadius: 16 }, button: { background: c, color: "#fff", borderRadius: 10 } },
+    "ui-playful": { panel: { background: "#fff", borderRadius: 22, border: `2px solid ${b}22` }, button: { background: c, color: "#fff", borderRadius: 999, transform: "rotate(-2deg)" } },
+    "ui-retro-os": { panel: { background: a, border: "2px solid", borderColor: "#fff #555 #555 #fff" }, button: { background: a, color: b, border: "2px solid", borderColor: "#fff #555 #555 #fff" } },
+    "ui-material": { panel: { background: "#fff", borderRadius: 14, boxShadow: `0 2px 4px ${b}22, 0 8px 18px -6px ${b}33` }, button: { background: c, color: "#fff", borderRadius: 999 } },
+    "ui-swiss": { panel: { background: "#fff", borderLeft: `5px solid ${c}` }, button: { background: c, color: "#fff" } },
+    "ui-luxury": { panel: { background: "transparent", border: `1px solid ${c}88` }, button: { background: "transparent", color: c, border: `1px solid ${c}`, letterSpacing: "0.2em" } },
+    "ui-pastel": { panel: { background: "#fff", borderRadius: 22 }, button: { background: c, color: b, borderRadius: 999 } },
+  };
+  const panel: React.CSSProperties = extra[id]
+    ? extra[id].panel
+    : brutal
     ? { background: "#fff", border: `2.5px solid ${b}`, boxShadow: `4px 4px 0 ${b}` }
     : glass
       ? { background: "#ffffff30", border: "1px solid #ffffff66", backdropFilter: "blur(8px)" }
@@ -549,7 +600,9 @@ function UiPreview({ card }: { card: ReferenceCard }) {
           : game
             ? { background: "#fff", borderRadius: 18, boxShadow: `inset 0 -4px 0 ${b}22` }
             : { background: "#fff", border: `1px solid ${b}18` };
-  const button: React.CSSProperties = brutal
+  const button: React.CSSProperties = extra[id]
+    ? extra[id].button
+    : brutal
     ? { background: c, border: `2.5px solid ${b}`, boxShadow: `3px 3px 0 ${b}`, color: b }
     : game
       ? { background: c, boxShadow: `inset 0 -4px 0 #0003`, color: "#fff", borderRadius: 12 }
@@ -561,8 +614,20 @@ function UiPreview({ card }: { card: ReferenceCard }) {
             ? { background: c, color: a }
             : { background: b, color: a };
   return (
-    <div className={frame} style={{ background: glass ? `radial-gradient(60% 70% at 20% 20%, ${c}, transparent), radial-gradient(60% 70% at 90% 90%, ${d}, ${a})` : a, fontFamily: dark ? "ui-monospace, monospace" : undefined }}>
-      <div className="absolute inset-[10%] flex flex-col gap-[8%] rounded-xl p-[6%]" style={panel}>
+    <div className={frame} style={{ background: glass ? `radial-gradient(60% 70% at 20% 20%, ${c}, transparent), radial-gradient(60% 70% at 90% 90%, ${d}, ${a})` : a, fontFamily: serif ? "Georgia, serif" : dark ? "ui-monospace, monospace" : id === "ui-retro-os" ? "ui-monospace, monospace" : undefined }}>
+      {id === "ui-bento" && (
+        <div className="absolute inset-[6%] grid grid-cols-3 grid-rows-2 gap-[4%]">
+          <span className="col-span-2 row-span-2 flex flex-col justify-between rounded-2xl bg-white p-[8%]">
+            <span className="text-[10px] font-bold" style={{ color: b }}>Profil</span>
+            <span className="block h-2 w-2/3 rounded-full" style={{ background: `${b}18` }} />
+            <span className="rounded-lg py-1 text-center text-[9px] font-bold text-white" style={{ background: b }}>Kaydet</span>
+          </span>
+          <span className="rounded-2xl" style={{ background: c }} />
+          <span className="rounded-2xl" style={{ background: `${b}18` }} />
+        </div>
+      )}
+      {id === "ui-bento" ? null : (
+      <div className={`absolute inset-[10%] flex flex-col gap-[8%] p-[6%] ${square ? "" : "rounded-xl"}`} style={panel}>
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-bold" style={{ color: dark ? c : luminance(b) > 0.5 ? "#1B1A17" : b }}>{dark ? "MRR $48.2k" : game ? "★ 12 gün" : "Profil"}</span>
           <span className="relative h-3.5 w-6 rounded-full" style={{ background: dark ? `${c}55` : game ? d : `${c}88` }}>
@@ -580,8 +645,9 @@ function UiPreview({ card }: { card: ReferenceCard }) {
         ) : (
           <span className="block h-5 rounded-md" style={{ background: brutal ? "#fff" : `${b}0c`, border: brutal ? `2px solid ${b}` : skeuo ? "none" : `1px solid ${b}14`, boxShadow: skeuo ? `inset 2px 2px 4px ${b}22, inset -2px -2px 4px #fff` : undefined }} />
         )}
-        <span className="mt-auto rounded-md py-1.5 text-center text-[10px] font-bold" style={button}>Kaydet</span>
+        <span className={`mt-auto py-1.5 text-center text-[10px] font-bold ${square ? "" : "rounded-md"}`} style={button}>Kaydet</span>
       </div>
+      )}
     </div>
   );
 }

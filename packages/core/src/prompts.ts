@@ -101,6 +101,22 @@ function logoPrompt(typeId: string, typePrompt: string, spec: BrandSpec, context
       spec.logoType.note,
       `${style}, no other text`,
     );
+  if (typeId === "lt-stacked" || typeId === "lt-stencil")
+    return sentences(
+      `${typeId === "lt-stacked" ? "Stacked wordmark logo: the brand name" : "Stencil wordmark logo: the brand name"} "${spec.name}"${typeId === "lt-stacked" ? " set as a tight block over two lines" : " in stencil letters with bridged cuts"}`,
+      context,
+      "Legible, compact, spelled exactly as given",
+      spec.logoType.note,
+      `${style}, no other text`,
+    );
+  if (typeId === "lt-letter-shape")
+    return sentences(
+      `Logo: the letter "${initials(spec.name).slice(0, 1)}" inside a simple container shape (circle, square or shield)`,
+      context,
+      "One bold letter, the shape and the letter read as one unit at 16px",
+      spec.logoType.note,
+      `${style}, no other text`,
+    );
   return sentences(
     `${typePrompt} logo mark`,
     context,
@@ -108,6 +124,18 @@ function logoPrompt(typeId: string, typePrompt: string, spec: BrandSpec, context
     spec.logoType.note,
     `${style}, no text`,
   );
+}
+
+/** Logo types whose mark spells the brand name. */
+const NAMED_TYPES = ["lt-wordmark", "lt-signature", "lt-combination", "lt-stacked", "lt-stencil"];
+
+/**
+ * The approved logo already spells the name (by its type), so layouts don't
+ * set it again. Callers also treat a wide mark as one that does.
+ */
+export function logoSpellsName(spec: BrandSpec): boolean {
+  const type = logoCandidates(spec).find((c) => c.id === spec.approvals.logo)?.typeId;
+  return !!type && NAMED_TYPES.includes(type);
 }
 
 /** Steers each candidate somewhere different, so the options are real alternatives. */

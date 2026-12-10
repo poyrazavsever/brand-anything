@@ -39,7 +39,7 @@ The studio asks one question per screen (20 in all, grouped as Idea · Personali
 |---|---|---|
 | 01 | **Idea** | Five short questions: name, what it does, who it's for, product type (SaaS, mobile app, physical product, e-commerce, service, event, …) |
 | 02 | **Personality** | Five either/or questions, one per screen: restrained ↔ expressive, geometric ↔ organic, familiar ↔ experimental, serious ↔ playful, luxury ↔ accessible |
-| 03 | **Style worlds** | Pick from moodboards: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Neo-Brutalist, Retro, Dark Tech, Gamified, Clay 3D, … |
+| 03 | **Style worlds** | Pick from 36 moodboards, searchable and filterable by feel: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Bauhaus, Japandi, Vaporwave, Anatolian, … |
 | 04 | **Palette** | Options ranked for your product, personality and style picks, each with color roles and hex values |
 | 05 | **Typography** | Type pairs previewed with your real brand name |
 | 06 | **Logo type** | Up to 3 of 11: wordmark, lettermark, symbol + name, abstract symbol, pictorial, negative space, monoline, signature, mascot, emblem, app-icon tile — previewed with your own name, palette and font |
@@ -154,7 +154,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 2.5 · Vectors:** PNG mascots and app icons traced to palette-exact SVG, layer-aware one-color variant, a mascot set beside the logo set
 - [x] **Phase 3 · Print:** business card, letterhead, A3/A2 poster, A5 flyer, tee, tote and mug templates → PDF (trim/bleed boxes, crop marks, outlined type) and SVG; the whole kit as one zip
 - [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~landing page~~ (one self-contained HTML file styled by the palette, fonts and UI style, with the mockups and contact details), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
-- [ ] **Phase 5 · Agents:** a much bigger reference library, more providers (CLI and skills landed in Phase 2)
+- [ ] **Phase 5 · Agents:** ~~a much bigger reference library~~ (98 cards with original code-drawn previews: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles, 14 UI styles; search and tag filters), more providers (CLI and skills landed in Phase 2)
 - [ ] **Studio UI polish:** real reference imagery, motion, kit viewer
 
 ## Our own brand

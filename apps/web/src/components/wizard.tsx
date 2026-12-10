@@ -18,6 +18,7 @@ import {
   rankPalettes,
   typePairsFor,
   referencesFor,
+  TAG_LABELS,
   stepComplete,
   type BrandSpec,
   type Pick,
@@ -521,8 +522,23 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
   );
 }
 
+/** Above this many cards a step gets search and tag filters. */
+const FILTER_FROM = 12;
+
+const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+
 function ReferencesStep({ def, spec, pick, onChange }: { def: StepDef; spec: BrandSpec; pick: Pick; onChange: (p: Pick) => void }) {
-  const cards = referencesFor(def.category!);
+  const all = referencesFor(def.category!);
+  const [query, setQuery] = useState("");
+  const [tag, setTag] = useState<string>();
+  const filterable = all.length > FILTER_FROM;
+  const tags = useMemo(() => [...new Set(all.flatMap((c) => c.tags))].filter((t) => TAG_LABELS[t]), [all]);
+  // Picks always stay in view, so a filter never hides what's selected.
+  const cards = all.filter(
+    (c) =>
+      pick.ids.includes(c.id) ||
+      ((!tag || c.tags.includes(tag)) && (!query.trim() || fold(`${c.title} ${c.blurb}`).includes(fold(query.trim())))),
+  );
   const brand = brandLook(spec);
   const multi = !!def.multi;
   const atMax = multi && !!def.max && pick.ids.length >= def.max;
@@ -539,7 +555,35 @@ function ReferencesStep({ def, spec, pick, onChange }: { def: StepDef; spec: Bra
   };
   return (
     <>
-      <StaggerGrid className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+      {filterable && (
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`${all.length} seçenekte ara`}
+            aria-label="Seçeneklerde ara"
+            className="mr-2 w-full rounded-full bg-white px-5 py-2.5 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-ink sm:w-64"
+          />
+          {tags.length > 0 &&
+            [undefined, ...tags].map((t) => (
+              <button
+                key={t ?? "all"}
+                type="button"
+                onClick={() => setTag(t)}
+                aria-pressed={tag === t}
+                className={`relative rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-line ${tag === t ? "text-paper" : "bg-white hover:bg-paper"}`}
+              >
+                {tag === t && <motion.span layoutId={`tag-${def.id}`} className="absolute inset-0 rounded-full bg-ink" transition={pop} />}
+                <span className="relative">{t ? TAG_LABELS[t] : "Tümü"}</span>
+              </button>
+            ))}
+        </div>
+      )}
+      {cards.every((c) => pick.ids.includes(c.id)) && (query.trim() || tag) && (
+        <p className="pb-6 text-sm text-graphite">Seçtiklerin dışında eşleşen seçenek yok. Başka bir kelime ya da etiket dene.</p>
+      )}
+      <StaggerGrid key={tag ?? "all"} className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
         {cards.map((c) => {
           const i = pick.ids.indexOf(c.id);
           return (

@@ -3,7 +3,7 @@
  * approved logo (and mascot), the palette and the type pair. Every template
  * keeps text inside a safe area and paints backgrounds into the bleed.
  */
-import { APPLICATIONS, type BrandSpec } from "@brand-anything/core";
+import { APPLICATIONS, logoSpellsName, type BrandSpec } from "@brand-anything/core";
 import { parseColor } from "@brand-anything/vectorize";
 import type { FontRef, Node, Page, PrintDoc } from "./ir";
 import { placeMark, trimMark, type Mark } from "./mark";
@@ -311,7 +311,7 @@ export function makeCtx(assets: BrandAssets, o: Outliner): Ctx {
     logo,
     logoOnDark: trimMark(assets.logoOnDark),
     mascot: assets.mascot && trimMark(assets.mascot),
-    nameInLogo: logo.w / logo.h > 1.8,
+    nameInLogo: logo.w / logo.h > 1.8 || logoSpellsName(spec),
     c: { bg: role("background") ?? "#FFFFFF", ink, primary, accent: role("accent") ?? primary },
     display: { family: spec.typography.display?.family ?? "Inter", weight: spec.typography.display?.weight ?? 700 },
     body: { family: spec.typography.body?.family ?? spec.typography.display?.family ?? "Inter", weight: spec.typography.body?.weight ?? 400 },

@@ -6,7 +6,7 @@
  * Deterministic: the same kit gives the same file. Copy is Turkish, from the
  * brief; the user edits it like any HTML.
  */
-import { AXES, PRODUCT_TYPES, axisLabel, type BrandSpec } from "@brand-anything/core";
+import { AXES, PRODUCT_TYPES, axisLabel, logoSpellsName, type BrandSpec } from "@brand-anything/core";
 import { contrast } from "./templates";
 
 export interface LandingInput {
@@ -22,7 +22,7 @@ export interface LandingInput {
   gallery: { name: string; src: string }[];
 }
 
-interface Look {
+export interface Look {
   radius: string;
   card: string;
   button: string;
@@ -31,7 +31,7 @@ interface Look {
 }
 
 /** CSS for each UI style card id (references.ts, category "ui-style"). */
-const LOOKS: Record<string, Look> = {
+export const LOOKS: Record<string, Look> = {
   "ui-minimal": {
     radius: "14px",
     card: "border:1px solid var(--line);",
@@ -67,6 +67,62 @@ const LOOKS: Record<string, Look> = {
     button: "box-shadow:0 1px 0 color-mix(in srgb,white 50%,transparent) inset,0 8px 20px -8px color-mix(in srgb,var(--ink) 55%,transparent);",
     dark: false,
     extra: "",
+  },
+  "ui-editorial": {
+    radius: "2px",
+    card: "border-top:2px solid var(--ink);background:transparent;padding-left:0;padding-right:0;",
+    button: "border-radius:0;letter-spacing:.04em;text-transform:uppercase;font-size:13px;",
+    dark: false,
+    extra: "h1,h2{font-weight:500;letter-spacing:-.03em}",
+  },
+  "ui-bento": {
+    radius: "22px",
+    card: "",
+    button: "",
+    dark: false,
+    extra: ".about{grid-template-columns:1fr 1fr}.about>div{background:var(--surface);border-radius:var(--radius);padding:32px}.gallery{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));grid-auto-flow:dense}.gallery figure:first-child{grid-column:span 2;grid-row:span 2}",
+  },
+  "ui-playful": {
+    radius: "28px",
+    card: "border:2px solid var(--line);",
+    button: "border-radius:999px;font-weight:800;",
+    dark: false,
+    extra: ".btn:hover{transform:translateY(-2px) rotate(-1.5deg)}.chip{background:var(--accent);color:var(--ink)}",
+  },
+  "ui-retro-os": {
+    radius: "0",
+    card: "border:2px solid;border-color:#fff #555 #555 #fff;background:#C0C0C0;color:#000;",
+    button: "border-radius:0;border:2px solid;border-color:#fff #555 #555 #fff;",
+    dark: false,
+    extra: ".btn:active{border-color:#555 #fff #fff #555}.card .meta{color:#000}",
+  },
+  "ui-material": {
+    radius: "16px",
+    card: "box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 18%,transparent),0 4px 12px -4px color-mix(in srgb,var(--ink) 22%,transparent);",
+    button: "border-radius:999px;box-shadow:0 2px 6px -2px color-mix(in srgb,var(--ink) 40%,transparent);",
+    dark: false,
+    extra: "",
+  },
+  "ui-swiss": {
+    radius: "0",
+    card: "border-left:6px solid var(--primary);",
+    button: "border-radius:0;",
+    dark: false,
+    extra: "h1{font-size:clamp(56px,10vw,128px);letter-spacing:-.04em}.eyebrow{color:var(--primary)}",
+  },
+  "ui-luxury": {
+    radius: "0",
+    card: "border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);background:transparent;",
+    button: "border-radius:0;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent);letter-spacing:.18em;text-transform:uppercase;font-size:12px;",
+    dark: true,
+    extra: "h1,h2{font-weight:400;letter-spacing:.02em}section{padding:120px 0}",
+  },
+  "ui-pastel": {
+    radius: "30px",
+    card: "background:color-mix(in srgb,var(--primary) 14%,var(--bg));",
+    button: "border-radius:999px;",
+    dark: false,
+    extra: ".art-box{background:color-mix(in srgb,var(--accent) 18%,var(--bg))}",
   },
   "ui-dark-pro": {
     radius: "10px",
@@ -139,7 +195,7 @@ export function renderLanding(input: LandingInput): string {
   const logo = inline(darkGround ? input.logoOnDarkSvg : input.logoSvg, "logo");
   // A wide logo already spells the name (wordmark, combination); a symbol gets the name beside it.
   const vb = input.logoSvg.match(/viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/);
-  const nameInLogo = !!vb && Number(vb[1]) / Number(vb[2]) > 1.8;
+  const nameInLogo = (!!vb && Number(vb[1]) / Number(vb[2]) > 1.8) || logoSpellsName(spec);
   const heroArt = input.mascotSvg ? inline(input.mascotSvg, "art") : inline(darkGround ? input.logoOnDarkSvg : input.logoSvg, "art");
   const contacts = [
     c.email && { label: "E-posta", value: c.email, href: `mailto:${c.email}` },

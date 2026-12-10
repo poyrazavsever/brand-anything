@@ -254,3 +254,9 @@ test("the showcase board is a bento grid with the business card inside, cut to i
   for (const g of cards)
     for (const r of g.children) if (r.kind === "rect") assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 85 + 1e-9 && r.y + r.h <= 55 + 1e-9, "no bleed inside the board");
 });
+
+test("every UI style in the library has a landing look", async () => {
+  const { LOOKS } = await import("./landing");
+  const { referencesFor } = await import("@brand-anything/core");
+  for (const r of referencesFor("ui-style")) assert.ok(LOOKS[r.id], r.id);
+});

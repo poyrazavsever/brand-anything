@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { APPLICATIONS } from "./catalog";
-import { initials, logoCandidates, pendingApprovals, planJobs } from "./prompts";
+import { initials, logoCandidates, logoSpellsName, pendingApprovals, planJobs } from "./prompts";
 import { REFERENCES } from "./references";
-import { palettesFor } from "./foundations";
+import { PALETTES, TYPE_PAIRS, palettesFor } from "./foundations";
 import { axisLabel } from "./steps";
 import { BrandSpecSchema, emptySpec, type BrandSpec } from "./spec";
 
@@ -144,4 +144,24 @@ test("the 3D showcase is rendered from the flat board, landscape, after the logo
   assert.deepEqual(job.dependsOn, ["logo-1"]);
   assert.match(job.prompt, /^Turn the supplied flat brand board into a 3D rendered brand showcase/);
   assert.ok(!planJobs(spec({ applications: ["mug"] })).some((j) => j.id === "mockup-showcase-3d"), "only when selected");
+});
+
+test("the reference library: unique ids, every style world steers palettes and type", () => {
+  const ids = REFERENCES.map((r) => r.id);
+  assert.equal(new Set(ids).size, ids.length, "ids are unique");
+  assert.ok(REFERENCES.length >= 90);
+  const known = new Set([...PALETTES, ...TYPE_PAIRS].flatMap((o) => o.tags));
+  for (const r of REFERENCES.filter((x) => x.category === "style-universe")) {
+    assert.ok(r.tags.length >= 2, `${r.id} has tags`);
+    for (const t of r.tags) assert.ok(known.has(t) || t === "tactile", `${r.id}: tag ${t} matches a palette or type pair`);
+  }
+  for (const r of REFERENCES) assert.ok(r.swatch.length >= 2 && r.swatch.every((c) => /^#[0-9A-F]{6}$/.test(c)), `${r.id} swatch`);
+});
+
+test("typographic logo types spell the name; their prompts carry it", () => {
+  const s = spec({ logoType: { ids: ["lt-stacked", "lt-symbol"], note: "" } });
+  const [stacked, symbol] = logoCandidates(s);
+  assert.ok(logoSpellsName({ ...s, approvals: { logo: stacked.id } }));
+  assert.ok(!logoSpellsName({ ...s, approvals: { logo: symbol.id } }));
+  assert.match(planJobs(s).find((j) => j.id === stacked.id)!.prompt, /"Pati Kahve" set as a tight block/);
 });
