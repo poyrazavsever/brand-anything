@@ -44,8 +44,9 @@ You don't need to know design vocabulary. The studio keeps showing big grids of 
 | 07 | **Mascot** | Character archetypes, or none |
 | 08 | **App icon** | Flat, glossy, clay, gradient, line, pixel, paper |
 | 09 | **UI style** | Minimal, glassy, gamified, neo-brutal, soft-skeuo, dark pro |
-| 10 | **Applications** | 46 deliverables, pre-selected for your product type |
-| 11 | **Review** | Export `brand.json` and the generation plan |
+| 10 | **Applications** | 45 deliverables, pre-selected for your product type |
+| 11 | **Review** | Check the brief, export `brand.json` |
+| 12 | **Generate** | See the credit cost, generate logo (and mascot) candidates, pick one, then generate the kit |
 
 Every reference step also takes a free-text note and your own reference links. For example: *"I like these buttons on Collect UI, but with softer corners."*
 
@@ -83,7 +84,7 @@ flowchart LR
 - **One spec, three ways in.** The web studio, the CLI and the agent skill all read and write the same `brand.json`. You can start in the browser and finish in Claude Code.
 - **Models only where they're needed.** Logo candidates use Recraft vector. Mascots and app icons use GPT Image. Photographic mockups use Seedream. Palettes, type specimens, print templates and the landing page are rendered locally from code, so copy and measurements are always exact.
 - **Vectorize pipeline.** Raster output is traced to SVG, every color is snapped to the approved palette, and the result is simplified into mono, reverse and icon variants.
-- **Approvals persist.** Each foundation (palette, logo, type) is approved separately. Changing one regenerates only what depends on it.
+- **Approvals persist.** Logo and mascot are approved separately; the kit is built on the approved picks. Changing one regenerates only what depends on it.
 
 ## Quick start
 
@@ -91,33 +92,62 @@ flowchart LR
 git clone https://github.com/poyrazavsever/brand-anything
 cd brand-anything
 pnpm install
-pnpm dev                 # → http://localhost:3000/studio
+pnpm dev:demo            # → http://localhost:3000/studio, placeholder images, no account needed
 ```
 
-To generate assets you also need the [Higgsfield CLI](https://higgsfield.ai). Install it and run `higgsfield auth login` once. Credentials stay with the CLI; Brand Anything never writes API keys to disk.
+For real generation install the [Higgsfield CLI](https://higgsfield.ai) and run `higgsfield auth login` once, then use `pnpm dev`. Credentials stay with the CLI; Brand Anything never writes API keys to disk. The studio API only answers requests from `localhost`.
+
+### Generation: candidates → approval → kit
+
+1. **Candidates.** The plan first holds only logo candidates (3–6, spread over your logo types) and, if you chose a mascot, 2 mascot candidates. The studio shows the credit estimate; nothing is spent until you confirm.
+2. **Approval.** Pick a logo (and mascot). Approving the logo writes a palette-exact set to `logo/approved/`: `logo.svg`, `logo-transparent.svg`, `logo-mono.svg`, `logo-reverse.svg`.
+3. **Kit.** The app icon and one mockup per physical application are generated *from the approved picks* (passed as reference images).
+
+Everything lives in `kits/<name>/`: `brand.json` (with approvals), `jobs.json` (state) and the files. Reruns only regenerate what changed and what depends on it; an approval is dropped if its candidate has to be regenerated, so the kit is never built on a picture you didn't see.
+
+### CLI and agents
+
+The studio, the CLI and agents share the same kit folder:
+
+```bash
+pnpm ba catalog                      # every valid option id
+pnpm ba init ./brand.json            # → kits/<name>/
+pnpm ba run kits/<name> --dry-run    # credit estimate, creates no jobs
+pnpm ba run kits/<name>              # candidates, or the kit once approved
+pnpm ba approve kits/<name> logo-2
+pnpm ba status kits/<name>
+pnpm ba run kits/<name> --only mockup-mug --force   # redo one item
+```
+
+Open a CLI-made kit in the studio with `/studio?kit=<name>`. The agent skill in [`skills/brand-anything/SKILL.md`](skills/brand-anything/SKILL.md) walks Claude Code, Codex or Antigravity through the whole flow in conversation (Claude Code picks it up from `.claude/skills/`, Codex and Antigravity from `AGENTS.md`).
 
 ## Project structure
 
 ```
-apps/web/                 Next.js studio (wizard + landing)
+apps/web/                 Next.js studio: wizard, generate step, local kit API (src/app/api/kits)
 packages/core/            brand.json schema · question graph · reference library
-                          application catalog · palette & type options · job planner
+                          application catalog · palette & type options · planJobs (candidates + kit)
+packages/providers/       provider interface · Higgsfield CLI adapter · demo provider
+                          runner · kit service · CLI (`pnpm ba`)
+packages/vectorize/       SVG palette snapping · transparent, mono and reverse logo variants
+skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
   logo/                   mark.svg · lockup-{dark,light}[-transparent].svg · wordmark-{dark,light}.svg
   fonts/build_lockup.py   outlines the wordmark from the real font
 docs/PLAN.md              full product & architecture plan (Turkish)
 ```
 
-Planned packages: `providers` (Higgsfield, fal, Replicate), `renderers` (SVG/PDF print templates), `vectorize`, `cli`, and `skills/brand-anything` (`SKILL.md` for Claude Code, `AGENTS.md` for Codex and Antigravity).
+Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates), raster → SVG tracing for mascot and icon marks.
 
 ## Roadmap
 
 - [x] **Phase 0 · Identity:** our own palette, icon, type, wordmark and README
 - [x] **Phase 1 · Skeleton:** monorepo, `brand.json` schema, 11-step studio, job planner
-- [ ] **Phase 2 · Generation:** Higgsfield adapter, logo, mascot and icon candidates, vectorize pipeline
+- [x] **Phase 2 · Generation:** Higgsfield adapter, candidates → approval → kit, SVG palette snapping and logo variants, studio generate step, CLI, agent skill
+- [ ] **Phase 2.5:** raster tracing for mascot/icon marks, layer-aware mono variant
 - [ ] **Phase 3 · Print:** business card, poster, letterhead, tee, tote and mug templates → PDF/SVG, zip export
 - [ ] **Phase 4 · Presentation:** mockup scenes, 3D showcase grid, landing page template, brandbook
-- [ ] **Phase 5 · Agents:** CLI, Claude/Codex/Antigravity skills, a much bigger reference library, more providers
+- [ ] **Phase 5 · Agents:** a much bigger reference library, more providers (CLI and skills landed in Phase 2)
 - [ ] **Studio UI polish:** real reference imagery, motion, kit viewer
 
 ## Our own brand

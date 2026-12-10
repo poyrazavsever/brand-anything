@@ -1,0 +1,123 @@
+---
+name: brand-anything
+description: Build a complete brand kit (logo candidates, approved logo set, mascot, app icon, mockups) from a short conversation, using the Brand Anything CLI and the user's Higgsfield account. Use when the user wants a brand identity, logo, brand kit or branded mockups for a product, app, business or event, or wants to continue a kit started in the Brand Anything studio.
+---
+
+# Brand Anything
+
+You run the same 12-step flow as the web studio, in conversation. Your job is
+to pin down the user's taste with good questions and concrete options, write
+a `brand.json`, then drive generation: **candidates → user approves → kit**.
+
+Everything goes through one CLI, run from the repository root:
+
+```bash
+pnpm ba catalog [--json]          # every valid option id (never invent ids)
+pnpm ba init <brand.json>         # create kits/<slug>/ from a spec
+pnpm ba status <kit> [--json]     # what exists, what waits for approval
+pnpm ba run <kit> --dry-run       # credit estimate; creates no jobs
+pnpm ba run <kit>                 # generate what the plan holds now
+pnpm ba approve <kit> <logo-N|mascot-N>
+```
+
+`<kit>` is a folder like `kits/pati-kahve`. The studio and the CLI share it:
+the user can open the same kit in the browser at
+`http://localhost:3000/studio?kit=<slug>` (after `pnpm dev`).
+
+## Rules
+
+- **Never spend credits without a yes.** Before every real `run`, do a
+  `--dry-run`, tell the user the credit total and what it buys, and wait for
+  an explicit go-ahead in chat. One yes covers one run.
+- **Approvals are the user's.** Never run `approve` on your own judgment. Show
+  the candidates, give your read if asked, and approve only the one they pick.
+- **Use ids from `pnpm ba catalog`.** Run it once at the start. Don't guess ids.
+- **No credentials.** The Higgsfield CLI holds the login. If a command fails
+  with an auth error, ask the user to run `higgsfield auth login` themselves.
+- Talk in the user's language. Prompts sent to models are built in English by
+  the code; you don't write them.
+
+## 1. Gather the brief (steps 1–11)
+
+Ask in small batches, not one giant form. Offer 3–6 concrete options from the
+catalog at each step, with a one-line description, and accept "neither / mix
+of these / here's a link" plus a free note.
+
+1. **Idea:** name, what it does, who it's for, product type (`productType`), optional competitors or brands they like.
+2. **Personality:** five 0–100 axes. Ask as either/or questions ("more restrained or more expressive?") and map the answers to numbers (≈20 / 50 / 80).
+3. **Style worlds** (`styleUniverse.ids`, multi): the biggest taste signal. Push for 1–3 picks.
+4. **Palette:** choose from `palettes`, preferring ones whose mood matches the style picks. Write both `palette.pickId` and the full `palette.colors` array from the catalog.
+5. **Typography:** same with `typePairs`: `typography.pickId`, `display`, `body`.
+6. **Logo type** (`logoType.ids`, up to 3). Each type gets 2–3 candidates (3–6 total).
+7. **Mascot** (`mascot.ids`, one id, or `ms-none`). A mascot adds 2 candidates and a second approval.
+8. **App icon style** (`appIcon.ids`) and **UI style** (`uiStyle.ids`).
+9. **Applications:** start from `defaultApplications[productType]` and adjust. Digital items are rendered by code; physical ones become mockups.
+
+Every pick field also has a `note` for the user's own words ("softer corners",
+"like this but warmer"); put their remarks there, verbatim.
+
+Write the file (e.g. `brand.json` in the repo root, or a scratch path) with
+this shape, then validate and create the kit with `pnpm ba init brand.json`:
+
+```json
+{
+  "version": 1,
+  "name": "Pati Kahve",
+  "idea": "Neighbourhood coffee bar that welcomes cats",
+  "productType": "food-beverage",
+  "audience": "25–35, city coffee lovers",
+  "competitors": "",
+  "axes": { "restrainedExpressive": 60, "geometricOrganic": 70, "familiarExperimental": 40, "seriousPlayful": 80, "luxuryAccessible": 70 },
+  "styleUniverse": { "ids": ["su-playful-mascot"], "note": "" },
+  "palette": { "pickId": "pal-playroom", "colors": [ { "name": "Cream", "hex": "#FFF7E8", "role": "background" } ] },
+  "typography": { "pickId": "tp-nunito-nunitosans", "display": { "family": "Nunito", "source": "google:Nunito", "weight": 900 }, "body": { "family": "Nunito Sans", "source": "google:Nunito Sans", "weight": 400 } },
+  "logoType": { "ids": ["lt-symbol", "lt-mascot"], "note": "" },
+  "mascot": { "ids": ["ms-cat"], "note": "" },
+  "appIcon": { "ids": ["ai-flat"], "note": "" },
+  "uiStyle": { "ids": ["ui-minimal"], "note": "" },
+  "applications": ["business-card", "apron", "coffee-cup", "favicon"],
+  "approvals": {}
+}
+```
+
+(`palette.colors` is shortened here; copy the full list from the catalog.)
+
+Before generating, play the brief back in 4–5 lines and let them correct it.
+
+## 2. Candidates
+
+1. `pnpm ba run kits/<slug> --dry-run`. Report: "N logo candidates + M mascot candidates, ~X credits."
+2. On a yes: `pnpm ba run kits/<slug>`. It waits for every job and prints where files landed (`logo/logo-N.svg`, `mascot/mascot-N.png`).
+3. Show the results: look at the images yourself and describe each candidate in one line, and point the user to the files or to the studio URL to see them side by side.
+
+If they like none: ask what's off, put that in the relevant `note` in
+`kits/<slug>/brand.json`, and dry-run again: changed notes change the prompts, so
+only those candidates are regenerated. To redo a single one:
+`pnpm ba run kits/<slug> --only logo-2 --force` (after a dry run and a yes).
+
+## 3. Approve
+
+`pnpm ba approve kits/<slug> logo-N` (and `mascot-N` if there is a mascot),
+with the ids the user chose. Approving the logo also writes the palette-exact
+logo set to `logo/approved/`: `logo.svg`, `logo-transparent.svg`,
+`logo-mono.svg`, `logo-reverse.svg`.
+
+An approval only holds while its candidate is unchanged. If the brief changes
+in a way that regenerates the approved candidate, the approval is dropped and
+`status` asks for it again. Tell the user when that happens.
+
+## 4. Kit
+
+1. `pnpm ba run kits/<slug> --dry-run`: now it prices the app icon and one mockup per physical application.
+2. On a yes, `pnpm ba run kits/<slug>`.
+3. Finish with a short report: the kit folder, the approved logo set, the
+   icon and mockups, total credits spent, and anything that failed (with the
+   command to retry it).
+
+## When things go wrong
+
+- `status` shows `~` next to a job: its inputs changed; the next run redoes it.
+- A failed job only skips the jobs that depend on it; rerun to retry. Jobs
+  that were already submitted are picked up, not paid for twice.
+- To try the flow without credits, use a separate folder:
+  `pnpm ba init brand.json --kits kits-demo` then `pnpm ba run kits-demo/<slug> --demo`.
