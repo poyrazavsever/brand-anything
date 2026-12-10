@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { APPLICATIONS, GROUP_LABELS, REFERENCES, STEPS } from "@brand-anything/core";
-import { Wordmark } from "@/components/logo";
+import { Lockup } from "@/components/logo";
 
 export default function Home() {
   const groups = Object.entries(GROUP_LABELS);
@@ -9,11 +9,7 @@ export default function Home() {
       <section className="bg-ink text-paper">
         <div className="mx-auto max-w-6xl px-6 pt-8 pb-24">
           <nav className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/mark.svg" alt="" width={34} height={34} />
-              <Wordmark className="text-xl text-paper" />
-            </div>
+            <Lockup size={36} dark />
             <a
               href="https://github.com/poyrazavsever/brand-anything"
               className="text-sm text-stock hover:text-paper"
