@@ -43,6 +43,8 @@ export interface StepDef {
   /** `references` steps: which library category to show. */
   category?: ReferenceCategory;
   multi?: boolean;
+  /** Multi-select steps: the most options that can be picked. */
+  max?: number;
 }
 
 export const PRODUCT_TYPES: { id: ProductType; label: string }[] = [
@@ -81,17 +83,17 @@ export const STEPS: StepDef[] = [
     (a): StepDef => ({ id: `axis-${a.key}`, kind: "axis", section: "personality", axis: a.key, title: `${a.left} ↔ ${a.right}`, question: a.question }),
   ),
   // ── Visual language ───────────────────────────────────────────────
-  { id: "style", kind: "references", section: "visual", category: "style-universe", multi: true, title: "Stil evreni", question: "Hangi dünyalar sana yakın?", hint: "Birden fazla seçebilirsin." },
-  { id: "palette", kind: "palette", section: "visual", title: "Palet", question: "Hangi palet markan gibi hissettiriyor?" },
-  { id: "typography", kind: "typography", section: "visual", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?" },
-  { id: "logo", kind: "references", section: "visual", category: "logo-type", multi: true, title: "Logo tipi", question: "Logon nasıl bir şey olsun?", hint: "En fazla üç tip seç; her tipten aday üretilir." },
-  { id: "mascot", kind: "references", section: "visual", category: "mascot", title: "Maskot", question: "Bir karakterin olsun mu?" },
-  { id: "app-icon", kind: "references", section: "visual", category: "app-icon", multi: true, title: "Uygulama ikonu", question: "İkonun hangi stilde olsun?" },
-  { id: "ui", kind: "references", section: "visual", category: "ui-style", multi: true, title: "UI stili", question: "Arayüzün hangi hissi versin?" },
+  { id: "style", kind: "references", section: "visual", category: "style-universe", multi: true, title: "Stil evreni", question: "Hangi dünyalar sana yakın?", hint: "Markanın genel havası. Birden fazla seçebilirsin; paletler ve fontlar buna göre sıralanır." },
+  { id: "palette", kind: "palette", section: "visual", title: "Palet", question: "Hangi palet markan gibi hissettiriyor?", hint: "Stil seçimlerine göre sıraladık; ilk üçü önerimiz. Her palet senin adınla önizleniyor." },
+  { id: "typography", kind: "typography", section: "visual", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?", hint: "Her çift bir başlık ve bir metin fontundan oluşuyor; örnekler seçtiğin paletle." },
+  { id: "logo", kind: "references", section: "visual", category: "logo-type", multi: true, max: 3, title: "Logo tipi", question: "Logon nasıl bir şey olsun?", hint: "Örnekler senin adın, paletin ve fontunla çizildi. En fazla üç tip seç; her tipten aday üretilir." },
+  { id: "mascot", kind: "references", section: "visual", category: "mascot", title: "Maskot", question: "Bir karakterin olsun mu?", hint: "Bir karakter markayı akılda kalıcı yapar; sticker'dan uygulama ikonuna her yerde kullanılır. İstemezsen son seçenek." },
+  { id: "app-icon", kind: "references", section: "visual", category: "app-icon", multi: true, title: "Uygulama ikonu", question: "İkonun hangi stilde olsun?", hint: "Ana ekranda nasıl duracağını baş harfinle görüyorsun. Birden fazla seçebilirsin." },
+  { id: "ui", kind: "references", section: "visual", category: "ui-style", multi: true, title: "UI stili", question: "Arayüzün hangi hissi versin?", hint: "Butonlar, kartlar ve formlar bu hisle tasarlanır. Birden fazla seçebilirsin." },
   // ── Kit ───────────────────────────────────────────────────────────
   { id: "applications", kind: "applications", section: "kit", title: "Uygulamalar", question: "Kitte neler olsun?", hint: "Ürün tipine göre önceden işaretledik." },
-  { id: "review", kind: "review", section: "kit", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et." },
-  { id: "generate", kind: "generate", section: "kit", title: "Üret", question: "Logonu seç, kitini üret." },
+  { id: "review", kind: "review", section: "kit", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et.", hint: "Bir cevabı değiştirmek için yanındaki Düzenle'ye bas." },
+  { id: "generate", kind: "generate", section: "kit", title: "Üret", question: "Logonu seç, kitini üret.", hint: "Önce logo adayları üretilir; seçtiğin logo ile kitin tamamlanır." },
 ];
 
 /** Whether the step's answer lets the user move on. */

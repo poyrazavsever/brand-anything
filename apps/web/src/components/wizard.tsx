@@ -19,7 +19,10 @@ import {
   type Pick,
   type StepDef,
 } from "@brand-anything/core";
+import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { GenerateStep } from "./generate";
+import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
+import { brandLook } from "./previews";
 import { RefCard } from "./ref-card";
 
 const STORAGE_KEY = "brand-anything:spec";
@@ -41,11 +44,42 @@ function fontHref(families: string[]) {
   return `https://fonts.googleapis.com/css2?${q}&display=swap`;
 }
 
+/** Whole step: slides in from the side it comes from, leaves to the other. */
+const stepVariants: Variants = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 56, filter: "blur(6px)" }),
+  center: { opacity: 1, x: 0, filter: "blur(0px)", transition: { type: "spring", stiffness: 240, damping: 30, staggerChildren: 0.07 } },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -56, filter: "blur(6px)", transition: { duration: 0.18, ease: "easeIn" } }),
+};
+/** Title, description and kit rise in one after another. */
+const partVariants: Variants = {
+  enter: { opacity: 0, y: 16 },
+  center: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 260, damping: 26 } },
+};
+
+/** What the footer tray shows for the current step. */
+function trayFor(def: StepDef, spec: BrandSpec): TrayItem[] {
+  if (def.kind === "references" && def.category) {
+    const pick = spec[PICK_KEY[def.id]] as Pick;
+    const cards = referencesFor(def.category);
+    return pick.ids.flatMap((id) => {
+      const c = cards.find((x) => x.id === id);
+      return c ? [{ id, label: c.title, colors: c.swatch }] : [];
+    });
+  }
+  if (def.kind === "palette" && spec.palette.pickId)
+    return [{ id: spec.palette.pickId, label: rankPalettes([]).find((p) => p.id === spec.palette.pickId)?.name ?? "Palet", colors: spec.palette.colors.map((c) => c.hex) }];
+  if (def.kind === "typography" && spec.typography.display)
+    return [{ id: spec.typography.pickId ?? "type", label: `${spec.typography.display.family} + ${spec.typography.body?.family}` }];
+  if (def.kind === "applications") return [{ id: "apps", label: `${spec.applications.length} uygulama seçili` }];
+  return [];
+}
+
 const indexOf = (id: string | undefined) => Math.max(0, STEPS.findIndex((s) => s.id === id));
 
 export function Wizard() {
   const [spec, setSpec] = useState<BrandSpec>(emptySpec);
   const [step, setStep] = useState(0);
+  const [dir, setDir] = useState(1);
   // The furthest step reached: after editing an earlier answer the user can jump straight back.
   const [furthest, setFurthest] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -98,71 +132,105 @@ export function Wizard() {
       setSpec((s) => (s.applications.length ? s : { ...s, applications: defaultApplications(s.productType) }));
     }
     const clamped = Math.max(0, Math.min(STEPS.length - 1, to));
+    setDir(clamped >= step ? 1 : -1);
     setStep(clamped);
     setFurthest((f) => Math.max(f, clamped));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const next = () => canNext && !isLast && go(step + 1);
 
+  const tray = trayFor(def, spec);
+  const removeFromTray =
+    def.kind === "references"
+      ? (id: string) => {
+          const key = PICK_KEY[def.id];
+          const pick = spec[key] as Pick;
+          update({ [key]: { ...pick, ids: pick.ids.filter((x) => x !== id) } } as Partial<BrandSpec>);
+        }
+      : undefined;
+  const displayFont = spec.typography.display?.family;
+
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 pb-32">
-      <Progress step={step} furthest={furthest} onJump={(i) => i <= furthest && go(i)} />
+    <MotionConfig reducedMotion="user">
+      <div className="mx-auto w-full max-w-6xl px-6 pb-32">
+        {/* the chosen display font, for previews drawn with the user's brand */}
+        {displayFont && <link rel="stylesheet" href={fontHref([displayFont])} />}
+        <Progress step={step} furthest={furthest} onJump={(i) => i <= furthest && go(i)} />
 
-      <div className={WIDE.has(def.kind) ? "" : "mx-auto max-w-2xl pt-[8vh]"}>
-        <h1 className="mt-6 font-display text-4xl font-extrabold leading-tight md:text-5xl">{def.question}</h1>
-        {def.hint && <p className="mt-3 text-lg text-graphite">{def.hint}</p>}
-
-        <div className="mt-10">
-          {def.kind === "text" && <TextStep key={def.id} def={def} spec={spec} update={update} onSubmit={next} />}
-          {def.kind === "product-type" && (
-            <ProductTypeStep
-              spec={spec}
-              onPick={(id) => {
-                update({ productType: id, applications: [] });
-                setTimeout(() => go(step + 1), 220);
-              }}
-            />
-          )}
-          {def.kind === "axis" && def.axis && <AxisStep key={def.id} axisKey={def.axis} spec={spec} update={update} />}
-          {def.kind === "references" && def.category && (
-            <ReferencesStep
-              category={def.category}
-              multi={!!def.multi}
-              pick={spec[PICK_KEY[def.id]] as Pick}
-              onChange={(p) => update({ [PICK_KEY[def.id]]: p } as Partial<BrandSpec>)}
-            />
-          )}
-          {def.kind === "palette" && <PaletteStep spec={spec} update={update} />}
-          {def.kind === "typography" && <TypeStep spec={spec} update={update} />}
-          {def.kind === "applications" && <ApplicationsStep spec={spec} update={update} />}
-          {def.kind === "review" && <ReviewStep spec={spec} onEdit={(id) => go(indexOf(id))} />}
-          {def.kind === "generate" && <GenerateStep spec={spec} />}
-        </div>
-      </div>
-
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <button
-            type="button"
-            onClick={() => go(step - 1)}
-            disabled={step === 0}
-            className="rounded-full px-5 py-2.5 font-medium text-graphite disabled:opacity-30"
+        <AnimatePresence mode="wait" custom={dir} initial={false}>
+          <motion.div
+            key={def.id}
+            custom={dir}
+            variants={stepVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            className={WIDE.has(def.kind) ? "" : "mx-auto max-w-2xl pt-[8vh]"}
           >
-            ← Geri
-          </button>
-          {!isLast && (
+            <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-extrabold leading-tight md:text-5xl">
+              {def.question}
+            </motion.h1>
+            {def.hint && (
+              <motion.p variants={partVariants} className="mt-3 max-w-3xl text-lg text-graphite">
+                {def.hint}
+              </motion.p>
+            )}
+
+            <motion.div variants={partVariants} className="mt-10">
+              {def.kind === "text" && <TextStep key={def.id} def={def} spec={spec} update={update} onSubmit={next} />}
+              {def.kind === "product-type" && (
+                <ProductTypeStep
+                  spec={spec}
+                  onPick={(id) => {
+                    update({ productType: id, applications: [] });
+                    setTimeout(() => go(step + 1), 260);
+                  }}
+                />
+              )}
+              {def.kind === "axis" && def.axis && <AxisStep key={def.id} axisKey={def.axis} spec={spec} update={update} />}
+              {def.kind === "references" && def.category && (
+                <ReferencesStep
+                  def={def}
+                  spec={spec}
+                  pick={spec[PICK_KEY[def.id]] as Pick}
+                  onChange={(p) => update({ [PICK_KEY[def.id]]: p } as Partial<BrandSpec>)}
+                />
+              )}
+              {def.kind === "palette" && <PaletteStep spec={spec} update={update} />}
+              {def.kind === "typography" && <TypeStep spec={spec} update={update} />}
+              {def.kind === "applications" && <ApplicationsStep spec={spec} update={update} />}
+              {def.kind === "review" && <ReviewStep spec={spec} onEdit={(id) => go(indexOf(id))} />}
+              {def.kind === "generate" && <GenerateStep spec={spec} />}
+            </motion.div>
+          </motion.div>
+        </AnimatePresence>
+
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6 py-4">
             <button
               type="button"
-              onClick={next}
-              disabled={!canNext}
-              className="rounded-full bg-ink px-6 py-2.5 font-semibold text-paper transition hover:bg-graphite disabled:opacity-30"
+              onClick={() => go(step - 1)}
+              disabled={step === 0}
+              className="shrink-0 rounded-full px-5 py-2.5 font-medium text-graphite disabled:opacity-30"
             >
-              {emptyOptional ? "Geç →" : "Devam →"}
+              ← Geri
             </button>
-          )}
+            <SelectionTray items={tray} onRemove={removeFromTray} />
+            {!isLast && (
+              <motion.button
+                type="button"
+                onClick={next}
+                disabled={!canNext}
+                whileTap={{ scale: 0.95 }}
+                className="shrink-0 rounded-full bg-ink px-6 py-2.5 font-semibold text-paper transition-colors hover:bg-graphite disabled:opacity-30"
+              >
+                {emptyOptional || (def.kind === "references" && tray.length === 0) ? "Geç →" : "Devam →"}
+              </motion.button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
 
@@ -243,18 +311,21 @@ function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; o
 
 function ProductTypeStep({ spec, onPick }: { spec: BrandSpec; onPick: (id: BrandSpec["productType"] & string) => void }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <StaggerGrid className="grid gap-3 sm:grid-cols-2">
       {PRODUCT_TYPES.map((t) => (
-        <button
+        <motion.button
           key={t.id}
           type="button"
+          variants={itemVariants}
+          whileHover={{ y: -3 }}
+          whileTap={{ scale: 0.96 }}
           onClick={() => onPick(t.id)}
-          className={`rounded-2xl border px-5 py-4 text-left text-lg transition ${spec.productType === t.id ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
+          className={`rounded-2xl border px-5 py-4 text-left text-lg transition-colors ${spec.productType === t.id ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
         >
           {t.label}
-        </button>
+        </motion.button>
       ))}
-    </div>
+    </StaggerGrid>
   );
 }
 
@@ -296,18 +367,17 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
   );
 }
 
-function ReferencesStep({
-  category,
-  multi,
-  pick,
-  onChange,
-}: {
-  category: Parameters<typeof referencesFor>[0];
-  multi: boolean;
-  pick: Pick;
-  onChange: (p: Pick) => void;
-}) {
-  const cards = referencesFor(category);
+function ReferencesStep({ def, spec, pick, onChange }: { def: StepDef; spec: BrandSpec; pick: Pick; onChange: (p: Pick) => void }) {
+  const cards = referencesFor(def.category!);
+  const brand = brandLook(spec);
+  const multi = !!def.multi;
+  const atMax = multi && !!def.max && pick.ids.length >= def.max;
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
   const toggle = (id: string) => {
     const has = pick.ids.includes(id);
     const ids = multi ? (has ? pick.ids.filter((x) => x !== id) : [...pick.ids, id]) : has ? [] : [id];
@@ -315,46 +385,75 @@ function ReferencesStep({
   };
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {cards.map((c) => (
-          <RefCard key={c.id} card={c} selected={pick.ids.includes(c.id)} onToggle={() => toggle(c.id)} />
-        ))}
-      </div>
-      <label className="mt-8 block max-w-3xl">
-        <span className="text-sm font-semibold">Eklemek istediğin bir şey? Kendi referans linkini de yapıştırabilirsin.</span>
-        <textarea className={`${input} mt-2 min-h-24`} value={pick.note} onChange={(e) => onChange({ ...pick, note: e.target.value })} placeholder="ör. collectui.com/... şu butonları sevdim, köşeler daha yumuşak olsun" />
-      </label>
+      <StaggerGrid className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+        {cards.map((c) => {
+          const i = pick.ids.indexOf(c.id);
+          return (
+            <RefCard
+              key={c.id}
+              card={c}
+              brand={brand}
+              selected={i >= 0}
+              order={multi ? i + 1 : undefined}
+              blocked={atMax}
+              onToggle={() => toggle(c.id)}
+              onBlocked={() => setToast(`En fazla ${def.max} seçebilirsin. Önce birini kaldır.`)}
+            />
+          );
+        })}
+      </StaggerGrid>
+      <NoteField
+        value={pick.note}
+        onChange={(note) => onChange({ ...pick, note })}
+        placeholder="ör. collectui.com/... şu butonları sevdim, köşeler daha yumuşak olsun"
+      />
+      <Toast message={toast} />
     </>
   );
 }
 
 function PaletteStep({ spec, update }: StepProps) {
   const options = useMemo(() => rankPalettes(spec.styleUniverse.ids), [spec.styleUniverse.ids]);
+  const name = spec.name.trim() || "Brand Anything";
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <StaggerGrid className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {options.map((p, i) => {
-        const selected = spec.palette.pickId === p.id;
+        const role = (r: string) => p.colors.find((c) => c.role === r)?.hex;
+        const bg = role("background") ?? p.colors[0].hex;
+        const fg = role("text") ?? "#111111";
+        const primary = role("primary") ?? p.colors[1]?.hex ?? fg;
+        const accent = role("accent") ?? role("support") ?? primary;
         return (
-          <button
+          <SelectCard
             key={p.id}
-            type="button"
-            onClick={() => update({ palette: { pickId: p.id, colors: p.colors } })}
-            className={`rounded-3xl border p-4 text-left transition ${selected ? "border-ink bg-white shadow-[0_0_0_3px_var(--signal)]" : "border-line bg-white/60 hover:border-stock"}`}
+            selected={spec.palette.pickId === p.id}
+            onSelect={() => update({ palette: { pickId: p.id, colors: p.colors } })}
+            className="p-2.5"
           >
-            <div className="flex h-28 overflow-hidden rounded-2xl">
+            {/* a tiny poster in this palette */}
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl" style={{ background: bg, color: fg }}>
+              <span className="absolute -right-[10%] -top-[18%] h-[70%] aspect-square rounded-full" style={{ background: accent }} />
+              <p className="absolute left-[8%] top-[14%] max-w-[70%] font-display text-2xl font-extrabold leading-none">{name}</p>
+              <p className="absolute left-[8%] top-[44%] max-w-[60%] text-[11px] leading-snug opacity-70">{p.premise}</p>
+              <span className="absolute bottom-[10%] left-[8%] rounded-full px-3.5 py-1.5 text-xs font-semibold" style={{ background: primary, color: bg }}>
+                Başla
+              </span>
+              {i < 3 && spec.styleUniverse.ids.length > 0 && (
+                <span className="absolute right-[6%] bottom-[10%] rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-signal">önerilen</span>
+              )}
+            </div>
+            <div className="mt-2.5 flex h-9 overflow-hidden rounded-xl ring-1 ring-black/5">
               {p.colors.map((c) => (
-                <span key={c.hex} className="flex-1" style={{ background: c.hex }} />
+                <span key={c.hex} className="group/sw relative flex-1 transition-[flex-grow] duration-300 hover:grow-[2.5]" style={{ background: c.hex }}>
+                  <span className="absolute inset-x-0 bottom-1 hidden text-center font-mono text-[9px] mix-blend-difference text-white group-hover/sw:block">{c.hex}</span>
+                </span>
               ))}
             </div>
-            <p className="mt-3 font-semibold">
-              {p.name} {i < 3 && spec.styleUniverse.ids.length > 0 && <span className="ml-1 text-xs text-signal">önerilen</span>}
-            </p>
-            <p className="text-sm text-graphite">{p.premise}</p>
-            <p className="mt-2 font-mono text-xs text-graphite">{p.colors.map((c) => c.hex).join(" ")}</p>
-          </button>
+            <p className="mt-2.5 px-1.5 pb-1 font-semibold">{p.name}</p>
+          </SelectCard>
         );
       })}
-    </div>
+    </StaggerGrid>
   );
 }
 
@@ -367,67 +466,102 @@ function TypeStep({ spec, update }: StepProps) {
   return (
     <>
       <link rel="stylesheet" href={fontHref(families)} />
-      <div className="grid gap-4 md:grid-cols-2">
-        {options.map((t) => {
-          const selected = spec.typography.pickId === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => update({ typography: { pickId: t.id, display: t.display, body: t.body } })}
-              className={`rounded-3xl border p-6 text-left transition ${selected ? "border-ink shadow-[0_0_0_3px_var(--signal)]" : "border-line hover:border-stock"}`}
-              style={{ background: bg, color: fg }}
-            >
-              <p lang="en" className="text-xs uppercase tracking-[0.16em] opacity-60">
-                {t.name} · {t.display.family} + {t.body.family}
-              </p>
-              <p className="mt-4 text-5xl leading-none" style={{ fontFamily: `'${t.display.family}'`, fontWeight: t.display.weight }}>
-                {spec.name || "Brand Anything"}
-              </p>
-              <p className="mt-4 text-base" style={{ fontFamily: `'${t.body.family}'` }}>
-                {spec.idea.slice(0, 110) || "Fikrini anlat, yüzlerce referanstan seç, baskıya hazır brand kitini al."}
-              </p>
-              <span className="mt-5 inline-block rounded-full px-4 py-2 text-sm font-semibold" style={{ background: accent, color: bg, fontFamily: `'${t.body.family}'` }}>
+      <StaggerGrid className="grid gap-5 md:grid-cols-2">
+        {options.map((t) => (
+          <SelectCard
+            key={t.id}
+            selected={spec.typography.pickId === t.id}
+            onSelect={() => update({ typography: { pickId: t.id, display: t.display, body: t.body } })}
+            className="overflow-hidden p-6"
+            style={{ background: bg, color: fg }}
+          >
+            <p lang="en" className="text-xs uppercase tracking-[0.16em] opacity-60">
+              {t.name} · {t.display.family} + {t.body.family}
+            </p>
+            <p className="mt-4 text-5xl leading-none" style={{ fontFamily: `'${t.display.family}'`, fontWeight: t.display.weight }}>
+              {spec.name || "Brand Anything"}
+            </p>
+            <p className="mt-4 text-base" style={{ fontFamily: `'${t.body.family}'` }}>
+              {spec.idea.slice(0, 110) || "Fikrini anlat, yüzlerce referanstan seç, baskıya hazır brand kitini al."}
+            </p>
+            <div className="mt-5 flex items-center gap-4">
+              <span className="inline-block rounded-full px-4 py-2 text-sm font-semibold" style={{ background: accent, color: bg, fontFamily: `'${t.body.family}'` }}>
                 Başla
               </span>
-            </button>
-          );
-        })}
-      </div>
+              <span className="text-3xl" style={{ fontFamily: `'${t.display.family}'`, fontWeight: t.display.weight }}>
+                Aa Ğğ Şş
+              </span>
+            </div>
+          </SelectCard>
+        ))}
+      </StaggerGrid>
     </>
   );
 }
 
 function ApplicationsStep({ spec, update }: StepProps) {
-  const toggle = (id: string) =>
-    update({
-      applications: spec.applications.includes(id) ? spec.applications.filter((x) => x !== id) : [...spec.applications, id],
-    });
+  const set = (ids: string[]) => update({ applications: ids });
+  const toggle = (id: string) => set(spec.applications.includes(id) ? spec.applications.filter((x) => x !== id) : [...spec.applications, id]);
   return (
-    <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-3">
-      {Object.entries(GROUP_LABELS).map(([g, label]) => (
-        <div key={g}>
-          <p className="text-xs uppercase tracking-[0.16em] text-graphite">{label}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {APPLICATIONS.filter((a) => a.group === g).map((a) => {
-              const on = spec.applications.includes(a.id);
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => toggle(a.id)}
-                  className={`rounded-full border px-3 py-1.5 text-sm transition ${on ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
-                  title={a.size ? `${a.size.w}×${a.size.h} ${a.size.unit}${a.bleed ? ` · ${a.bleed} mm taşma` : ""}` : undefined}
-                >
-                  {on ? "✓ " : ""}
-                  {a.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
+    <StaggerGrid className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {Object.entries(GROUP_LABELS).map(([g, label]) => {
+        const items = APPLICATIONS.filter((a) => a.group === g);
+        const on = items.filter((a) => spec.applications.includes(a.id)).length;
+        const all = on === items.length;
+        return (
+          <motion.div key={g} variants={itemVariants} className="rounded-3xl border border-line bg-white/70 p-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="font-semibold">{label}</p>
+              <button
+                type="button"
+                onClick={() =>
+                  set(all ? spec.applications.filter((id) => !items.some((a) => a.id === id)) : [...new Set([...spec.applications, ...items.map((a) => a.id)])])
+                }
+                className="text-xs font-semibold text-signal"
+              >
+                {all ? "Hiçbiri" : "Tümü"}
+              </button>
+            </div>
+            <span className="mt-2 block h-1 overflow-hidden rounded-full bg-line">
+              <motion.span className="block h-full rounded-full bg-ink" animate={{ width: `${(on / items.length) * 100}%` }} transition={pop} />
+            </span>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {items.map((a) => {
+                const picked = spec.applications.includes(a.id);
+                return (
+                  <motion.button
+                    key={a.id}
+                    type="button"
+                    layout
+                    whileTap={{ scale: 0.92 }}
+                    transition={pop}
+                    onClick={() => toggle(a.id)}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${picked ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
+                    title={a.size ? `${a.size.w}×${a.size.h} ${a.size.unit}${a.bleed ? ` · ${a.bleed} mm taşma` : ""}` : undefined}
+                  >
+                    <AnimatePresence initial={false}>
+                      {picked && (
+                        <motion.span
+                          key="check"
+                          initial={{ width: 0, opacity: 0, scale: 0 }}
+                          animate={{ width: "auto", opacity: 1, scale: 1 }}
+                          exit={{ width: 0, opacity: 0, scale: 0 }}
+                          transition={pop}
+                          className="inline-block overflow-hidden text-signal"
+                        >
+                          ✓
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                    {a.name}
+                  </motion.button>
+                );
+              })}
+            </div>
+          </motion.div>
+        );
+      })}
+    </StaggerGrid>
   );
 }
 

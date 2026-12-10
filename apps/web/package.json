@@ -10,12 +10,13 @@
     "dev:demo": "node -e \"process.env.BRAND_PROVIDER='demo';require('child_process').spawnSync(process.execPath,[require.resolve('next/dist/bin/next'),'dev',...process.argv.slice(1)],{stdio:'inherit',env:process.env})\""
   },
   "dependencies": {
+    "@brand-anything/core": "workspace:*",
+    "@brand-anything/providers": "workspace:*",
+    "motion": "^15.0.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@brand-anything/core": "workspace:*",
-    "zod": "^4.1.0",
-    "@brand-anything/providers": "workspace:*"
+    "zod": "^4.1.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
