@@ -10,6 +10,7 @@ import {
   STEPS,
   axisLabel,
   BrandSpecSchema,
+  CONTACT_FIELDS,
   defaultApplications,
   emptySpec,
   planJobs,
@@ -176,6 +177,8 @@ export function Wizard() {
                 ? ""
                 : def.kind === "product-type" || def.kind === "axis"
                   ? "mx-auto max-w-3xl pt-[3vh]"
+                  : def.kind === "contact"
+                    ? "mx-auto max-w-5xl pt-[4vh]"
                   : "mx-auto max-w-2xl pt-[8vh]"
             }
           >
@@ -213,6 +216,7 @@ export function Wizard() {
               {def.kind === "palette" && <PaletteStep spec={spec} update={update} />}
               {def.kind === "typography" && <TypeStep spec={spec} update={update} />}
               {def.kind === "applications" && <ApplicationsStep spec={spec} update={update} />}
+              {def.kind === "contact" && <ContactStep spec={spec} update={update} />}
               {def.kind === "review" && <ReviewStep spec={spec} onEdit={(id) => go(indexOf(id))} />}
               {def.kind === "generate" && <GenerateStep spec={spec} />}
             </motion.div>
@@ -324,6 +328,80 @@ function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; o
       )}
       <p className="mt-3 text-sm text-graphite/70">{def.multiline ? "Ctrl + Enter ile devam" : "Enter ile devam"}</p>
     </>
+  );
+}
+
+/** Contact details as a form, beside a live preview of the business card's back. */
+function ContactStep({ spec, update }: StepProps) {
+  const brand = brandLook(spec);
+  const body = spec.typography.body ? `'${spec.typography.body.family}', var(--font-sans)` : "var(--font-sans)";
+  const c = spec.contact;
+  const set = (key: keyof typeof c, value: string) => update({ contact: { ...c, [key]: value } });
+  const lines = [c.email, c.phone, c.web].filter((l) => l.trim());
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[1fr_1.05fr]">
+      <form className="grid grid-cols-2 gap-x-4 gap-y-3" onSubmit={(e) => e.preventDefault()} autoComplete="on">
+        {CONTACT_FIELDS.map((f, i) => (
+          <label key={f.key} className={`grid gap-1.5 ${f.wide ? "col-span-2" : "col-span-2 sm:col-span-1"}`}>
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-graphite">{f.label}</span>
+            <input
+              ref={i === 0 ? ref : undefined}
+              type={f.type}
+              name={f.key}
+              autoComplete={f.autoComplete}
+              value={c[f.key]}
+              placeholder={f.placeholder}
+              onChange={(e) => set(f.key, e.target.value)}
+              className={`${input} py-3 text-base`}
+            />
+          </label>
+        ))}
+      </form>
+
+      <div className="lg:sticky lg:top-40">
+        <p className="mb-3 text-xs uppercase tracking-[0.16em] text-graphite">Kartvizit arka yüzü · canlı önizleme</p>
+        <motion.div
+          layout
+          className="relative aspect-[85/55] w-full overflow-hidden rounded-2xl shadow-[0_24px_50px_-24px_rgb(17_17_17/0.55)]"
+          style={{ background: brand.fg, color: brand.bg, fontFamily: body }}
+          initial={{ rotateY: -12, opacity: 0 }}
+          animate={{ rotateY: 0, opacity: 1 }}
+          transition={pop}
+        >
+          <span className="absolute left-[7%] top-[11%] grid h-[18%] min-w-[18%] place-items-center rounded-lg px-2 text-sm font-bold" style={{ background: brand.primary, color: brand.fg, fontFamily: brand.font }}>
+            {brand.initials}
+          </span>
+          <div className="absolute bottom-[16%] left-[7%] right-[7%]">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.p key={c.person || "name"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="truncate text-[clamp(16px,3vw,26px)] font-extrabold leading-tight" style={{ fontFamily: brand.font }}>
+                {c.person || spec.name || "Ad Soyad"}
+              </motion.p>
+            </AnimatePresence>
+            {c.role && (
+              <p className="truncate text-sm" style={{ color: brand.primary }}>
+                {c.role}
+              </p>
+            )}
+            <div className="mt-3 grid gap-0.5 text-xs opacity-90 sm:text-sm">
+              <AnimatePresence initial={false}>
+                {lines.map((l, i) => (
+                  <motion.p key={i} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="truncate">
+                    {l}
+                  </motion.p>
+                ))}
+              </AnimatePresence>
+              {!lines.length && <p className="opacity-50">E-posta, telefon ve web burada görünür.</p>}
+            </div>
+          </div>
+          <span className="absolute inset-x-0 bottom-0 h-[6.4%]" style={{ background: brand.primary }} />
+        </motion.div>
+        <p className="mt-3 text-sm text-graphite">
+          Antetli kâğıtta sağ üstte web, e-posta ve telefon; altta adres yer alır. Afişlerde web adresin yazar.
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -803,6 +881,9 @@ function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string
 
       <BoardCard title="Kit" edit="applications" onEdit={onEdit} className="md:col-span-4">
         <p className="mt-3 font-display text-3xl font-extrabold">{spec.applications.length} uygulama</p>
+        <button type="button" onClick={() => onEdit("contact")} className="mt-1 block max-w-full truncate text-left text-sm text-graphite hover:text-ink">
+          İletişim: {[spec.contact.person, spec.contact.email, spec.contact.web].filter(Boolean).join(" · ") || "eklenmedi"}
+        </button>
         <div className="mt-3 flex flex-wrap gap-2">
           {groups.map((g) => (
             <span key={g.label} className="rounded-full bg-paper px-3 py-1 text-sm">

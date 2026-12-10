@@ -1,5 +1,5 @@
 import type { ReferenceCategory } from "./references";
-import type { Axes, BrandSpec, ProductType } from "./spec";
+import type { Axes, BrandSpec, Contact, ProductType } from "./spec";
 
 export type StepKind =
   | "text"
@@ -9,6 +9,7 @@ export type StepKind =
   | "palette"
   | "typography"
   | "applications"
+  | "contact"
   | "review"
   | "generate";
 
@@ -94,6 +95,7 @@ export const STEPS: StepDef[] = [
   { id: "ui", kind: "references", section: "visual", category: "ui-style", multi: true, title: "UI stili", question: "Arayüzün hangi hissi versin?", hint: "Butonlar, kartlar ve formlar bu hisle tasarlanır. Birden fazla seçebilirsin." },
   // ── Kit ───────────────────────────────────────────────────────────
   { id: "applications", kind: "applications", section: "kit", title: "Uygulamalar", question: "Kitte neler olsun?", hint: "Ürün tipine göre önceden işaretledik." },
+  { id: "contact", kind: "contact", section: "kit", title: "İletişim", question: "Kartvizitte ve antette ne yazsın?", hint: "Hepsi isteğe bağlı. Boş bıraktıkların basılı dosyalarda yer almaz." },
   { id: "review", kind: "review", section: "kit", title: "Özet", question: "Her şey hazır. Son bir kez kontrol et.", hint: "Bir cevabı değiştirmek için yanındaki Düzenle'ye bas." },
   { id: "generate", kind: "generate", section: "kit", title: "Üret", question: "Logonu seç, kitini üret.", hint: "Önce logo adayları üretilir; seçtiğin logo ile kitin tamamlanır." },
 ];
@@ -120,3 +122,13 @@ export function stepComplete(step: StepDef, spec: BrandSpec): boolean {
   if (step.kind === "text" && step.field) return spec[step.field].trim().length > 0;
   return true;
 }
+
+/** Fields of the contact step, in order. Labels are UI copy (Turkish). */
+export const CONTACT_FIELDS: { key: keyof Contact; label: string; placeholder: string; type: string; autoComplete: string; wide?: boolean }[] = [
+  { key: "person", label: "Ad soyad", placeholder: "ör. Deniz Yılmaz", type: "text", autoComplete: "name" },
+  { key: "role", label: "Unvan", placeholder: "ör. Kurucu", type: "text", autoComplete: "organization-title" },
+  { key: "email", label: "E-posta", placeholder: "ör. merhaba@patikahve.com", type: "email", autoComplete: "email" },
+  { key: "phone", label: "Telefon", placeholder: "ör. +90 212 000 00 00", type: "tel", autoComplete: "tel" },
+  { key: "web", label: "Web sitesi", placeholder: "ör. patikahve.com", type: "text", autoComplete: "url" },
+  { key: "address", label: "Adres", placeholder: "ör. Moda Cad. 12, Kadıköy, İstanbul", type: "text", autoComplete: "street-address", wide: true },
+];

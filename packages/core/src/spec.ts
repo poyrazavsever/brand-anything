@@ -40,6 +40,16 @@ export const PickSchema = z.object({
   note: z.string().default(""),
 });
 
+/** What print items (business card, letterhead, posters) say. Every field is optional; empty ones are left out. */
+export const ContactSchema = z.object({
+  person: z.string().default(""),
+  role: z.string().default(""),
+  email: z.string().default(""),
+  phone: z.string().default(""),
+  web: z.string().default(""),
+  address: z.string().default(""),
+});
+
 export const BrandSpecSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1),
@@ -56,6 +66,7 @@ export const BrandSpecSchema = z.object({
   appIcon: PickSchema,
   uiStyle: PickSchema,
   applications: z.array(z.string()).default([]),
+  contact: ContactSchema.default({ person: "", role: "", email: "", phone: "", web: "", address: "" }),
   /** Candidate job ids the user picked, e.g. { logo: "logo-2" }. The kit phase builds on these. */
   approvals: z.object({ logo: z.string().optional(), mascot: z.string().optional() }).default({}),
 });
@@ -66,6 +77,7 @@ export type BrandColor = z.infer<typeof ColorSchema>;
 export type BrandFont = z.infer<typeof FontSchema>;
 export type Pick = z.infer<typeof PickSchema>;
 export type BrandSpec = z.infer<typeof BrandSpecSchema>;
+export type Contact = z.infer<typeof ContactSchema>;
 
 export function emptySpec(): BrandSpec {
   return {
@@ -89,6 +101,7 @@ export function emptySpec(): BrandSpec {
     appIcon: { ids: [], note: "" },
     uiStyle: { ids: [], note: "" },
     applications: [],
+    contact: { person: "", role: "", email: "", phone: "", web: "", address: "" },
     approvals: {},
   };
 }

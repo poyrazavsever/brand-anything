@@ -30,7 +30,8 @@ interface Ctx {
   c: { bg: string; ink: string; primary: string; accent: string };
   display: FontRef;
   body: FontRef;
-  contact: { person: string; role: string; email: string; phone: string; web: string; address: string };
+  /** From the brief; empty fields are left out of every layout. */
+  contact: BrandSpec["contact"];
 }
 
 type Anchor = "start" | "middle" | "end";
@@ -88,16 +89,28 @@ function businessCard(ctx: Ctx): Page[] {
   const ground = ctx.c.ink;
   const fg = on(ctx, ground);
   const accent = contrast(ctx.c.primary, ground) >= 3 ? ctx.c.primary : fg;
+  const k = ctx.contact;
   const back: Node[] = [
     bleedRect({ w, h, bleed }, ground),
     bleedRect({ w, h, bleed }, ctx.c.primary, h - 3.5, h + bleed),
     placeMark(ctx.logoOnDark, { x: 6, y: 6, w: 22, h: 12 }, { x: "start", y: "start" }).node,
-    text(ctx, ctx.contact.person, { font: ctx.display, size: 4.2, x: 6, y: 29, fill: fg }),
-    text(ctx, ctx.contact.role, { font: ctx.body, size: 2.6, x: 6, y: 33.5, fill: accent }),
-    text(ctx, ctx.contact.email, { font: ctx.body, size: 2.4, x: 6, y: 40.5, fill: fg }),
-    text(ctx, ctx.contact.phone, { font: ctx.body, size: 2.4, x: 6, y: 44, fill: fg }),
-    text(ctx, ctx.contact.web, { font: ctx.body, size: 2.4, x: 6, y: 47.5, fill: fg }),
   ];
+  // Laid out from the bottom up, so missing lines close the gap instead of leaving holes.
+  const info = [k.email, k.phone, k.web].filter(Boolean);
+  let y = 47.5;
+  const lines: Node[] = [];
+  for (const l of [...info].reverse()) {
+    lines.unshift(text(ctx, l, { font: ctx.body, size: 2.4, x: 6, y, fill: fg }));
+    y -= 3.5;
+  }
+  y -= info.length ? 3.5 : 0;
+  if (k.role) {
+    lines.unshift(text(ctx, k.role, { font: ctx.body, size: 2.6, x: 6, y, fill: accent }));
+    y -= 4.5;
+  }
+  const heading = k.person || ctx.spec.name;
+  lines.unshift(text(ctx, heading, { font: ctx.display, size: fit(ctx, heading, ctx.display, 4.2, w - 12), x: 6, y, fill: fg }));
+  back.push(...lines);
   return [
     { name: "front", w, h, bleed, nodes: front },
     { name: "back", w, h, bleed, nodes: back },
@@ -111,11 +124,12 @@ function letterhead(ctx: Ctx): Page[] {
   nodes.push(logo.node);
   if (!ctx.nameInLogo)
     nodes.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 7, 90), x: logo.x + logo.w + 5, y: 29.5, fill: ctx.c.ink }));
-  const lines = [ctx.contact.web, ctx.contact.email, ctx.contact.phone];
+  const lines = [ctx.contact.web, ctx.contact.email, ctx.contact.phone].filter(Boolean);
   lines.forEach((l, i) => nodes.push(text(ctx, l, { font: ctx.body, size: 3, x: w - 20, y: 22 + i * 5, fill: ctx.c.ink, anchor: "end" })));
   nodes.push({ kind: "rect", x: 20, y: 44, w: w - 40, h: 0.6, fill: ctx.c.primary });
   nodes.push(bleedRect({ w, h, bleed }, ctx.c.primary, h - 12, h + bleed));
-  nodes.push(text(ctx, `${ctx.spec.name}  ·  ${ctx.contact.address}`, { font: ctx.body, size: 3, x: 20, y: h - 4.8, fill: on(ctx, ctx.c.primary) }));
+  const footer = [ctx.spec.name, ctx.contact.address, ctx.contact.person && [ctx.contact.person, ctx.contact.role].filter(Boolean).join(", ")].filter(Boolean).join("  ·  ");
+  nodes.push(text(ctx, footer, { font: ctx.body, size: fit(ctx, footer, ctx.body, 3, w - 40), x: 20, y: h - 4.8, fill: on(ctx, ctx.c.primary) }));
   return [{ name: "page", w, h, bleed, nodes }];
 }
 
@@ -139,7 +153,7 @@ function poster(id: string) {
         y += bodySize * (i === 0 ? 2.2 : 1.35);
         nodes.push(text(ctx, line, { font: ctx.body, size: bodySize, x: 20 * u, y, fill: fg }));
       });
-    nodes.push(text(ctx, ctx.contact.web, { font: ctx.body, size: 6 * u, x: 20 * u, y: h - 16 * u, fill: fg }));
+    if (ctx.contact.web) nodes.push(text(ctx, ctx.contact.web, { font: ctx.body, size: 6 * u, x: 20 * u, y: h - 16 * u, fill: fg }));
     if (ctx.mascot) nodes.push(placeMark(contrast(ctx.c.ink, band) >= contrast(ctx.c.bg, band) ? ctx.logo : ctx.logoOnDark, { x: w - 70 * u, y: h - 34 * u, w: 50 * u, h: 22 * u }, { x: "end", y: "end" }).node);
     return [{ name: "page", w, h, bleed, nodes }];
   };
@@ -190,18 +204,6 @@ export const TEMPLATES: Record<string, (ctx: Ctx) => Page[]> = {
 /** Application ids that have a print template. */
 export const PRINTABLE = Object.keys(TEMPLATES);
 
-const ascii = (s: string) =>
-  s
-    .replace(/[ıİ]/g, "i")
-    .replace(/[şŞ]/g, "s")
-    .replace(/[ğĞ]/g, "g")
-    .replace(/[çÇ]/g, "c")
-    .replace(/[öÖ]/g, "o")
-    .replace(/[üÜ]/g, "u")
-    .normalize("NFKD")
-    .replace(/[^\w]/g, "")
-    .toLowerCase() || "marka";
-
 /** Print documents for the brief's selected applications that have a template. */
 export function renderPrintDocs(assets: BrandAssets, o: Outliner, only?: string[]): PrintDoc[] {
   const { spec } = assets;
@@ -209,7 +211,6 @@ export function renderPrintDocs(assets: BrandAssets, o: Outliner, only?: string[
   const ink = role("text") ?? "#111111";
   const primary = role("primary") ?? ink;
   const logo = trimMark(assets.logo);
-  const domain = `${ascii(spec.name)}.com`;
   const ctx: Ctx = {
     spec,
     o,
@@ -220,7 +221,7 @@ export function renderPrintDocs(assets: BrandAssets, o: Outliner, only?: string[
     c: { bg: role("background") ?? "#FFFFFF", ink, primary, accent: role("accent") ?? primary },
     display: { family: spec.typography.display?.family ?? "Inter", weight: spec.typography.display?.weight ?? 700 },
     body: { family: spec.typography.body?.family ?? spec.typography.display?.family ?? "Inter", weight: spec.typography.body?.weight ?? 400 },
-    contact: { person: "Ad Soyad", role: "Kurucu", email: `merhaba@${domain}`, phone: "+90 555 000 00 00", web: domain, address: "Adres satırı, Şehir" },
+    contact: Object.fromEntries(Object.entries(spec.contact).map(([key, v]) => [key, v.trim()])) as BrandSpec["contact"],
   };
   return (only ?? spec.applications)
     .filter((id) => TEMPLATES[id])

@@ -155,3 +155,17 @@ test("fontkit outlines real letters, Turkish included", { skip: !existsSync(OUTF
   assert.match(o.outline("Şığ", font, 10, 0, 10), /^M[\d.]+ [\d.]+/);
   assert.ok(o.measure("Şığ", { family: "Missing", weight: 400 }, 10) > 0, "falls back to a loaded font");
 });
+
+test("contact details come from the brief; empty ones leave no gaps or placeholders", () => {
+  const back = (contact: Partial<BrandSpec["contact"]>) =>
+    renderPrintDocs({ ...assets, spec: { ...spec, contact: { ...spec.contact, ...contact } } }, boxes, ["business-card"])[0].pages[1];
+  assert.equal(textPaths(back({})), 1, "only the brand name");
+  assert.equal(textPaths(back({ person: "Deniz Yılmaz", role: "Kurucu", email: "a@b.c", phone: "1", web: "b.c" })), 5);
+  // the info block hugs the bottom: with one line it sits on the last baseline
+  const lone = back({ web: "patikahve.com" }).nodes.filter((n) => n.kind === "path");
+  assert.match((lone.at(-1) as { d: string }).d, /^M6 47\.5/);
+  const letter = (contact: Partial<BrandSpec["contact"]>) =>
+    textPaths(renderPrintDocs({ ...assets, spec: { ...spec, contact: { ...spec.contact, ...contact } } }, boxes, ["letterhead"])[0].pages[0]);
+  assert.equal(letter({}), 2, "name beside the symbol + footer");
+  assert.equal(letter({ web: "x.com", email: "a@x.com", phone: "1" }), 5);
+});

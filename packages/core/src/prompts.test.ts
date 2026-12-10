@@ -128,3 +128,11 @@ test("palettes are ranked for the product and personality", () => {
   assert.ok(cafe[0].option.tags.includes("organic"), cafe[0].option.id);
   assert.equal(palettesFor(emptySpec()).every((r) => r.score === 0), true);
 });
+
+test("contact details default to empty, older specs still parse, and they never reach prompts", () => {
+  const { contact: _drop, ...old } = emptySpec();
+  const parsed = BrandSpecSchema.parse({ ...old, name: "Pati Kahve" });
+  assert.deepEqual(parsed.contact, { person: "", role: "", email: "", phone: "", web: "", address: "" });
+  const spec = { ...parsed, contact: { ...parsed.contact, person: "Deniz Yılmaz", email: "deniz@patikahve.com" }, logoType: { ids: ["lt-symbol"], note: "" } };
+  for (const job of planJobs(spec)) assert.doesNotMatch(job.prompt, /Deniz|patikahve\.com/);
+});

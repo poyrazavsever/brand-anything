@@ -80,11 +80,15 @@ this shape, then validate and create the kit with `pnpm ba init brand.json`:
   "appIcon": { "ids": ["ai-flat"], "note": "" },
   "uiStyle": { "ids": ["ui-minimal"], "note": "" },
   "applications": ["business-card", "apron", "coffee-cup", "favicon"],
+  "contact": { "person": "Deniz Yılmaz", "role": "Kurucu", "email": "deniz@patikahve.com", "phone": "", "web": "patikahve.com", "address": "" },
   "approvals": {}
 }
 ```
 
-(`palette.colors` is shortened here; copy the full list from the catalog.)
+(`palette.colors` is shortened here; copy the full list from the catalog.
+`contact` is printed on the business card, letterhead and posters only, never
+sent to the image models. Ask for it when one of those is in the kit; every
+field is optional.)
 
 Before generating, play the brief back in 4–5 lines and let them correct it.
 
@@ -121,8 +125,8 @@ in a way that regenerates the approved candidate, the approval is dropped and
 3. `pnpm ba export kits/<slug>` packs the finished kit into `<slug>-kit.zip`.
 4. Finish with a short report: the kit folder and zip, the approved logo set,
    the icon, mockups and print files, total credits spent, and anything that
-   failed (with the command to retry it). Mention that the contact details on
-   the business card and letterhead are placeholders.
+   failed (with the command to retry it). If the business card or letterhead
+   is in the kit and `contact` is empty, say so; empty fields are left out.
 
 ## When things go wrong
 

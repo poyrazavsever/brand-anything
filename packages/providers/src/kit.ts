@@ -122,6 +122,7 @@ function printHash(spec: BrandSpec): string {
     palette: spec.palette.colors,
     typography: spec.typography,
     applications: spec.applications.filter((a) => PRINTABLE.includes(a)),
+    contact: spec.contact,
     approvals: spec.approvals,
   };
   return createHash("sha1").update(JSON.stringify(input)).digest("hex").slice(0, 16);
@@ -371,7 +372,7 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
     "fonts/             baskı dosyalarında kullanılan yazı tipleri (Google Fonts, OFL)",
     "palette.css        renkler CSS değişkenleri olarak",
     "",
-    "Kartvizit ve antetli kâğıttaki iletişim bilgileri örnektir; SVG'den düzenleyebilirsin.",
+    "İletişim bilgileri brief'ten gelir; değiştirmek için stüdyoda İletişim adımını düzenle.",
     "Brand Anything ile üretildi: https://github.com/poyrazavsever/brand-anything",
     "",
   ].join("\n");
