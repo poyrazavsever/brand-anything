@@ -1,5 +1,19 @@
 import { resolve } from "node:path";
-import { DemoProvider, HiggsfieldProvider, kitStatus, renderLocal, runKit, type KitRunResult, type Provider } from "@brand-anything/providers";
+import {
+  DemoProvider,
+  FalProvider,
+  HiggsfieldProvider,
+  PROVIDER_LABELS,
+  PROVIDER_UNITS,
+  ReplicateProvider,
+  createProvider,
+  kitStatus,
+  providerName,
+  renderLocal,
+  runKit,
+  type KitRunResult,
+  type Provider,
+} from "@brand-anything/providers";
 
 /**
  * Local-only server side of the studio. Generation spends the user's
@@ -7,8 +21,14 @@ import { DemoProvider, HiggsfieldProvider, kitStatus, renderLocal, runKit, type 
  * the request comes from this machine's browser (see `guard`).
  */
 
-/** BRAND_PROVIDER=demo: placeholder images, no credits. Kept in its own folder so it never touches real kits. */
-export const DEMO = process.env.BRAND_PROVIDER === "demo";
+/**
+ * BRAND_PROVIDER picks the image provider: higgsfield (default), fal,
+ * replicate or demo. Keys stay in the environment (FAL_KEY,
+ * REPLICATE_API_TOKEN). Demo: placeholder images, no credits, in its own
+ * folder so it never touches real kits.
+ */
+export const PROVIDER = providerName();
+export const DEMO = PROVIDER === "demo";
 
 export const KITS_DIR = process.env.BRAND_KITS_DIR ?? resolve(/*turbopackIgnore: true*/ process.cwd(), DEMO ? "../../kits-demo" : "../../kits");
 
@@ -51,8 +71,8 @@ const g = globalThis as unknown as { __baRuns?: Map<string, RunInfo>; __baProvid
 const runs = (g.__baRuns ??= new Map());
 // One instance per server, renewed when a code reload brings a new class (dev).
 const provider = () => {
-  const Kind = DEMO ? DemoProvider : HiggsfieldProvider;
-  if (!(g.__baProvider instanceof Kind)) g.__baProvider = new Kind();
+  const Kind = { higgsfield: HiggsfieldProvider, fal: FalProvider, replicate: ReplicateProvider, demo: DemoProvider }[PROVIDER];
+  if (!(g.__baProvider instanceof Kind)) g.__baProvider = createProvider(PROVIDER);
   return g.__baProvider;
 };
 
@@ -62,7 +82,7 @@ export function runInfo(slug: string): RunInfo {
 
 export async function status(slug: string) {
   const s = await kitStatus(kitDir(slug), slug);
-  return s && { ...s, run: runInfo(slug), provider: DEMO ? "demo" : "higgsfield" };
+  return s && { ...s, run: runInfo(slug), provider: PROVIDER, providerLabel: PROVIDER_LABELS[PROVIDER], unit: PROVIDER_UNITS[PROVIDER] };
 }
 
 export async function estimate(slug: string) {

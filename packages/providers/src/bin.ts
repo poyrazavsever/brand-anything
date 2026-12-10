@@ -37,7 +37,7 @@ import {
   type ApprovalSlot,
 } from "@brand-anything/core";
 import { DemoProvider } from "./demo";
-import { HiggsfieldProvider } from "./higgsfield";
+import { PROVIDER_LABELS, PROVIDER_UNITS, createProvider, providerName } from "./select";
 import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderLandingFile, renderPrint, runKit, writeSpec } from "./kit";
 
 // `pnpm ba …` runs inside packages/providers; resolve paths from where the user typed it.
@@ -47,7 +47,9 @@ const USAGE = `Kullanım:
   brand-anything catalog [--json]              geçerli seçenekler ve id'ler (agent'lar için)
   brand-anything init    <brand.json> [--kits klasör]
   brand-anything status  <kit> [--json]
-  brand-anything run     <kit> [--dry-run] [--only id,id] [--force] [--concurrency n] [--demo]
+  brand-anything run     <kit> [--dry-run] [--only id,id] [--force] [--concurrency n]
+                         [--provider higgsfield|fal|replicate|demo]   (ya da BRAND_PROVIDER; --demo = --provider demo)
+                         fal: FAL_KEY, Replicate: REPLICATE_API_TOKEN ortam değişkeni
   brand-anything approve <kit> <aday-id>      (ör. logo-2, mascot-1)
   brand-anything print   <kit>                baskıya hazır PDF/SVG (yerel, kredi harcamaz)
   brand-anything brandbook <kit>              marka kılavuzu PDF (yerel, kredi harcamaz)
@@ -64,6 +66,7 @@ const { values, positionals } = parseArgs({
     concurrency: { type: "string" },
     json: { type: "boolean" },
     demo: { type: "boolean" },
+    provider: { type: "string" },
     out: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
@@ -194,7 +197,10 @@ try {
     const spec = (await readSpec(dir))!;
     const plan = planJobs(spec);
     console.log(`${spec.name}: ${plan.length} iş${values["dry-run"] ? " (dry run, iş oluşturulmuyor)" : ` → ${dir}`}`);
-    const summary = await runKit(dir, values.demo ? new DemoProvider(300) : new HiggsfieldProvider(), {
+    const name = values.demo ? "demo" : providerName(values.provider);
+    const unit = PROVIDER_UNITS[name];
+    console.log(`Sağlayıcı: ${PROVIDER_LABELS[name]}`);
+    const summary = await runKit(dir, name === "demo" ? new DemoProvider(300) : createProvider(name), {
       dryRun: values["dry-run"],
       only: values.only?.split(",").map((s) => s.trim()).filter(Boolean),
       force: values.force,
@@ -203,7 +209,8 @@ try {
       log: (l) => console.log("  " + l),
     });
     if (summary.estimate) {
-      console.log(`Toplam tahmini maliyet: ${summary.estimate.total} kredi` + (summary.cached.length ? ` (${summary.cached.length} iş zaten güncel)` : ""));
+      const total = unit.label === "USD" ? `${unit.approximate ? "≈ " : ""}$${summary.estimate.total.toFixed(2)} (liste fiyatı)` : `${summary.estimate.total} kredi`;
+      console.log(`Toplam tahmini maliyet: ${total}` + (summary.cached.length ? ` (${summary.cached.length} iş zaten güncel)` : ""));
     } else {
       for (const slot of summary.revoked) console.log(`  Onaylı ${slot} yeniden üretildi; onayı tekrar ver.`);
       console.log(`Bitti: ${summary.done.length} yeni, ${summary.cached.length} güncel, ${summary.failed.length} hatalı, ${summary.skipped.length} atlandı.`);

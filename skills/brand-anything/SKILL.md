@@ -38,6 +38,10 @@ the user can open the same kit in the browser at
 - **Use ids from `pnpm ba catalog`.** Run it once at the start. Don't guess ids.
 - **No credentials.** The Higgsfield CLI holds the login. If a command fails
   with an auth error, ask the user to run `higgsfield auth login` themselves.
+  If the user prefers fal or Replicate, pass `--provider fal` or
+  `--provider replicate` to `run`; the key (`FAL_KEY`, `REPLICATE_API_TOKEN`)
+  must already be in their environment. Never ask for it or write it anywhere.
+  Their estimates are approximate USD list prices: say so before the yes.
 - Talk in the user's language. Prompts sent to models are built in English by
   the code; you don't write them.
 

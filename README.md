@@ -77,7 +77,7 @@ flowchart LR
   C[CLI] --> S
   A[Agent skill<br/>Claude Code · Codex · Antigravity] --> S
   S --> P[planJobs]
-  P --> R[Provider adapters<br/>Higgsfield → fal → …]
+  P --> R[Provider adapters<br/>Higgsfield · fal · Replicate]
   R --> V[Vectorize<br/>trace · snap to palette · variants]
   V --> T[Deterministic renderers<br/>print templates · landing page · brandbook]
   T --> K[/kit/ folder/]
@@ -98,6 +98,16 @@ pnpm dev:demo            # → http://localhost:3000/studio, placeholder images,
 ```
 
 For real generation install the [Higgsfield CLI](https://higgsfield.ai) and run `higgsfield auth login` once, then use `pnpm dev`. Credentials stay with the CLI; Brand Anything never writes API keys to disk. The studio API only answers requests from `localhost`.
+
+Other providers run the same plan over their HTTP APIs. Put your key in the environment and pick the provider with `BRAND_PROVIDER` (studio) or `--provider` (CLI):
+
+| Provider | Key | Models used |
+|---|---|---|
+| Higgsfield (default) | `higgsfield auth login` | Recraft V4.1, GPT Image 2, Seedream 5 Pro |
+| fal | `FAL_KEY` | `fal-ai/recraft/v4.1/text-to-vector`, `openai/gpt-image-2` (+ `/edit`), `bytedance/seedream/v5/pro` (text-to-image / edit) |
+| Replicate | `REPLICATE_API_TOKEN` | `recraft-ai/recraft-v4.1-svg`, `openai/gpt-image-2`, `bytedance/seedream-5-pro` |
+
+fal and Replicate estimates are list prices in USD (≈), not a quote: the exact charge is on your provider's dashboard. Approved logos and earlier outputs are sent to them as images (data URIs).
 
 ### Generation: candidates → approval → kit
 
@@ -133,7 +143,7 @@ Open a CLI-made kit in the studio with `/studio?kit=<name>`. The agent skill in 
 apps/web/                 Next.js studio: wizard, generate step, local kit API (src/app/api/kits)
 packages/core/            brand.json schema · question graph · reference library
                           application catalog · palette & type options · planJobs (candidates + kit)
-packages/providers/       provider interface · Higgsfield CLI adapter · demo provider
+packages/providers/       provider interface · Higgsfield CLI, fal and Replicate adapters · demo provider
                           runner · kit service · CLI (`pnpm ba`)
 packages/renderers/       print templates · brand book · landing page · outlined type (fontkit) · rasterizer · SVG, PDF and zip writers
 packages/vectorize/       PNG decoding and tracing · palette snapping · transparent, layer-aware mono and reverse variants
@@ -154,7 +164,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 2.5 · Vectors:** PNG mascots and app icons traced to palette-exact SVG, layer-aware one-color variant, a mascot set beside the logo set
 - [x] **Phase 3 · Print:** business card, letterhead, A3/A2 poster, A5 flyer, tee, tote and mug templates → PDF (trim/bleed boxes, crop marks, outlined type) and SVG; the whole kit as one zip
 - [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~landing page~~ (one self-contained HTML file styled by the palette, fonts and UI style, with the mockups and contact details), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
-- [ ] **Phase 5 · Agents:** ~~a much bigger reference library~~ (98 cards with original code-drawn previews: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles, 14 UI styles; search and tag filters), more providers (CLI and skills landed in Phase 2)
+- [ ] **Phase 5 · Agents:** ~~a much bigger reference library~~ (98 cards with original code-drawn previews: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles, 14 UI styles; search and tag filters), ~~more providers~~ (fal and Replicate next to Higgsfield; CLI and skills landed in Phase 2)
 - [ ] **Studio UI polish:** real reference imagery, motion, kit viewer
 
 ## Our own brand

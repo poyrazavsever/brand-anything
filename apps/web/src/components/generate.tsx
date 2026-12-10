@@ -8,7 +8,18 @@ import type { JobView, KitStatus } from "@brand-anything/providers";
 import { StaggerGrid, itemVariants, pop } from "./motion-kit";
 
 type RunInfo = { running: boolean; log: string[]; error?: string; finishedAt?: string; result?: { revoked: ApprovalSlot[]; failed: { id: string; error: string }[] } };
-type Status = KitStatus & { run: RunInfo; provider: "higgsfield" | "demo" };
+type Status = KitStatus & {
+  run: RunInfo;
+  provider: "higgsfield" | "fal" | "replicate" | "demo";
+  providerLabel: string;
+  unit: { label: string; approximate?: boolean };
+};
+
+/** An estimate in the provider's unit: "42" credits, or "≈ $0.42". */
+function money(n: number, unit: Status["unit"]): string {
+  if (unit.label !== "USD") return String(n);
+  return `${unit.approximate ? "≈ " : ""}$${n.toFixed(2)}`;
+}
 type Estimate = { total: number; perJob: Record<string, number>; cached: string[] };
 type Pending = { label: string; credits?: number; jobs?: number; body: { only?: string[]; force?: boolean } };
 
@@ -200,7 +211,7 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.16em] text-stock">
-              {demo ? `kits-demo/${status.slug} · demo: kredi harcanmaz, görseller yer tutucu` : `kits/${status.slug} · Higgsfield`}
+              {demo ? `kits-demo/${status.slug} · demo: kredi harcanmaz, görseller yer tutucu` : `kits/${status.slug} · ${status.providerLabel}`}
             </p>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.p
@@ -220,15 +231,15 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
                 : credits === undefined
                   ? "Maliyet alınamadı."
                   : nothingToDo
-                    ? "Plandaki her şey güncel; yeni kredi gerekmiyor."
+                    ? "Plandaki her şey güncel; yeni harcama gerekmiyor."
                     : `${jobsToRun} iş üretilecek${demo ? "; demo modunda kredi harcanmaz" : ""}.`}
             </p>
           </div>
           <div className="flex items-center gap-5">
             {credits !== undefined && !nothingToDo && (
               <p className="text-right">
-                <span className="block font-display text-5xl font-extrabold leading-none">{credits}</span>
-                <span className="text-xs uppercase tracking-[0.16em] text-stock">kredi</span>
+                <span className="block font-display text-5xl font-extrabold leading-none">{money(credits, status.unit)}</span>
+                <span className="text-xs uppercase tracking-[0.16em] text-stock">{status.unit.label === "USD" ? `${status.providerLabel} · liste fiyatı` : "kredi"}</span>
               </p>
             )}
             <motion.button
@@ -386,7 +397,7 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
       )}
 
 
-      <ConfirmDialog pending={confirm} demo={demo} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
+      <ConfirmDialog pending={confirm} demo={demo} provider={status.providerLabel} unit={status.unit} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
     </div>
   );
 }
@@ -654,7 +665,24 @@ function MarkSet({ title, files, slug, version }: { title: string; files: string
 }
 
 /** Spending is always confirmed in a dialog that pops over the page. */
-function ConfirmDialog({ pending, demo, busy, onConfirm, onCancel }: { pending?: Pending; demo: boolean; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
+function ConfirmDialog({
+  pending,
+  demo,
+  provider,
+  unit,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  pending?: Pending;
+  demo: boolean;
+  provider: string;
+  unit: Status["unit"];
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const spend = unit.label === "USD" ? `${provider} hesabından ödenecek (liste fiyatı; kesin tutar ${provider} panelinde)` : `${provider} kredisi harcanacak`;
   useEffect(() => {
     if (!pending) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
@@ -684,11 +712,14 @@ function ConfirmDialog({ pending, demo, busy, onConfirm, onCancel }: { pending?:
                 <span className="text-sm">Demo modu: kredi harcanmaz, yer tutucu görseller üretilir.</span>
               ) : pending.credits !== undefined ? (
                 <>
-                  <span className="font-display text-4xl font-extrabold">{pending.credits}</span>
-                  <span className="text-sm text-graphite">Higgsfield kredisi harcanacak{pending.jobs ? ` · ${pending.jobs} iş` : ""}</span>
+                  <span className="font-display text-4xl font-extrabold">{money(pending.credits, unit)}</span>
+                  <span className="text-sm text-graphite">
+                    {spend}
+                    {pending.jobs ? ` · ${pending.jobs} iş` : ""}
+                  </span>
                 </>
               ) : (
-                <span className="text-sm">Higgsfield kredisi harcanacak.</span>
+                <span className="text-sm">{spend}.</span>
               )}
             </div>
             <div className="mt-6 flex justify-end gap-2">

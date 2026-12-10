@@ -249,7 +249,12 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
           if (!finished) {
             log(`${job.id}: başlatılıyor (${job.model})`);
             // Artwork goes first, as local paths: the Higgsfield CLI uploads them itself.
-            const created = await provider.submit({ job, imageReferences: [...art, ...(refs as string[])] });
+            // HTTP providers get dependency outputs as local files too (they can't read Higgsfield ids).
+            const depRefs =
+              provider.references === "file"
+                ? (job.dependsOn ?? []).map((d) => join(opts.outDir, state.jobs[d]?.file ?? ""))
+                : (refs as string[]);
+            const created = await provider.submit({ job, imageReferences: [...art, ...depRefs] });
             await record(job.id, { hash, status: "submitted", remoteId: created.id, error: undefined });
             finished = await provider.wait(created.id);
           }
@@ -259,7 +264,7 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
           const dir = join(opts.outDir, job.stage);
           await mkdir(dir, { recursive: true });
           const dest = join(dir, `${job.id}${extFor(finished.resultUrl)}`);
-          await (opts.download ?? defaultDownload)(finished.resultUrl, dest);
+          await (opts.download ?? provider.download?.bind(provider) ?? defaultDownload)(finished.resultUrl, dest);
           const file = relative(opts.outDir, dest).split("\\").join("/");
           await record(job.id, { hash, status: "completed", remoteId: submitted.id, resultUrl: finished.resultUrl, file });
           summary.done.push(job.id);

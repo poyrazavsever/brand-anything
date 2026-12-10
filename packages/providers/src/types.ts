@@ -20,10 +20,23 @@ export interface RemoteJob {
 
 /**
  * The contract every image provider adapter implements
- * (Higgsfield first; fal and Replicate later).
+ * (Higgsfield CLI, fal and Replicate HTTP APIs, and the demo provider).
  */
 export interface Provider {
   readonly name: string;
+  /**
+   * The unit `estimate` returns, for people: "kredi" (Higgsfield, the default)
+   * or "USD". `approximate` when the prices are list prices, not a quote.
+   */
+  readonly unit?: { label: string; approximate?: boolean };
+  /**
+   * How dependency outputs are handed over as image references: Higgsfield
+   * takes its own job ids ("id", the default); HTTP APIs need the image itself,
+   * so they get the downloaded file's absolute path ("file").
+   */
+  readonly references?: "id" | "file";
+  /** Saves a finished result; for APIs whose result URLs need auth. */
+  download?(url: string, dest: string): Promise<void>;
   /** Throws a ProviderError with a clear message if the job can't be sent as-is. */
   validate(req: ProviderRequest): void;
   /** Estimated cost in the provider's own unit (Higgsfield: credits). Creates no job. */
