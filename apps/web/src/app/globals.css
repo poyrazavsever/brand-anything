@@ -8,6 +8,7 @@
   --stock: #c9c3b6;
   --graphite: #2d2d2d;
   --line: #e2ddd2;
+  --done: #2f9e62;
 }
 
 @theme inline {
@@ -17,6 +18,7 @@
   --color-stock: var(--stock);
   --color-graphite: var(--graphite);
   --color-line: var(--line);
+  --color-done: var(--done);
   --font-sans: var(--font-inter);
   --font-display: var(--font-bricolage);
 }

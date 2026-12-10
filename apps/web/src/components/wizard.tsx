@@ -19,6 +19,18 @@ import {
   type Pick,
   type StepDef,
 } from "@brand-anything/core";
+import {
+  AppWindow,
+  Briefcase,
+  Coffee,
+  HeartHandshake,
+  Package,
+  ShoppingBag,
+  Smartphone,
+  Ticket,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { GenerateStep } from "./generate";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
@@ -243,6 +255,7 @@ function Progress({ step, furthest, onJump }: { step: number; furthest: number; 
         {SECTIONS.map((sec) => {
           const steps = STEPS.map((s, i) => ({ s, i })).filter(({ s }) => s.section === sec.id);
           const active = def.section === sec.id;
+          const done = !active && steps.every(({ i }) => i <= furthest);
           return (
             <div key={sec.id} className="min-w-0" style={{ flex: steps.length }}>
               <div className="flex gap-1">
@@ -253,11 +266,14 @@ function Progress({ step, furthest, onJump }: { step: number; furthest: number; 
                     onClick={() => onJump(i)}
                     title={s.title}
                     aria-label={s.title}
-                    className={`h-1.5 flex-1 rounded-full transition ${i === step ? "bg-signal" : i <= furthest ? "bg-ink" : "bg-line"}`}
+                    className={`h-1.5 flex-1 rounded-full transition ${i === step ? "bg-signal" : i <= furthest ? "bg-done" : "bg-line"}`}
                   />
                 ))}
               </div>
-              <p className={`mt-2 truncate text-[11px] uppercase tracking-[0.16em] ${active ? "text-ink" : "text-graphite/50"}`}>{sec.title}</p>
+              <p className={`mt-2 truncate text-[11px] uppercase tracking-[0.16em] ${active ? "text-ink" : done ? "text-done" : "text-graphite/50"}`}>
+                {done && "✓ "}
+                {sec.title}
+              </p>
             </div>
           );
         })}
@@ -309,22 +325,45 @@ function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; o
   );
 }
 
+const PRODUCT_ICONS: Record<string, LucideIcon> = {
+  saas: AppWindow,
+  "mobile-app": Smartphone,
+  "physical-product": Package,
+  ecommerce: ShoppingBag,
+  service: Briefcase,
+  "personal-brand": UserRound,
+  event: Ticket,
+  "food-beverage": Coffee,
+  nonprofit: HeartHandshake,
+};
+
 function ProductTypeStep({ spec, onPick }: { spec: BrandSpec; onPick: (id: BrandSpec["productType"] & string) => void }) {
   return (
     <StaggerGrid className="grid gap-3 sm:grid-cols-2">
-      {PRODUCT_TYPES.map((t) => (
-        <motion.button
-          key={t.id}
-          type="button"
-          variants={itemVariants}
-          whileHover={{ y: -3 }}
-          whileTap={{ scale: 0.96 }}
-          onClick={() => onPick(t.id)}
-          className={`rounded-2xl border px-5 py-4 text-left text-lg transition-colors ${spec.productType === t.id ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
-        >
-          {t.label}
-        </motion.button>
-      ))}
+      {PRODUCT_TYPES.map((t) => {
+        const Icon = PRODUCT_ICONS[t.id] ?? Package;
+        const on = spec.productType === t.id;
+        return (
+          <motion.button
+            key={t.id}
+            type="button"
+            variants={itemVariants}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => onPick(t.id)}
+            className={`group flex items-center gap-4 rounded-2xl border p-3 pr-5 text-left text-lg transition-colors ${on ? "border-ink bg-ink text-paper" : "border-line bg-white hover:border-stock"}`}
+          >
+            <motion.span
+              animate={on ? { rotate: [0, -12, 10, 0], scale: [1, 1.15, 1] } : { rotate: 0, scale: 1 }}
+              transition={{ duration: 0.45 }}
+              className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl transition-colors ${on ? "bg-signal text-ink" : "bg-paper text-ink group-hover:bg-signal/15"}`}
+            >
+              <Icon size={24} strokeWidth={2} aria-hidden />
+            </motion.span>
+            {t.label}
+          </motion.button>
+        );
+      })}
     </StaggerGrid>
   );
 }
