@@ -7,7 +7,8 @@ export type ApplicationGroup =
   | "packaging"
   | "print"
   | "digital"
-  | "signage";
+  | "signage"
+  | "presentation";
 
 export interface Application {
   id: string;
@@ -40,9 +41,12 @@ export const GROUP_LABELS: Record<ApplicationGroup, string> = {
   print: "Basılı",
   digital: "Dijital",
   signage: "Yönlendirme",
+  presentation: "Sunum",
 };
 
 export const APPLICATIONS: Application[] = [
+  // presentation: a bento board of the whole identity, and a 3D render of it
+  { id: "showcase-3d", name: "3D sunum grid'i", prompt: "3D brand showcase grid", group: "presentation", size: { w: 320, h: 240, unit: "mm" }, defaultFor: ALL, print: true },
   // stationery
   { id: "business-card", name: "Kartvizit", prompt: "business card", group: "stationery", size: { w: 85, h: 55, unit: "mm" }, bleed: 3, defaultFor: ALL, print: true },
   { id: "letterhead", name: "Antetli kâğıt A4", prompt: "A4 letterhead", group: "stationery", size: { w: 210, h: 297, unit: "mm" }, bleed: 3, defaultFor: ["service", "nonprofit"], print: true },

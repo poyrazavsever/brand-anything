@@ -67,7 +67,8 @@ test("every selected application with a template is rendered at its real size", 
       assert.equal(p.w, app.size!.w, `${doc.id} width`);
       assert.equal(p.h, app.size!.h, `${doc.id} height`);
       assert.ok(p.nodes.length > 0, `${doc.id}/${p.name} draws something`);
-      for (const c of fills(p.nodes)) assert.ok(palette.some((x) => x.hex === c), `${doc.id}: ${c} is a palette color`);
+      // Ink goes on paper in palette colours only; the showcase board is a screen image with tinted ground and shadows.
+      if (doc.id !== "showcase-3d") for (const c of fills(p.nodes)) assert.ok(palette.some((x) => x.hex === c), `${doc.id}: ${c} is a palette color`);
     }
   }
   const card = docs.find((d) => d.id === "business-card")!;
@@ -240,4 +241,16 @@ test("the landing page is self-contained, escaped, styled by the UI pick, and sk
   const dark = page({ uiStyle: { ids: ["ui-dark-pro"], note: "" } });
   const ground = dark.match(/--bg:(#[0-9A-F]{6})/)![1];
   assert.ok(contrast(ground, "#000000") < contrast(ground, "#FFFFFF"), "dark pro puts the page on the dark colour");
+});
+
+test("the showcase board is a bento grid with the business card inside, cut to its trim", () => {
+  const [doc] = renderPrintDocs({ ...assets, spec: { ...assets.spec, applications: ["showcase-3d"] } }, boxes);
+  const [board] = doc.pages;
+  assert.equal(board.name, "board");
+  const tiles = board.nodes.filter((n) => n.kind === "rect" && n.r === 7);
+  assert.equal(tiles.length, 14, "seven tiles, each with its shadow");
+  const cards = board.nodes.filter((n): n is Extract<typeof n, { kind: "group" }> => n.kind === "group" && n.children.some((c) => c.kind === "rect"));
+  assert.equal(cards.length, 2, "card front and back");
+  for (const g of cards)
+    for (const r of g.children) if (r.kind === "rect") assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 85 + 1e-9 && r.y + r.h <= 55 + 1e-9, "no bleed inside the board");
 });

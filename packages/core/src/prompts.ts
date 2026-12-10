@@ -240,7 +240,16 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
       stage: "mockup",
       phase: "kit",
       model: "seedream_v5_pro",
-      prompt: app.print
+      prompt:
+        app.id === "showcase-3d"
+          ? sentences(
+              "Turn the supplied flat brand board into a 3D rendered brand showcase",
+              "The same bento grid of rounded tiles, now thick physical tiles seen from a gentle isometric angle, floating with soft contact shadows",
+              "Keep every tile's artwork, logo, colors and text exactly as supplied; the business cards become real cards lying on their tile",
+              context,
+              "Clean studio light, subtle depth of field, premium Behance presentation, no extra text",
+            )
+          : app.print
         ? sentences(
             `Photorealistic studio product mockup of a ${app.prompt}`,
             `The first supplied images are the exact flat print artwork${ARTWORK_PAGES[app.id] ? ` (${ARTWORK_PAGES[app.id]})` : ""}: print it on the product exactly as given, same layout, colors, text and proportions`,
@@ -254,7 +263,7 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
             `Brand colors ${hex.join(", ")}`,
             "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
           ),
-      params: { aspect_ratio: "3:4" }, // seedream_v5_pro has no 4:5
+      params: { aspect_ratio: app.id === "showcase-3d" ? "4:3" : "3:4" }, // seedream_v5_pro has no 4:5
       dependsOn: [approved.logo!],
       ...(app.print ? { artwork: app.id } : {}),
     });

@@ -57,7 +57,7 @@ questions (audience, competitors) can be skipped.
 6. **Logo type** (`logoType.ids`, up to 3). Each type gets 2–3 candidates (3–6 total).
 7. **Mascot** (`mascot.ids`, one id, or `ms-none`). A mascot adds 2 candidates and a second approval.
 8. **App icon style** (`appIcon.ids`) and **UI style** (`uiStyle.ids`).
-9. **Applications:** start from `defaultApplications[productType]` and adjust. Digital items are rendered by code; physical ones become mockups.
+9. **Applications:** start from `defaultApplications[productType]` and adjust. Digital items are rendered by code; physical ones become mockups. `showcase-3d` (on by default) is a bento board of the whole identity, drawn locally, plus one 3D render made from it: one more image credit-wise.
 
 Every pick field also has a `note` for the user's own words ("softer corners",
 "like this but warmer"); put their remarks there, verbatim.

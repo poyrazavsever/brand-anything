@@ -190,6 +190,91 @@ function mug(ctx: Ctx): Page[] {
   return [{ name: "wrap", w, h, bleed, nodes }];
 }
 
+/** a·t + b·(1 − t), hex colours. */
+function mix(a: string, b: string, t: number): string {
+  const [x, y] = [parseColor(a)!, parseColor(b)!];
+  return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+/** A page's nodes cut to its trim box: bleed rectangles end at the edge. */
+function trimmed(page: Page): Node[] {
+  return page.nodes.flatMap((n): Node[] => {
+    if (n.kind !== "rect") return [n];
+    const x0 = Math.max(0, n.x), y0 = Math.max(0, n.y);
+    const x1 = Math.min(page.w, n.x + n.w), y1 = Math.min(page.h, n.y + n.h);
+    return x1 > x0 && y1 > y0 ? [{ ...n, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }] : [];
+  });
+}
+
+/**
+ * The showcase board: the identity as one bento grid of rounded tiles (logo,
+ * mascot, palette, type, business card, name), each lifted by a soft shadow.
+ * A presentation image in its own right, and the artwork the 3D render of
+ * the grid is made from.
+ */
+function showcase(ctx: Ctx): Page[] {
+  const { w, h } = size("showcase-3d");
+  const { bg, ink, primary, accent } = ctx.c;
+  const ground = mix(bg, ink, 0.9);
+  const shadow = mix(ground, ink, 0.82);
+  const M = 14, G = 7, R = 7;
+  const cw = (w - 2 * M - 3 * G) / 4, ch = (h - 2 * M - 2 * G) / 3;
+  const nodes: Node[] = [{ kind: "rect", x: 0, y: 0, w, h, fill: ground }];
+  const tile = (col: number, row: number, cols: number, rows: number, fill: string) => {
+    const t = { x: M + col * (cw + G), y: M + row * (ch + G), w: cols * cw + (cols - 1) * G, h: rows * ch + (rows - 1) * G };
+    nodes.push({ kind: "rect", ...t, x: t.x + 1.2, y: t.y + 2.4, fill: shadow, r: R }, { kind: "rect", ...t, fill, r: R });
+    return t;
+  };
+  const markOn = (fill: string) => (contrast(ink, fill) >= contrast(bg, fill) ? ctx.logo : ctx.logoOnDark);
+
+  // Logo, large.
+  const a = tile(0, 0, 2, 2, bg);
+  nodes.push(placeMark(ctx.logo, { x: a.x + a.w * 0.16, y: a.y + a.h * 0.2, w: a.w * 0.68, h: a.h * (ctx.nameInLogo ? 0.6 : 0.46) }).node);
+  if (!ctx.nameInLogo)
+    nodes.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 13, a.w * 0.7), x: a.x + a.w / 2, y: a.y + a.h * 0.84, fill: on(ctx, bg), anchor: "middle" }));
+
+  // Mascot (or the mark) on the primary colour.
+  const b = tile(2, 0, 1, 2, primary);
+  nodes.push(placeMark(ctx.mascot ?? markOn(primary), { x: b.x + 6, y: b.y + 10, w: b.w - 12, h: b.h - 20 }).node);
+
+  // Palette chips.
+  const c = tile(3, 0, 1, 1, bg);
+  const colors = ctx.spec.palette.colors.slice(0, 5);
+  const chipH = (c.h - 12 - (colors.length - 1) * 2) / Math.max(1, colors.length);
+  colors.forEach((k, i) => {
+    const y = c.y + 6 + i * (chipH + 2);
+    const r = Math.min(3, chipH / 2);
+    nodes.push({ kind: "rect", x: c.x + 5.6, y: y - 0.4, w: c.w - 11.2, h: chipH + 0.8, fill: mix(bg, ink, 0.85), r: r + 0.4 }); // hairline, so the ground colour shows
+    nodes.push({ kind: "rect", x: c.x + 6, y, w: c.w - 12, h: chipH, fill: k.hex.toUpperCase(), r });
+    if (chipH >= 6) nodes.push(text(ctx, k.hex.toUpperCase(), { font: ctx.body, size: Math.min(3, chipH * 0.4), x: c.x + 10, y: y + chipH / 2 + Math.min(3, chipH * 0.4) * 0.35, fill: contrast(ink, k.hex) >= contrast(bg, k.hex) ? ink : bg }));
+  });
+
+  // Type specimen.
+  const d = tile(3, 1, 1, 1, ink);
+  nodes.push(text(ctx, "Aa", { font: ctx.display, size: 30, x: d.x + 7, y: d.y + 36, fill: bg }));
+  nodes.push(text(ctx, ctx.display.family, { font: ctx.body, size: fit(ctx, ctx.display.family, ctx.body, 4, d.w - 14), x: d.x + 7, y: d.y + d.h - 8, fill: mix(bg, ink, 0.7) }));
+
+  // Business card, front and back, fanned on the accent colour.
+  const e = tile(0, 2, 2, 1, accent);
+  const card = TEMPLATES["business-card"](ctx);
+  const k = Math.min((e.w - 24) / (2 * 85 + 8), (e.h - 14) / 55);
+  card.forEach((page, i) => {
+    const x = e.x + (e.w - k * (2 * 85 + 8)) / 2 + i * k * (85 + 8);
+    const y = e.y + (e.h - k * 55) / 2;
+    nodes.push({ kind: "rect", x: x + 0.8, y: y + 1.6, w: k * 85, h: k * 55, fill: mix(accent, ink, 0.7), r: 1.5 });
+    nodes.push({ kind: "rect", x, y, w: k * 85, h: k * 55, fill: bg, r: 1.5 });
+    nodes.push({ kind: "group", x, y, scale: k, children: trimmed(page) });
+  });
+
+  // The mark reversed, and the name or the web address.
+  const f = tile(2, 2, 1, 1, ink);
+  nodes.push(placeMark(ctx.logoOnDark, { x: f.x + 10, y: f.y + 12, w: f.w - 20, h: f.h - 24 }).node);
+  const g = tile(3, 2, 1, 1, primary);
+  const line = ctx.contact.web || ctx.spec.name;
+  nodes.push(text(ctx, line, { font: ctx.display, size: fit(ctx, line, ctx.display, 9, g.w - 14), x: g.x + 7, y: g.y + g.h - 9, fill: on(ctx, primary) }));
+  return [{ name: "board", w, h, bleed: 0, nodes }];
+}
+
 export const TEMPLATES: Record<string, (ctx: Ctx) => Page[]> = {
   "business-card": businessCard,
   letterhead,
@@ -199,6 +284,7 @@ export const TEMPLATES: Record<string, (ctx: Ctx) => Page[]> = {
   tshirt,
   "tote-bag": toteBag,
   mug,
+  "showcase-3d": showcase,
 };
 
 /** Application ids that have a print template. */

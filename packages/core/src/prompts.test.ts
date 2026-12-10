@@ -136,3 +136,12 @@ test("contact details default to empty, older specs still parse, and they never 
   const spec = { ...parsed, contact: { ...parsed.contact, person: "Deniz Yılmaz", email: "deniz@patikahve.com" }, logoType: { ids: ["lt-symbol"], note: "" } };
   for (const job of planJobs(spec)) assert.doesNotMatch(job.prompt, /Deniz|patikahve\.com/);
 });
+
+test("the 3D showcase is rendered from the flat board, landscape, after the logo", () => {
+  const job = planJobs(spec()).find((j) => j.id === "mockup-showcase-3d")!;
+  assert.equal(job.artwork, "showcase-3d");
+  assert.equal(job.params.aspect_ratio, "4:3");
+  assert.deepEqual(job.dependsOn, ["logo-1"]);
+  assert.match(job.prompt, /^Turn the supplied flat brand board into a 3D rendered brand showcase/);
+  assert.ok(!planJobs(spec({ applications: ["mug"] })).some((j) => j.id === "mockup-showcase-3d"), "only when selected");
+});
