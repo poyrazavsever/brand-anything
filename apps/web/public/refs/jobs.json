@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "provider": "higgsfield",
+  "jobs": {
+    "lt-monoline": {
+      "hash": "8de6f101fdcb4963",
+      "status": "completed",
+      "remoteId": "7e4e98a6-06ec-49c8-9c70-54c6c64f6cf7",
+      "updatedAt": "2026-12-10T13:45:19.354Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133608_7e4e98a6-06ec-49c8-9c70-54c6c64f6cf7.png",
+      "file": "reference/lt-monoline.webp"
+    },
+    "su-clay-3d": {
+      "hash": "1c4f1f9c44febbe7",
+      "status": "completed",
+      "remoteId": "98b43cfd-5d11-4509-b441-1e916822c572",
+      "updatedAt": "2026-12-10T13:45:12.052Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133608_98b43cfd-5d11-4509-b441-1e916822c572.png",
+      "file": "reference/su-clay-3d.webp"
+    },
+    "su-editorial": {
+      "hash": "d71b20b23e85e509",
+      "status": "completed",
+      "remoteId": "fc648fc6-c869-4179-b4a5-aae00ce26cd1",
+      "updatedAt": "2026-12-10T13:45:18.515Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133609_fc648fc6-c869-4179-b4a5-aae00ce26cd1.png",
+      "file": "reference/su-editorial.webp"
+    },
+    "lt-emblem": {
+      "hash": "e84c72eec02891e0",
+      "status": "completed",
+      "remoteId": "8508cdeb-171e-40c9-ae3c-93d1f88e7692",
+      "updatedAt": "2026-12-10T13:45:37.934Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133644_8508cdeb-171e-40c9-ae3c-93d1f88e7692.png",
+      "file": "reference/lt-emblem.webp"
+    },
+    "ms-food": {
+      "hash": "1f9b12e0752e40b8",
+      "status": "completed",
+      "remoteId": "1571001c-eb67-4bb6-84f9-f0e0a57c0834",
+      "updatedAt": "2026-12-10T13:45:45.068Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133651_1571001c-eb67-4bb6-84f9-f0e0a57c0834.png",
+      "file": "reference/ms-food.webp"
+    },
+    "ms-animal": {
+      "hash": "7126c761fa4e033f",
+      "status": "completed",
+      "remoteId": "8768eaac-9c94-43b3-af90-2ee635196ee6",
+      "updatedAt": "2026-12-10T13:45:55.888Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133652_8768eaac-9c94-43b3-af90-2ee635196ee6.png",
+      "file": "reference/ms-animal.webp"
+    },
+    "ai-glossy": {
+      "hash": "6fb591316f491152",
+      "status": "completed",
+      "remoteId": "3a10b79e-43bb-4781-9b0a-f1dfb6354b59",
+      "updatedAt": "2026-12-10T13:46:04.627Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133710_3a10b79e-43bb-4781-9b0a-f1dfb6354b59.png",
+      "file": "reference/ai-glossy.webp"
+    },
+    "ai-paper": {
+      "hash": "7f428452c27ef6bf",
+      "status": "completed",
+      "remoteId": "346bd89f-793b-48b0-b0a2-1f04069cf1dd",
+      "updatedAt": "2026-12-10T13:46:11.765Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133717_346bd89f-793b-48b0-b0a2-1f04069cf1dd.png",
+      "file": "reference/ai-paper.webp"
+    },
+    "ui-editorial": {
+      "hash": "c9f5afa6914b162b",
+      "status": "completed",
+      "remoteId": "5257cb60-c2b1-48f3-927b-170edf9ed755",
+      "updatedAt": "2026-12-10T13:46:55.970Z",
+      "resultUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3HU8hJJi3XteWtxHqv7FLi5eX81/hf_20261210_133729_5257cb60-c2b1-48f3-927b-170edf9ed755.png",
+      "file": "reference/ui-editorial.webp"
+    },
+    "ui-bento": {
+      "hash": "015908a9e340e842",
+      "status": "failed",
+      "remoteId": "89e61c68-579b-4c15-898a-957233509d75",
+      "error": "iş failed durumunda bitti (89e61c68-579b-4c15-898a-957233509d75)",
+      "updatedAt": "2026-12-10T13:46:18.242Z"
+    }
+  }
+}

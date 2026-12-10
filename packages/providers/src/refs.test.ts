@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,14 +35,17 @@ test("reference images: priced first, made once, listed in the manifest", async 
     assert.equal(dry.estimate?.total, 2.5);
     assert.equal(p.submitted.length, 0);
 
-    const run = await runReferenceImages(p, { ids: ["su-swiss", "ms-food"], outDir: dir, manifest });
+    const encode = async (png: Buffer) => Buffer.from(`webp:${png}`);
+    const run = await runReferenceImages(p, { ids: ["su-swiss", "ms-food"], outDir: dir, manifest, encode });
     assert.deepEqual(run.done.sort(), ["ms-food", "su-swiss"]);
     const m = JSON.parse(await readFile(manifest, "utf8")) as Record<string, string>;
     assert.deepEqual(Object.keys(m).sort(), ["ms-food", "su-swiss"]);
-    assert.match(m["su-swiss"], /^\/refs\/reference\/su-swiss\.png\?v=/);
+    assert.match(m["su-swiss"], /^\/refs\/reference\/su-swiss\.webp\?v=/);
+    assert.equal(await readFile(join(dir, "reference/su-swiss.webp"), "utf8"), "webp:png");
+    assert.ok(!existsSync(join(dir, "reference/su-swiss.png")), "PNG is replaced");
 
     // A later run for another card keeps the earlier ones and pays nothing for them.
-    const again = await runReferenceImages(p, { ids: ["su-swiss", "ui-bento"], outDir: dir, manifest });
+    const again = await runReferenceImages(p, { ids: ["su-swiss", "ui-bento"], outDir: dir, manifest, encode });
     assert.deepEqual(again.cached, ["su-swiss"]);
     assert.deepEqual(again.done, ["ui-bento"]);
     assert.equal(Object.keys(JSON.parse(await readFile(manifest, "utf8"))).length, 3);

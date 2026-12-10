@@ -4,6 +4,8 @@ import { MoreLogoTypePreview, MoreStylePreview, moreMascotArt } from "./previews
 
 /** Generated preview images (`pnpm ba refs`), by card id. Cards without one are drawn in code. */
 const REFERENCE_IMAGES: Record<string, string> = IMAGES;
+/** These cards are drawn with the user's own name, palette and font; a generic picture would hide that. */
+const PERSONAL = new Set<ReferenceCard["category"]>(["logo-type", "app-icon"]);
 
 /*
  * Original, code-drawn previews for reference cards: no third-party imagery.
@@ -45,7 +47,7 @@ export function brandLook(spec: BrandSpec): BrandLook {
 const frame = "relative aspect-[4/3] w-full overflow-hidden rounded-2xl";
 
 export function Preview({ card, brand }: { card: ReferenceCard; brand: BrandLook }) {
-  const image = REFERENCE_IMAGES[card.id];
+  const image = PERSONAL.has(card.category) ? undefined : REFERENCE_IMAGES[card.id];
   if (image)
     return (
       <div className={`${frame} bg-paper`}>
