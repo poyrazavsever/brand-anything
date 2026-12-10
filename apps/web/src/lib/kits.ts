@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { DemoProvider, HiggsfieldProvider, kitStatus, runKit, type KitRunResult, type Provider } from "@brand-anything/providers";
+import { DemoProvider, HiggsfieldProvider, kitStatus, renderPrint, runKit, type KitRunResult, type Provider } from "@brand-anything/providers";
 
 /**
  * Local-only server side of the studio. Generation spends the user's
@@ -68,7 +68,7 @@ export function startRun(slug: string, opts: { only?: string[]; force?: boolean 
   if (runInfo(slug).running) throw new Error("Bu kit için zaten bir üretim çalışıyor.");
   const info: RunInfo = { running: true, startedAt: new Date().toISOString(), log: [] };
   runs.set(slug, info);
-  runKit(kitDir(slug), provider(), { ...opts, log: (l) => info.log.push(l) })
+  runKit(kitDir(slug), provider(), { ...opts, renderPrint: true, log: (l) => info.log.push(l) })
     .then((result) => (info.result = result))
     .catch((e) => (info.error = e instanceof Error ? e.message : String(e)))
     .finally(() => {
@@ -76,4 +76,18 @@ export function startRun(slug: string, opts: { only?: string[]; force?: boolean 
       info.finishedAt = new Date().toISOString();
     });
   return info;
+}
+
+// One print render per kit at a time.
+const g2 = globalThis as unknown as { __baPrints?: Map<string, Promise<unknown>> };
+const prints = (g2.__baPrints ??= new Map());
+
+/** Renders the print files (local, no credits). Concurrent calls share one render. */
+export function printKit(slug: string) {
+  let p = prints.get(slug);
+  if (!p) {
+    p = renderPrint(kitDir(slug)).finally(() => prints.delete(slug));
+    prints.set(slug, p);
+  }
+  return p;
 }

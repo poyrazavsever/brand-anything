@@ -7,6 +7,8 @@
  *   status  <kit>                              what is generated, what waits for approval
  *   run     <kit> [--dry-run] [--only a,b] [--force] [--concurrency n]
  *   approve <kit> <logo-2|mascot-1>           pick a candidate; unlocks the kit phase
+ *   print   <kit>                              print-ready PDF/SVG from the approved logo (local, free)
+ *   export  <kit> [--out file.zip]             the finished kit as one zip
  *
  * --demo uses a placeholder provider that spends nothing (use a separate --kits folder).
  * <kit> is a kit folder (kits/pati-kahve) or a brand.json (imported first).
@@ -15,8 +17,8 @@
  * it prints the credit estimate and creates no jobs.
  */
 import { existsSync, statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   APPLICATIONS,
@@ -34,7 +36,7 @@ import {
 } from "@brand-anything/core";
 import { DemoProvider } from "./demo";
 import { HiggsfieldProvider } from "./higgsfield";
-import { approve, kitSlug, kitStatus, readSpec, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderPrint, runKit, writeSpec } from "./kit";
 
 // `pnpm ba …` runs inside packages/providers; resolve paths from where the user typed it.
 if (process.env.INIT_CWD) process.chdir(process.env.INIT_CWD);
@@ -44,7 +46,9 @@ const USAGE = `Kullanım:
   brand-anything init    <brand.json> [--kits klasör]
   brand-anything status  <kit> [--json]
   brand-anything run     <kit> [--dry-run] [--only id,id] [--force] [--concurrency n] [--demo]
-  brand-anything approve <kit> <aday-id>      (ör. logo-2, mascot-1)`;
+  brand-anything approve <kit> <aday-id>      (ör. logo-2, mascot-1)
+  brand-anything print   <kit>                baskıya hazır PDF/SVG (yerel, kredi harcamaz)
+  brand-anything export  <kit> [--out kit.zip] kitin tamamı tek zip`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -56,6 +60,7 @@ const { values, positionals } = parseArgs({
     concurrency: { type: "string" },
     json: { type: "boolean" },
     demo: { type: "boolean" },
+    out: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -147,6 +152,14 @@ async function printStatus(dir: string) {
   if (s.logoSet.length) console.log(`Logo seti: ${s.logoSet.join(", ")}`);
   if (s.mascotSet.length) console.log(`Maskot seti: ${s.mascotSet.join(", ")}`);
   if (s.iconVector) console.log(`Uygulama ikonu (vektör): ${s.iconVector}`);
+  if (s.print.printable.length)
+    console.log(
+      s.print.files.length && s.print.upToDate
+        ? `Baskı dosyaları: ${s.print.files.length} uygulama → print/`
+        : s.print.ready
+          ? `Baskı dosyaları güncel değil: brand-anything print ${dir}`
+          : "Baskı dosyaları logo onayından sonra hazırlanır.",
+    );
 }
 
 try {
@@ -174,6 +187,7 @@ try {
       only: values.only?.split(",").map((s) => s.trim()).filter(Boolean),
       force: values.force,
       concurrency: values.concurrency ? Number(values.concurrency) : undefined,
+      renderPrint: true,
       log: (l) => console.log("  " + l),
     });
     if (summary.estimate) {
@@ -184,6 +198,17 @@ try {
       await printStatus(dir);
     }
     process.exitCode = summary.failed.length ? 1 : 0;
+  } else if (command === "print") {
+    const dir = await resolveKit(target);
+    const files = await renderPrint(dir);
+    if (!files.length) console.log("Seçili uygulamalar arasında baskı şablonu olan yok (kartvizit, antet, afiş, el ilanı, tişört, bez çanta, kupa).");
+    for (const f of files) console.log(`  ${f.name.padEnd(18)} ${f.size.padEnd(26)} ${[f.pdf, ...f.svgs].join(", ")}`);
+  } else if (command === "export") {
+    const dir = await resolveKit(target);
+    const slug = basename(dir);
+    const out = resolve(values.out ?? `${slug}-kit.zip`);
+    await writeFile(out, await exportKit(dir, slug));
+    console.log(`Kit paketi: ${out}`);
   } else {
     console.log(USAGE);
     process.exitCode = 1;

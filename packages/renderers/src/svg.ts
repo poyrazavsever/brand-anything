@@ -1,0 +1,20 @@
+import type { Node, Page } from "./ir";
+
+const f = (n: number) => String(Math.round(n * 1000) / 1000);
+
+function node(n: Node): string {
+  switch (n.kind) {
+    case "rect":
+      return `<rect x="${f(n.x)}" y="${f(n.y)}" width="${f(n.w)}" height="${f(n.h)}"${n.r ? ` rx="${f(n.r)}"` : ""} fill="${n.fill}"/>`;
+    case "path":
+      return n.d ? `<path d="${n.d}" fill="${n.fill}"${n.evenOdd ? ' fill-rule="evenodd"' : ""}/>` : "";
+    case "group":
+      return `<g transform="translate(${f(n.x)} ${f(n.y)}) scale(${f(n.scale)})">${n.children.map(node).join("")}</g>`;
+  }
+}
+
+/** The page at real size including bleed (user units are millimetres). */
+export function pageToSvg(p: Page): string {
+  const [W, H] = [p.w + 2 * p.bleed, p.h + 2 * p.bleed];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="${f(-p.bleed)} ${f(-p.bleed)} ${f(W)} ${f(H)}">${p.nodes.map(node).join("")}</svg>\n`;
+}

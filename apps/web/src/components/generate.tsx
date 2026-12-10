@@ -101,6 +101,28 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
     [spec.applications],
   );
 
+  // Print files are local and free: render them as soon as the logo is picked or the brief changes.
+  const [printed, setPrinted] = useState<{ key: string; error?: string }>();
+  const print = status?.print;
+  const printNeeded = !!print && print.ready && print.printable.length > 0 && !print.upToDate && !running;
+  const printKey = printNeeded ? `${slug}:${status?.spec.approvals.logo}:${status?.spec.approvals.mascot}:${print?.printable.join()}` : "";
+  const printing = !!printKey && printed?.key !== printKey;
+  const printError = printed?.key === printKey ? printed.error : undefined;
+  useEffect(() => {
+    if (!printKey) return;
+    let live = true;
+    api<Status>(`/api/kits/${slug}/print`, {})
+      .then((s) => {
+        if (!live) return;
+        setPrinted({ key: printKey });
+        setStatus(s);
+      })
+      .catch((e: Error) => live && setPrinted({ key: printKey, error: e.message }));
+    return () => {
+      live = false;
+    };
+  }, [printKey, slug]);
+
   if (!status)
     return (
       <div className="rounded-3xl border border-line bg-white p-8">
@@ -213,6 +235,15 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
             >
               {running ? "Üretiliyor…" : `${phaseLabel} →`}
             </motion.button>
+            {!pending.length && (
+              <a
+                href={`/api/kits/${status.slug}/export`}
+                download
+                className="rounded-full px-5 py-3.5 font-semibold text-paper ring-1 ring-white/30 transition hover:bg-white/10"
+              >
+                Kiti indir (.zip)
+              </a>
+            )}
           </div>
         </div>
         <AnimatePresence>
@@ -290,6 +321,23 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
         </AnimatePresence>
       </Section>
 
+      {!pending.length && status.print.printable.length > 0 && (
+        <Section
+          title="Baskı dosyaları"
+          hint={printing ? "Hazırlanıyor… (yerel, kredi harcamaz)" : "Gerçek ölçüde PDF (taşma payı + kesim işaretleri) ve SVG; yazılar çizgiye çevrili."}
+        >
+          {printError ? (
+            <p className="rounded-2xl bg-signal/10 px-4 py-3 text-sm">Baskı dosyaları hazırlanamadı: {printError}</p>
+          ) : (
+            <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
+              {(status.print.files.length ? status.print.files : status.print.printable.map((id) => ({ id, name: APPLICATIONS.find((a) => a.id === id)?.name ?? id, size: "", pdf: "", svgs: [] as string[] }))).map((f) => (
+                <PrintCard key={f.id} file={f} slug={status.slug} waiting={printing || !status.print.upToDate} />
+              ))}
+            </StaggerGrid>
+          )}
+        </Section>
+      )}
+
       {status.iconVector && (
         <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-signal">
           Uygulama ikonu, vektör (SVG) ↓
@@ -298,6 +346,40 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
 
       <ConfirmDialog pending={confirm} demo={demo} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
     </div>
+  );
+}
+
+/** A print document: first page as a preview, PDF and per-page SVG downloads. */
+function PrintCard({ file, slug, waiting }: { file: { id: string; name: string; size: string; pdf: string; svgs: string[] }; slug: string; waiting: boolean }) {
+  const preview = file.svgs[0];
+  const url = (f: string) => `/api/kits/${slug}/files/${f}`;
+  return (
+    <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="overflow-hidden rounded-3xl border border-line bg-white">
+      <div className="relative grid aspect-[4/3] place-items-center bg-[repeating-conic-gradient(#efebe3_0_25%,#f8f6f1_0_50%)] bg-[length:16px_16px] p-5">
+        {preview && !waiting ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`${url(preview)}?v=${encodeURIComponent(file.size)}`} alt={file.name} className="max-h-full max-w-full shadow-[0_8px_24px_-12px_rgb(17_17_17/0.45)]" />
+        ) : (
+          <span className="shimmer absolute inset-0 grid place-items-center text-sm text-graphite">Hazırlanıyor…</span>
+        )}
+      </div>
+      <div className="px-4 py-3">
+        <p className="truncate text-sm font-semibold">{file.name}</p>
+        <p className="truncate text-xs text-graphite">{file.size || "—"}</p>
+        {!waiting && file.pdf && (
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-signal">
+            <a href={url(file.pdf)} download>
+              PDF ↓
+            </a>
+            {file.svgs.map((s) => (
+              <a key={s} href={url(s)} download>
+                {file.svgs.length > 1 ? `SVG ${s.split("-").pop()!.replace(".svg", "")} ↓` : "SVG ↓"}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
 }
 

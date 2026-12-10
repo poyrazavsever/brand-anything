@@ -18,6 +18,8 @@ pnpm ba status <kit> [--json]     # what exists, what waits for approval
 pnpm ba run <kit> --dry-run       # credit estimate; creates no jobs
 pnpm ba run <kit>                 # generate what the plan holds now
 pnpm ba approve <kit> <logo-N|mascot-N>
+pnpm ba print <kit>               # print-ready PDF/SVG; local, spends nothing
+pnpm ba export <kit>              # the finished kit as one zip
 ```
 
 `<kit>` is a folder like `kits/pati-kahve`. The studio and the CLI share it:
@@ -112,10 +114,15 @@ in a way that regenerates the approved candidate, the approval is dropped and
 ## 4. Kit
 
 1. `pnpm ba run kits/<slug> --dry-run`: now it prices the app icon and one mockup per physical application.
-2. On a yes, `pnpm ba run kits/<slug>`.
-3. Finish with a short report: the kit folder, the approved logo set, the
-   icon and mockups, total credits spent, and anything that failed (with the
-   command to retry it).
+2. On a yes, `pnpm ba run kits/<slug>`. The run also renders the print files
+   (`print/*.pdf` and `*.svg`) for the business card, letterhead, posters,
+   flyer, tee, tote and mug when those are selected. That part is local and
+   free; `pnpm ba print kits/<slug>` redoes it on its own.
+3. `pnpm ba export kits/<slug>` packs the finished kit into `<slug>-kit.zip`.
+4. Finish with a short report: the kit folder and zip, the approved logo set,
+   the icon, mockups and print files, total credits spent, and anything that
+   failed (with the command to retry it). Mention that the contact details on
+   the business card and letterhead are placeholders.
 
 ## When things go wrong
 

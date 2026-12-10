@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { emptySpec, type BrandSpec } from "@brand-anything/core";
 import { encodePng, parseShapes } from "@brand-anything/vectorize";
-import { approve, kitSlug, kitStatus, readSpec, runKit, writeSpec } from "./kit";
+import type { Outliner } from "@brand-anything/renderers";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderPrint, runKit, writeSpec } from "./kit";
 import type { Provider, ProviderRequest } from "./types";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="rgb(255,247,232)" d="M 0 0 L 10 0 L 10 10 L 0 10 L 0 0 z"/><path fill="rgb(20,20,20)" d="M 1 1 z"/></svg>`;
@@ -168,4 +169,45 @@ test("raster mascots and app icons are traced into palette-exact SVG", () =>
     status = (await kitStatus(dir, "x"))!;
     assert.equal(status.iconVector, "app-icon/app-icon-vector.svg");
     assert.ok(existsSync(join(dir, "app-icon/app-icon-vector.svg")));
+  }));
+
+const boxes: Outliner = {
+  measure: (t, _f, size) => t.length * 0.6 * size,
+  outline: (t, _f, size, x, y) => [...t].map((_, i) => `M${x + i * 0.6 * size} ${y}h${0.5 * size}v${-0.7 * size}h${-0.5 * size}Z`).join(""),
+  capHeight: () => 0.7,
+};
+
+test("print files follow the approved logo, and the kit exports as one zip", () =>
+  kit(async (dir) => {
+    const p = new Fake();
+    await writeSpec(dir, spec({ applications: ["business-card", "mug", "envelope-dl"] }));
+    await runKit(dir, p, { download });
+    let status = (await kitStatus(dir, "x"))!;
+    assert.deepEqual(status.print.printable, ["business-card", "mug"]);
+    assert.equal(status.print.ready, false);
+    await assert.rejects(renderPrint(dir, { outliner: boxes }), /önce logoyu onayla/);
+
+    await approve(dir, "logo", "logo-1");
+    const files = await renderPrint(dir, { outliner: boxes });
+    assert.deepEqual(files.map((f) => f.id), ["business-card", "mug"]);
+    assert.deepEqual(files[0].svgs, ["print/business-card-front.svg", "print/business-card-back.svg"]);
+    assert.equal(files[0].size, "85 × 55 mm · 3 mm taşma");
+    assert.ok(existsSync(join(dir, "print/business-card.pdf")));
+    status = (await kitStatus(dir, "x"))!;
+    assert.ok(status.print.upToDate);
+
+    // Picking another printable application makes the files stale; the kit run re-renders them.
+    await writeSpec(dir, { ...(await readSpec(dir))!, applications: ["business-card", "mug", "letterhead"] });
+    assert.equal((await kitStatus(dir, "x"))!.print.upToDate, false);
+    await runKit(dir, p, { download, renderPrint: true, outliner: boxes });
+    status = (await kitStatus(dir, "x"))!;
+    assert.equal(status.print.upToDate, true);
+    assert.deepEqual(status.print.files.map((f) => f.id), ["business-card", "mug", "letterhead"]);
+
+    const z = await exportKit(dir, "pati-kahve");
+    const names = [...z.toString("latin1").matchAll(/pati-kahve\/[^\x00-\x1f]+?\.(?:svg|pdf|json|css|txt|png)/g)].map((m) => m[0]);
+    for (const f of ["pati-kahve/README.txt", "pati-kahve/brand.json", "pati-kahve/palette.css", "pati-kahve/logo/approved/logo-mono.svg", "pati-kahve/print/business-card.pdf"])
+      assert.ok(names.includes(f), `${f} in zip`);
+    assert.ok(!names.some((n) => n.includes("logo/logo-")), "unpicked candidates stay out");
+    assert.ok(!names.includes("pati-kahve/print/manifest.json"));
   }));

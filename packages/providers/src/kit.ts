@@ -8,10 +8,13 @@
  *   logo/approved/    palette-exact logo set built from the approved candidate
  *   mascot/approved/  the same for the approved mascot (PNG results are traced)
  *   app-icon/app-icon-vector.svg   traced copy of a raster app icon
+ *   print/            print-ready PDF + SVG per printable application
+ *   fonts/            brand fonts (TTF) used to outline text in print files
  */
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import {
   BrandSpecSchema,
   pendingApprovals,
@@ -21,7 +24,19 @@ import {
   type GenerationJob,
 } from "@brand-anything/core";
 import type { BrandColor } from "@brand-anything/core";
-import { decodePng, isPng, logoVariants, traceRaster } from "@brand-anything/vectorize";
+import {
+  PRINTABLE,
+  fontkitOutliner,
+  fontsFor,
+  loadGoogleFonts,
+  markFromSvg,
+  pageToSvg,
+  pagesToPdf,
+  renderPrintDocs,
+  zip,
+  type Outliner,
+} from "@brand-anything/renderers";
+import { decodePng, isPng, logoVariants, stripBackground, traceRaster } from "@brand-anything/vectorize";
 import { jobHash, runPlan, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
 import type { Provider } from "./types";
 
@@ -73,6 +88,53 @@ export interface KitStatus {
   mascotSet: string[];
   /** Vector copy of the app icon, when the model returned a raster. */
   iconVector?: string;
+  print: PrintStatus;
+}
+
+export interface PrintFile {
+  /** Application id, e.g. "business-card". */
+  id: string;
+  name: string;
+  /** "85 × 55 mm · 3 mm taşma" */
+  size: string;
+  pdf: string;
+  svgs: string[];
+}
+
+export interface PrintStatus {
+  /** Selected applications that have a print template. */
+  printable: string[];
+  /** The logo is approved, so print files can be rendered. */
+  ready: boolean;
+  files: PrintFile[];
+  /** Files were rendered from the current brief and approvals. */
+  upToDate: boolean;
+}
+
+const PRINT_MANIFEST = "print/manifest.json";
+
+/** Everything the print files depend on. */
+function printHash(spec: BrandSpec): string {
+  const input = {
+    v: 1,
+    name: spec.name,
+    idea: spec.idea,
+    palette: spec.palette.colors,
+    typography: spec.typography,
+    applications: spec.applications.filter((a) => PRINTABLE.includes(a)),
+    approvals: spec.approvals,
+  };
+  return createHash("sha1").update(JSON.stringify(input)).digest("hex").slice(0, 16);
+}
+
+async function printStatus(kitDir: string, spec: BrandSpec): Promise<PrintStatus> {
+  const printable = spec.applications.filter((a) => PRINTABLE.includes(a));
+  const manifestFile = join(/*turbopackIgnore: true*/ kitDir, PRINT_MANIFEST);
+  const manifest = existsSync(manifestFile)
+    ? (JSON.parse(await readFile(manifestFile, "utf8")) as { hash: string; files: PrintFile[] })
+    : undefined;
+  const ready = !!spec.approvals.logo && existsSync(join(/*turbopackIgnore: true*/ kitDir, "logo/approved/logo-transparent.svg"));
+  return { printable, ready, files: manifest?.files ?? [], upToDate: !!manifest && manifest.hash === printHash(spec) };
 }
 
 const VARIANTS = ["", "-transparent", "-mono", "-reverse"];
@@ -111,7 +173,16 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
   const set = (slot: ApprovalSlot) => (spec.approvals[slot] ? markFiles(slot).filter(present) : []);
   const icon = state?.jobs["app-icon"];
   const iconVector = icon?.status === "completed" && !icon.file?.endsWith(".svg") && present(ICON_VECTOR) ? ICON_VECTOR : undefined;
-  return { slug, spec, pending: pendingApprovals(spec, plan), jobs: views(plan, state), logoSet: set("logo"), mascotSet: set("mascot"), iconVector };
+  return {
+    slug,
+    spec,
+    pending: pendingApprovals(spec, plan),
+    jobs: views(plan, state),
+    logoSet: set("logo"),
+    mascotSet: set("mascot"),
+    iconVector,
+    print: await printStatus(kitDir, spec),
+  };
 }
 
 /**
@@ -179,7 +250,11 @@ export interface KitRunResult extends RunSummary {
  * candidate was regenerated, the user approved a picture that no longer
  * exists, so the approval is cleared and must be given again.
  */
-export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunOptions, "outDir"> = {}): Promise<KitRunResult> {
+export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunOptions, "outDir"> & {
+    /** Also (re)render print files when they are out of date (fetches fonts once). */
+    renderPrint?: boolean;
+    outliner?: Outliner;
+  } = {}): Promise<KitRunResult> {
   const stored = await readSpec(kitDir);
   if (!stored) throw new Error(`${kitDir} içinde brand.json yok`);
   // Drop approvals whose candidate went stale *before* planning, so no kit
@@ -200,6 +275,111 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
     await finalizeMark(kitDir, final, "logo");
     await finalizeMark(kitDir, final, "mascot");
     if (summary.done.includes("app-icon")) await vectorizeIcon(kitDir, final);
+    // Print files are local and free: keep them in step with the kit.
+    const print = (await kitStatus(kitDir, ""))!.print;
+    if (opts.renderPrint && print.ready && print.printable.length && !print.upToDate)
+      await renderPrint(kitDir, { outliner: opts.outliner }).catch((e) => opts.log?.(`baskı dosyaları: ${e instanceof Error ? e.message : e}`));
   }
   return { ...summary, revoked };
+}
+
+/**
+ * Renders print-ready files (PDF with trim/bleed boxes and crop marks, plus
+ * an SVG per page) for every selected application that has a template,
+ * from the approved logo set. Local and free; fonts are fetched once from
+ * Google Fonts into fonts/. `outliner` replaces the font step (tests).
+ */
+export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } = {}): Promise<PrintFile[]> {
+  const status = await kitStatus(kitDir, "");
+  if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
+  const { spec } = status;
+  if (!status.print.ready) throw new Error("Baskı dosyaları için önce logoyu onayla");
+  const read = (f: string) => readFile(join(kitDir, f), "utf8");
+  const mascotFile = "mascot/approved/mascot-transparent.svg";
+  const assets = {
+    spec,
+    logo: markFromSvg(await read("logo/approved/logo-transparent.svg")),
+    logoOnDark: markFromSvg(stripBackground(await read("logo/approved/logo-reverse.svg"))),
+    mascot: spec.approvals.mascot && existsSync(join(kitDir, mascotFile)) ? markFromSvg(await read(mascotFile)) : undefined,
+  };
+  const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
+  const docs = renderPrintDocs(assets, outliner);
+
+  const dir = join(kitDir, "print");
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  const files: PrintFile[] = [];
+  for (const doc of docs) {
+    const pdf = `print/${doc.id}.pdf`;
+    await writeFile(join(kitDir, pdf), pagesToPdf(doc.pages, `${spec.name} · ${doc.name}`));
+    const svgs: string[] = [];
+    for (const page of doc.pages) {
+      const svg = doc.pages.length > 1 ? `print/${doc.id}-${page.name}.svg` : `print/${doc.id}.svg`;
+      await writeFile(join(kitDir, svg), pageToSvg(page));
+      svgs.push(svg);
+    }
+    const p = doc.pages[0];
+    files.push({ id: doc.id, name: doc.name, size: `${p.w} × ${p.h} mm${p.bleed ? ` · ${p.bleed} mm taşma` : ""}`, pdf, svgs });
+  }
+  await writeFile(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(spec), files }, null, 2) + "\n");
+  return files;
+}
+
+async function walk(dir: string): Promise<string[]> {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...(await walk(p)));
+    else out.push(p);
+  }
+  return out;
+}
+
+/**
+ * The finished kit as one zip, under a `<slug>/` folder: brand.json, the
+ * approved logo and mascot sets, app icon, mockups, print files, fonts, the
+ * palette as CSS/JSON and a short README. Candidates that weren't picked stay out.
+ */
+export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
+  const status = await kitStatus(kitDir, slug);
+  if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
+  const { spec } = status;
+  const include = ["logo/approved", "mascot/approved", "app-icon", "mockup", "print", "fonts"];
+  const files = (await Promise.all(include.map((d) => walk(join(kitDir, d))))).flat().sort();
+  const entries = await Promise.all(
+    files
+      .map((f) => relative(kitDir, f).split(sep).join("/"))
+      .filter((f) => f !== PRINT_MANIFEST)
+      .map(async (f) => ({ name: `${slug}/${f}`, data: await readFile(join(kitDir, f)) })),
+  );
+  const vars = spec.palette.colors.map((c) => `  --${c.role}: ${c.hex}; /* ${c.name} */`).join("\n");
+  const type = [spec.typography.display, spec.typography.body].filter(Boolean).map((t) => `${t!.family} ${t!.weight}`);
+  const readme = [
+    `${spec.name} — marka kiti`,
+    "",
+    spec.idea,
+    "",
+    `Renkler: ${spec.palette.colors.map((c) => `${c.name} ${c.hex}`).join(", ")}`,
+    `Yazı tipleri: ${type.join(" + ") || "—"}`,
+    "",
+    "logo/approved/     logo: ana, şeffaf, tek renk, ters (SVG, palete birebir)",
+    "mascot/approved/   maskot, aynı dört varyant",
+    "app-icon/          uygulama ikonu",
+    "mockup/            uygulama mockup'ları",
+    "print/             baskıya hazır PDF (taşma + kesim işaretleri) ve SVG",
+    "fonts/             baskı dosyalarında kullanılan yazı tipleri (Google Fonts, OFL)",
+    "palette.css        renkler CSS değişkenleri olarak",
+    "",
+    "Kartvizit ve antetli kâğıttaki iletişim bilgileri örnektir; SVG'den düzenleyebilirsin.",
+    "Brand Anything ile üretildi: https://github.com/poyrazavsever/brand-anything",
+    "",
+  ].join("\n");
+  return zip([
+    { name: `${slug}/README.txt`, data: readme },
+    { name: `${slug}/brand.json`, data: JSON.stringify(spec, null, 2) + "\n" },
+    { name: `${slug}/palette.css`, data: `:root {\n${vars}\n}\n` },
+    { name: `${slug}/palette.json`, data: JSON.stringify(spec.palette.colors, null, 2) + "\n" },
+    ...entries,
+  ]);
 }

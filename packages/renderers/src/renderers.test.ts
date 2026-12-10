@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { inflateRawSync, inflateSync } from "node:zlib";
+import { APPLICATIONS, emptySpec, type BrandSpec } from "@brand-anything/core";
+import {
+  PRINTABLE,
+  fontkitOutliner,
+  markFromSvg,
+  pageToSvg,
+  pagesToPdf,
+  pathOps,
+  renderPrintDocs,
+  trimMark,
+  zip,
+  type Node,
+  type Outliner,
+  type Page,
+} from "./index";
+
+/** Every glyph is a box 0.6em wide and 0.7em tall: lets layout be tested without font files. */
+const boxes: Outliner = {
+  measure: (t, _f, size) => t.length * 0.6 * size,
+  outline: (t, _f, size, x, y) =>
+    [...t].map((_, i) => `M${x + i * 0.6 * size} ${y}h${0.5 * size}v${-0.7 * size}h${-0.5 * size}Z`).join(""),
+  capHeight: () => 0.7,
+};
+
+const palette = [
+  { name: "Cream", hex: "#FFF7E8", role: "background" as const },
+  { name: "Ink", hex: "#1B1A17", role: "text" as const },
+  { name: "Tomato", hex: "#FF4B3E", role: "primary" as const },
+];
+const spec: BrandSpec = {
+  ...emptySpec(),
+  name: "Pati Kahve",
+  idea: "Kedilerin de hoş karşılandığı küçük bir mahalle kahvecisi; sabah erkenden açılır.",
+  palette: { colors: palette },
+  typography: { display: { family: "Nunito", source: "google:Nunito", weight: 900 }, body: { family: "Nunito Sans", source: "google:Nunito Sans", weight: 400 } },
+  applications: [...PRINTABLE, "envelope-dl"],
+};
+const symbol = markFromSvg(`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#1B1A17"/><circle cx="50" cy="50" r="10" fill="#FF4B3E"/></svg>`);
+const reverse = markFromSvg(`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#FFF7E8"/><circle cx="50" cy="50" r="10" fill="#FF4B3E"/></svg>`);
+const assets = { spec, logo: symbol, logoOnDark: reverse };
+
+function fills(nodes: Node[]): string[] {
+  return nodes.flatMap((n) => (n.kind === "group" ? fills(n.children) : [n.fill]));
+}
+const textPaths = (p: Page) => p.nodes.filter((n) => n.kind === "path").length;
+
+test("every selected application with a template is rendered at its real size", () => {
+  const docs = renderPrintDocs(assets, boxes);
+  assert.deepEqual(
+    docs.map((d) => d.id),
+    PRINTABLE,
+    "envelope has no template yet and is skipped",
+  );
+  for (const doc of docs) {
+    const app = APPLICATIONS.find((a) => a.id === doc.id)!;
+    for (const p of doc.pages) {
+      assert.equal(p.w, app.size!.w, `${doc.id} width`);
+      assert.equal(p.h, app.size!.h, `${doc.id} height`);
+      assert.ok(p.nodes.length > 0, `${doc.id}/${p.name} draws something`);
+      for (const c of fills(p.nodes)) assert.ok(palette.some((x) => x.hex === c), `${doc.id}: ${c} is a palette color`);
+    }
+  }
+  const card = docs.find((d) => d.id === "business-card")!;
+  assert.deepEqual(card.pages.map((p) => p.name), ["front", "back"]);
+  assert.equal(card.pages[0].bleed, 3);
+  const tee = docs.find((d) => d.id === "tshirt")!;
+  assert.ok(tee.pages.every((p) => p.bleed === 0 && !p.nodes.some((n) => n.kind === "rect")), "tee print areas are transparent");
+});
+
+test("the name is set next to a symbol, not next to a wordmark", () => {
+  const front = (logo = symbol) => renderPrintDocs({ ...assets, logo }, boxes, ["business-card"])[0].pages[0];
+  const wordmark = markFromSvg(`<svg viewBox="0 0 400 100"><rect x="10" y="30" width="380" height="40" fill="#1B1A17"/></svg>`);
+  assert.equal(textPaths(front()), 1, "symbol: name added");
+  assert.equal(textPaths(front(wordmark)), 0, "wordmark: logo alone");
+});
+
+test("marks are trimmed to what they draw", () => {
+  const m = trimMark(symbol);
+  assert.deepEqual([m.x, m.y, m.w, m.h].map(Math.round), [20, 20, 60, 60]);
+});
+
+test("SVG pages are real size with bleed", () => {
+  const p = renderPrintDocs(assets, boxes, ["business-card"])[0].pages[0];
+  assert.match(pageToSvg(p), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="91mm" height="61mm" viewBox="-3 -3 91 61">/);
+});
+
+test("PDF has one page per page, correct boxes, valid xref", () => {
+  const card = renderPrintDocs(assets, boxes, ["business-card"])[0];
+  const pdf = pagesToPdf(card.pages, "Pati Kahve · Kartvizit");
+  const text = pdf.toString("latin1");
+  assert.ok(text.startsWith("%PDF-1.7"));
+  assert.equal(text.match(/\/Type \/Page\b/g)?.length, 2);
+  // xref offsets point at their objects
+  const start = Number(text.match(/startxref\n(\d+)/)![1]);
+  const rows = text.slice(start).split("\n").slice(3).filter((r) => / n $/.test(r));
+  rows.forEach((r, i) => assert.ok(text.startsWith(`${i + 1} 0 obj`, Number(r.slice(0, 10))), `object ${i + 1}`));
+  // 85 × 55 mm trim, 3 mm bleed, 10 mm for crop marks: trim starts 13 mm in
+  const mm = (v: number) => String(Math.round((v * 72) / 25.4 * 1000) / 1000);
+  assert.ok(text.includes(`/TrimBox [${mm(13)} ${mm(13)} ${mm(98)} ${mm(68)}]`), "TrimBox");
+  assert.ok(text.includes(`/BleedBox [${mm(10)} ${mm(10)} ${mm(101)} ${mm(71)}]`), "BleedBox");
+  // content streams draw in palette colors and carry crop marks
+  const streams = [...pdf.toString("latin1").matchAll(/(?<!end)stream\n/g)].map((m) => {
+    const from = m.index! + m[0].length;
+    const to = text.indexOf("\nendstream", from);
+    return inflateSync(pdf.subarray(from, to)).toString("latin1");
+  });
+  assert.equal(streams.length, 2);
+  assert.match(streams[0], /1 0.969 0.91 rg/, "cream");
+  assert.match(streams[0], /\nS\nQ$/, "crop marks stroked last");
+  assert.equal(pagesToPdf(card.pages, "x").toString("hex"), pagesToPdf(card.pages, "x").toString("hex"), "deterministic");
+});
+
+test("path data converts to PDF operators: relative, quadratic, arcs", () => {
+  assert.equal(pathOps("M1 2 l3 0 v4 z"), "1 2 m\n4 2 l\n4 6 l\nh");
+  assert.match(pathOps("M0 0 Q 3 3 6 0"), /^0 0 m\n2 2 4 2 6 0 c$/);
+  const arc = pathOps("M0 0 A10 10 0 0 1 20 0");
+  assert.match(arc, / c$/);
+  assert.ok(arc.trim().endsWith("20 0 c"), arc);
+});
+
+test("zip round-trips its entries", () => {
+  const files = [
+    { name: "brand.json", data: JSON.stringify(spec) },
+    { name: "print/kartvizit.pdf", data: Buffer.from([1, 2, 3]) },
+    { name: "logo/çay ş.svg", data: "<svg/>" },
+  ];
+  const z = zip(files);
+  const end = z.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.equal(z.readUInt16LE(end + 10), 3);
+  let at = z.readUInt32LE(end + 16);
+  for (const f of files) {
+    const method = z.readUInt16LE(at + 10);
+    const size = z.readUInt32LE(at + 20);
+    const nameLen = z.readUInt16LE(at + 28);
+    const local = z.readUInt32LE(at + 42);
+    assert.equal(z.subarray(at + 46, at + 46 + nameLen).toString("utf8"), f.name);
+    const dataAt = local + 30 + z.readUInt16LE(local + 26);
+    const body = z.subarray(dataAt, dataAt + size);
+    const raw = method === 8 ? inflateRawSync(body) : body;
+    assert.deepEqual(raw, typeof f.data === "string" ? Buffer.from(f.data) : f.data);
+    at += 46 + nameLen;
+  }
+});
+
+const OUTFIT = new URL("../../../brandkit/fonts/Outfit.ttf", import.meta.url);
+test("fontkit outlines real letters, Turkish included", { skip: !existsSync(OUTFIT) && "brandkit/fonts/Outfit.ttf not present" }, () => {
+  const o = fontkitOutliner(new Map([["Outfit@800", readFileSync(OUTFIT)]]));
+  const font = { family: "Outfit", weight: 800 };
+  const w = o.measure("Şığ", font, 10);
+  assert.ok(w > 10 && w < 30, `width ${w}`);
+  assert.match(o.outline("Şığ", font, 10, 0, 10), /^M[\d.]+ [\d.]+/);
+  assert.ok(o.measure("Şığ", { family: "Missing", weight: 400 }, 10) > 0, "falls back to a loaded font");
+});

@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@brand-anything/core": "workspace:*",
+    "@brand-anything/renderers": "workspace:*",
     "@brand-anything/vectorize": "workspace:*"
   },
   "devDependencies": {
