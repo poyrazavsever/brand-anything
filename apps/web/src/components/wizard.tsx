@@ -16,6 +16,7 @@ import {
   type Pick,
   type ProductType,
 } from "@brand-anything/core";
+import { GenerateStep } from "./generate";
 import { RefCard } from "./ref-card";
 
 const STORAGE_KEY = "brand-anything:spec";
@@ -52,12 +53,28 @@ export function Wizard() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    // /studio?kit=<slug>: open a kit started elsewhere (CLI, agent skill) on the generate step.
+    const kit = new URLSearchParams(window.location.search).get("kit");
+    if (kit) {
+      fetch(`/api/kits/${encodeURIComponent(kit)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((s: { spec: BrandSpec }) => {
+          setSpec({ ...emptySpec(), ...s.spec });
+          setStep(STEPS.findIndex((x) => x.kind === "generate"));
+        })
+        .catch(() => {})
+        .finally(() => {
+          window.history.replaceState(null, "", "/studio");
+          setLoaded(true);
+        });
+      return;
+    }
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
         const saved = JSON.parse(raw) as { spec: BrandSpec; step: number };
         // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from storage
-        setSpec(saved.spec);
+        setSpec({ ...emptySpec(), ...saved.spec }); // older saves lack newer fields
         setStep(saved.step);
       } catch {}
     }
@@ -118,6 +135,7 @@ export function Wizard() {
         {def.kind === "typography" && <TypeStep spec={spec} update={update} />}
         {def.kind === "applications" && <ApplicationsStep spec={spec} update={update} />}
         {def.kind === "review" && <ReviewStep spec={spec} />}
+        {def.kind === "generate" && <GenerateStep spec={spec} />}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-paper/95 backdrop-blur">
@@ -375,18 +393,19 @@ function ReviewStep({ spec }: { spec: BrandSpec }) {
           <dd>{spec.typography.display ? `${spec.typography.display.family} + ${spec.typography.body?.family}` : "—"}</dd>
           <dt className="text-graphite">Uygulamalar</dt>
           <dd>{spec.applications.length} öğe</dd>
-          <dt className="text-graphite">Üretim işi</dt>
-          <dd>{jobs.length} job</dd>
+          <dt className="text-graphite">İlk üretim</dt>
+          <dd>{jobs.length} aday (logo{jobs.some((j) => j.stage === "mascot") ? " + maskot" : ""})</dd>
         </dl>
         <button type="button" onClick={download} className="mt-6 rounded-full bg-signal px-6 py-3 font-semibold text-ink">
           brand.json indir
         </button>
         <p className="mt-4 text-sm text-graphite">
-          Bu dosya üretim hattının girdisi. Agent skill ve CLI ile otomatik üretim bir sonraki fazda geliyor.
+          Bu dosya üretim hattının girdisi. Bir sonraki adımda buradan üretebilir ya da terminalde{" "}
+          <code className="rounded bg-paper px-1.5 py-0.5 text-xs">pnpm ba run brand.json</code> ile devam edebilirsin.
         </p>
       </div>
       <div>
-        <p className="text-xs uppercase tracking-[0.16em] text-graphite">Üretim planı</p>
+        <p className="text-xs uppercase tracking-[0.16em] text-graphite">Üretim planı · önce adaylar, seçimden sonra kit</p>
         <ul className="mt-3 grid gap-2">
           {jobs.map((j) => (
             <li key={j.id} className="rounded-2xl border border-line bg-white/70 p-4">

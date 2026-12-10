@@ -1,0 +1,79 @@
+import { resolve } from "node:path";
+import { DemoProvider, HiggsfieldProvider, kitStatus, runKit, type KitRunResult, type Provider } from "@brand-anything/providers";
+
+/**
+ * Local-only server side of the studio. Generation spends the user's
+ * Higgsfield credits through their own CLI login, so every route checks that
+ * the request comes from this machine's browser (see `guard`).
+ */
+
+/** BRAND_PROVIDER=demo: placeholder images, no credits. Kept in its own folder so it never touches real kits. */
+export const DEMO = process.env.BRAND_PROVIDER === "demo";
+
+export const KITS_DIR = process.env.BRAND_KITS_DIR ?? resolve(/*turbopackIgnore: true*/ process.cwd(), DEMO ? "../../kits-demo" : "../../kits");
+
+export const kitDir = (slug: string) => resolve(KITS_DIR, slug);
+
+export function validSlug(slug: string) {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+}
+
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/**
+ * Rejects requests that don't come from a local page: a non-local Host
+ * (LAN access, DNS rebinding) or, for writes, a foreign Origin (another site
+ * posting to localhost).
+ */
+export function guard(req: Request): Response | undefined {
+  const host = req.headers.get("host") ?? "";
+  if (!LOCAL_HOST.test(host)) return Response.json({ error: "Studio API yalnızca localhost'tan kullanılabilir." }, { status: 403 });
+  const origin = req.headers.get("origin");
+  if (req.method !== "GET" && origin && new URL(origin).host !== host)
+    return Response.json({ error: "Başka bir siteden gelen istek reddedildi." }, { status: 403 });
+  return undefined;
+}
+
+export interface RunInfo {
+  running: boolean;
+  dryRun?: boolean;
+  startedAt?: string;
+  finishedAt?: string;
+  log: string[];
+  result?: Omit<KitRunResult, "estimate">;
+  error?: string;
+}
+
+// Survives dev-server hot reloads.
+const g = globalThis as unknown as { __baRuns?: Map<string, RunInfo>; __baProvider?: Provider };
+const runs = (g.__baRuns ??= new Map());
+const provider = () => (g.__baProvider ??= DEMO ? new DemoProvider() : new HiggsfieldProvider());
+
+export function runInfo(slug: string): RunInfo {
+  return runs.get(slug) ?? { running: false, log: [] };
+}
+
+export async function status(slug: string) {
+  const s = await kitStatus(kitDir(slug), slug);
+  return s && { ...s, run: runInfo(slug), provider: DEMO ? "demo" : "higgsfield" };
+}
+
+export async function estimate(slug: string) {
+  const r = await runKit(kitDir(slug), provider(), { dryRun: true });
+  return { total: r.estimate?.total ?? 0, perJob: r.estimate?.perJob ?? {}, cached: r.cached };
+}
+
+/** Starts a run in the background; the UI polls `status`. */
+export function startRun(slug: string, opts: { only?: string[]; force?: boolean }): RunInfo {
+  if (runInfo(slug).running) throw new Error("Bu kit için zaten bir üretim çalışıyor.");
+  const info: RunInfo = { running: true, startedAt: new Date().toISOString(), log: [] };
+  runs.set(slug, info);
+  runKit(kitDir(slug), provider(), { ...opts, log: (l) => info.log.push(l) })
+    .then((result) => (info.result = result))
+    .catch((e) => (info.error = e instanceof Error ? e.message : String(e)))
+    .finally(() => {
+      info.running = false;
+      info.finishedAt = new Date().toISOString();
+    });
+  return info;
+}
