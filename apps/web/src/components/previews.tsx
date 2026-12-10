@@ -1,5 +1,9 @@
 import type { BrandSpec, ReferenceCard } from "@brand-anything/core";
+import IMAGES from "@/lib/reference-images.json";
 import { MoreLogoTypePreview, MoreStylePreview, moreMascotArt } from "./previews-more";
+
+/** Generated preview images (`pnpm ba refs`), by card id. Cards without one are drawn in code. */
+const REFERENCE_IMAGES: Record<string, string> = IMAGES;
 
 /*
  * Original, code-drawn previews for reference cards: no third-party imagery.
@@ -41,6 +45,14 @@ export function brandLook(spec: BrandSpec): BrandLook {
 const frame = "relative aspect-[4/3] w-full overflow-hidden rounded-2xl";
 
 export function Preview({ card, brand }: { card: ReferenceCard; brand: BrandLook }) {
+  const image = REFERENCE_IMAGES[card.id];
+  if (image)
+    return (
+      <div className={`${frame} bg-paper`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      </div>
+    );
   switch (card.category) {
     case "style-universe":
       return <StylePreview card={card} />;

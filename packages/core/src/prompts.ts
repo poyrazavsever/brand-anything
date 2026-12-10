@@ -4,7 +4,7 @@ import { APPLICATIONS } from "./catalog";
 
 export type JobModel = "recraft_v4_1" | "gpt_image_2" | "seedream_v5_pro";
 
-export type JobStage = "logo" | "mascot" | "app-icon" | "mockup";
+export type JobStage = "logo" | "mascot" | "app-icon" | "mockup" | "reference";
 
 /**
  * Generation happens in two phases. `candidates` are options the user picks

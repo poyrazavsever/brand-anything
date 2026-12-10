@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { APPLICATIONS } from "./catalog";
 import { initials, logoCandidates, logoSpellsName, pendingApprovals, planJobs } from "./prompts";
 import { REFERENCES } from "./references";
+import { referenceImageJobs } from "./reference-images";
 import { PALETTES, TYPE_PAIRS, palettesFor } from "./foundations";
 import { axisLabel } from "./steps";
 import { BrandSpecSchema, emptySpec, type BrandSpec } from "./spec";
@@ -164,4 +165,20 @@ test("typographic logo types spell the name; their prompts carry it", () => {
   assert.ok(logoSpellsName({ ...s, approvals: { logo: stacked.id } }));
   assert.ok(!logoSpellsName({ ...s, approvals: { logo: symbol.id } }));
   assert.match(planJobs(s).find((j) => j.id === stacked.id)!.prompt, /"Pati Kahve" set as a tight block/);
+});
+
+test("reference image jobs: one per card, English prompts with the card's palette, cheap params", () => {
+  const all = referenceImageJobs();
+  assert.equal(all.length, REFERENCES.length - 1); // not "ms-none"
+  for (const job of all) {
+    const card = REFERENCES.find((c) => c.id === job.id)!;
+    assert.doesNotMatch(job.prompt, TURKISH, job.id);
+    assert.ok(!job.prompt.includes(card.blurb), job.id);
+    assert.ok(card.swatch.every((h) => job.prompt.includes(h)), job.id);
+    assert.equal(job.stage, "reference");
+    assert.deepEqual(job.params, { aspect_ratio: "4:3", quality: "medium", resolution: "1k" });
+  }
+  assert.deepEqual(referenceImageJobs({ ids: ["su-swiss", "ms-food"] }).map((j) => j.id), ["su-swiss", "ms-food"]);
+  assert.ok(referenceImageJobs({ categories: ["mascot"] }).every((j) => j.id.startsWith("ms-")));
+  assert.throws(() => referenceImageJobs({ ids: ["nope"] }), /Bilinmeyen/);
 });

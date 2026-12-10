@@ -35,9 +35,11 @@ import {
   planJobs,
   referencesFor,
   type ApprovalSlot,
+  type ReferenceCategory,
 } from "@brand-anything/core";
 import { DemoProvider } from "./demo";
 import { PROVIDER_LABELS, PROVIDER_UNITS, createProvider, providerName } from "./select";
+import { runReferenceImages } from "./refs";
 import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderLandingFile, renderPrint, runKit, writeSpec } from "./kit";
 
 // `pnpm ba …` runs inside packages/providers; resolve paths from where the user typed it.
@@ -54,7 +56,9 @@ const USAGE = `Kullanım:
   brand-anything print   <kit>                baskıya hazır PDF/SVG (yerel, kredi harcamaz)
   brand-anything brandbook <kit>              marka kılavuzu PDF (yerel, kredi harcamaz)
   brand-anything landing <kit>                landing page (landing/index.html, yerel)
-  brand-anything export  <kit> [--out kit.zip] kitin tamamı tek zip`;
+  brand-anything export  <kit> [--out kit.zip] kitin tamamı tek zip
+  brand-anything refs    [--only id,id] [--category style-universe,mascot,…] [--dry-run] [--force]
+                         referans kartlarına görsel üretir (bakımcılar için; apps/web/public/refs)`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -68,6 +72,7 @@ const { values, positionals } = parseArgs({
     demo: { type: "boolean" },
     provider: { type: "string" },
     out: { type: "string" },
+    category: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -114,7 +119,7 @@ if (command === "catalog") {
   process.exit(0);
 }
 
-if (values.help || !command || !target) {
+if (values.help || !command || (!target && command !== "refs")) {
   console.log(USAGE);
   process.exit(values.help ? 0 : 1);
 }
@@ -230,6 +235,29 @@ try {
     const dir = await resolveKit(target);
     const page = await renderLandingFile(dir);
     console.log(`Landing page: ${join(dir, page.html!)}`);
+  } else if (command === "refs") {
+    const name = values.demo ? "demo" : providerName(values.provider);
+    const unit = PROVIDER_UNITS[name];
+    const list = (v?: string) => v?.split(",").map((x) => x.trim()).filter(Boolean);
+    console.log(`Sağlayıcı: ${PROVIDER_LABELS[name]}`);
+    const summary = await runReferenceImages(name === "demo" ? new DemoProvider(300) : createProvider(name), {
+      ids: list(values.only),
+      categories: list(values.category) as ReferenceCategory[] | undefined,
+      // Demo images never go into the studio: they'd be shipped as if real.
+      ...(name === "demo" ? { outDir: resolve(values.out ?? "refs-demo"), manifest: resolve(values.out ?? "refs-demo", "manifest.json") } : {}),
+      dryRun: values["dry-run"],
+      force: values.force,
+      concurrency: values.concurrency ? Number(values.concurrency) : undefined,
+      log: (l) => console.log("  " + l),
+    });
+    if (summary.estimate) {
+      const n = Object.keys(summary.estimate.perJob).length;
+      const total = unit.label === "USD" ? `≈ $${summary.estimate.total.toFixed(2)}` : `${summary.estimate.total} kredi`;
+      console.log(`${n} görsel üretilecek, tahmini maliyet: ${total}` + (summary.cached.length ? ` (${summary.cached.length} zaten hazır)` : ""));
+    } else {
+      console.log(`Bitti: ${summary.done.length} yeni, ${summary.cached.length} hazır, ${summary.failed.length} hatalı.`);
+    }
+    process.exitCode = summary.failed.length ? 1 : 0;
   } else if (command === "export") {
     const dir = await resolveKit(target);
     const slug = basename(dir);
