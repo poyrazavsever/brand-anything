@@ -1,6 +1,6 @@
 ---
 name: brand-anything
-description: Build a complete brand kit (logo candidates, approved logo and mascot sets, app icon, print files, mockups, brand book) for the project you are working in. You answer the brand brief yourself from what you know about the project, honestly and step by step, the user confirms it, then the Brand Anything CLI generates candidates → the user approves → the kit. Use at the start of a new product or project, or whenever the user wants a brand identity, logo or brand kit for it, or wants to continue a kit started in the Brand Anything studio.
+description: Build a complete brand kit (logo candidates or the brand's existing logo, logo and mascot sets, app icon, print files, mockups, digital files, brand book) for the project you are working in. You answer the brand brief yourself from what you know about the project, honestly and step by step, the user confirms it, then the Brand Anything CLI generates candidates → the user approves → the kit. Use at the start of a new product or project, for a company that already has a logo and wants a kit built on it, or whenever the user wants a brand identity, logo or brand kit, or wants to continue a kit started in the Brand Anything studio.
 ---
 
 # Brand Anything
@@ -27,11 +27,13 @@ BA="node $BRAND_ANYTHING_DIR/ba.mjs"
 
 $BA catalog --json                # every valid option id (never invent ids)
 $BA init brand.json --kits brand  # create brand/<slug>/ from the brief
+$BA init brand.json --kits brand --logo assets/logo.svg   # … built on an existing logo
+$BA logo brand/<slug> <file.svg|png> [--spells-name]     # add or replace the existing logo
 $BA status brand/<slug> [--json]  # what exists, what waits for approval
 $BA run brand/<slug> --dry-run    # credit estimate; creates no jobs
 $BA run brand/<slug>              # generate what the plan holds now
 $BA approve brand/<slug> <logo-N|mascot-N>
-$BA print brand/<slug>            # print-ready PDF/SVG; local, spends nothing
+$BA print brand/<slug>            # print-ready PDF/SVG and digital files; local, spends nothing
 $BA brandbook brand/<slug>        # the brand book PDF; local, spends nothing
 $BA export brand/<slug> --out brand/<slug>-kit.zip
 ```
@@ -83,6 +85,24 @@ Honesty rules:
   reason for each, and mark them as proposals. The user's word wins; put their
   own remarks in the step's `note`, verbatim.
 
+**First, ask whether the logo is ready.** Look for one in the project
+(`logo.svg`, `public/`, `assets/`, `brand/`, the favicon, the README's header
+image) and ask the user in so many words: *"Your logo: is it ready, or shall
+we create one?"* Name what you found, and never assume a file you found is the
+official logo.
+
+- **Ready:** use the file they confirm. SVG is best (it is kept as drawn,
+  flattened to outlines); a PNG is traced locally, so use one at least 1000 px
+  wide. Write its path, relative to `brand.json`, in `existingLogo.file`, and
+  set `existingLogo.spellsName` to whether the logo writes the brand's name
+  (then the name isn't set again beside it). The kit is built on this logo in
+  its own colors: no logo candidates, no logo approval, and Round 3 skips
+  **Logo type**. If `palette` is left empty, the palette is taken from the
+  logo's colors (`init` prints it); propose keeping it.
+  If the SVG has live text or strokes, `init` warns: ask the user for an
+  outlined export, or accept the traced version.
+- **Not ready:** go on as below; logo candidates are generated.
+
 Present the brief in three rounds and wait for the user after each one:
 
 **Round 1, the idea** (facts; mostly from the project)
@@ -104,8 +124,11 @@ Present the brief in three rounds and wait for the user after each one:
 7. **Style worlds** (`styleUniverse.ids`, 1–3): the biggest taste signal.
 8. **Palette** (`palettes`): prefer ones whose mood matches the style picks.
    Write both `palette.pickId` and the full `palette.colors` from the catalog.
+   With an existing logo, the default is the logo's own colors: leave
+   `palette` empty and `init` fills it (`pickId: "from-logo"`).
 9. **Typography** (`typePairs`): `typography.pickId`, `display`, `body`.
-10. **Logo type** (`logoType.ids`, up to 3). Each type gets 2–3 candidates (3–6 total).
+10. **Logo type** (`logoType.ids`, up to 3). Each type gets 2–3 candidates
+    (3–6 total). Skip it when there is an existing logo.
 11. **Mascot** (`mascot.ids`, one id, or `ms-none`). Only if a character
     suits the product; a mascot adds 2 candidates and a second approval.
 12. **App icon style** (`appIcon.ids`).
@@ -113,8 +136,10 @@ Present the brief in three rounds and wait for the user after each one:
     what the product will really use. Physical items (business card,
     letterhead, posters, flyer, tee, tote, mug and other merch, signage,
     packaging) get print files and a photographed mockup; `showcase-3d` is a
-    bento board of the identity plus one 3D render. **Digital items
-    (`group: "Dijital"`) are not produced yet: leave them out.**
+    bento board of the identity plus one 3D render. Digital items
+    (`group: "Dijital"`: favicon, app icon set, OG image, social post and
+    story templates, slide deck, UI kit) are drawn locally by code from the
+    logo, palette and fonts, for free; keep the ones the product will use.
 14. **Contact** (`contact`), only if the business card, letterhead or posters
     are in: it is printed on them and never sent to the image models. Every
     field is optional; don't make any up.
@@ -142,10 +167,15 @@ Then write the file and create the kit:
 }
 ```
 
-(`palette.colors` is shortened here; copy the full list from the catalog.)
+(`palette.colors` is shortened here; copy the full list from the catalog.
+With an existing logo: `"existingLogo": { "file": "../public/logo.svg", "spellsName": true }`,
+`"logoType": { "ids": [] }`, and `palette` may be `{ "colors": [] }`.)
 Save it as `brand/brand.json` and run `$BA init brand/brand.json --kits brand`.
 
 ## 2. Candidates
+
+With an existing logo there are no logo candidates: if there is no mascot,
+skip to **4. Kit**; with a mascot, only its candidates are made here.
 
 1. `$BA run brand/<slug> --dry-run`. Report: "N logo candidates + M mascot candidates, ~X credits."
 2. On a yes: `$BA run brand/<slug>`. It waits for every job and prints where files landed (`logo/logo-N.svg`, `mascot/mascot-N.png`).
@@ -176,7 +206,10 @@ in a way that regenerates the approved candidate, the approval is dropped and
 2. On a yes, `$BA run brand/<slug>`. The run also renders the print files
    (`print/*.pdf` and `*.svg`) for the business card, letterhead, posters,
    flyer, tee, tote and mug when those are selected. That part is local and
-   free; `$BA print brand/<slug>` redoes it on its own. The mockups of
+   free; `$BA print brand/<slug>` redoes it on its own, together with the
+   digital files (`digital/<app>/`: favicon.ico + PNGs + manifest, iOS and
+   Android icon sizes, OG image, social templates, `sunum.pdf`, `tokens.css`
+   and `tokens.json`). The mockups of
    those items are generated from these print files (their page PNGs are the
    image references), so they show the real design; a mockup only reruns
    when its artwork changed.
@@ -185,7 +218,7 @@ in a way that regenerates the approved candidate, the approval is dropped and
    `$BA export brand/<slug> --out brand/<slug>-kit.zip` packs the finished
    kit, brand book included.
 4. Finish with a short report: the kit folder and zip, the approved logo set,
-   the icon, mockups and print files, total credits spent, and anything that
+   the icon, mockups, print and digital files, total credits spent, and anything that
    failed (with the command to retry it). If the business card or letterhead
    is in the kit and `contact` is empty, say so; empty fields are left out.
 

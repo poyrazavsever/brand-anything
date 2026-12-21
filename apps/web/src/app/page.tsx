@@ -32,7 +32,7 @@ export default function Home() {
                 <span className="wordmark-fold">Markan hazır.</span>
               </h1>
               <p className="mt-6 max-w-xl text-lg text-stock">
-                Yüzlerce referans arasından seç; logo, palet, tipografi, maskot, uygulama ikonu, baskıya hazır
+                {REFERENCES.length} referans arasından seç ya da hazır logonu yükle; logo, palet, tipografi, maskot, uygulama ikonu, baskıya hazır
                 kartvizitten tişörte kadar mockup&apos;lar ve bir marka kılavuzu al. Claude Code, Codex ve Antigravity ile
                 çalışır.
               </p>

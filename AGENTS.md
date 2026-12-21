@@ -7,7 +7,9 @@ brand kit for the user or changing the code.
 
 Follow [`skills/brand-anything/SKILL.md`](skills/brand-anything/SKILL.md). In short:
 answer the brief yourself from what you know about the project, honestly and
-step by step, and let the user correct it; write `brand.json` with ids from
+step by step, and let the user correct it; first ask whether their logo is
+ready (then the kit is built on it: `existingLogo`, `--logo`) or should be
+created; write `brand.json` with ids from
 `catalog`, then `init`, `run --dry-run`, get a yes, `run`, let the user pick
 candidates, `approve`, and run again for the kit. Never spend credits or
 approve candidates without the user's explicit say-so.
@@ -24,8 +26,8 @@ apps/web/            Next.js 16 studio. Read apps/web/AGENTS.md: this Next.js ha
   src/components/    wizard (one question per step, see core steps.ts), generate (candidates → approval → kit)
 packages/core/       brand.json schema, question graph, catalogs, planJobs (candidates + kit phases)
 packages/providers/  Provider interface, Higgsfield CLI adapter, demo provider, runner, kit service, CLI (bin.ts)
-packages/renderers/  print templates (mm, bleed), brand book, text outlining, rasterizer, SVG/PDF/zip writers
-packages/vectorize/  PNG tracing, palette snapping, logo/mascot variants (no dependencies)
+packages/renderers/  print templates (mm, bleed), digital templates (px), brand book, SVG normalizer, text outlining, rasterizer, SVG/PDF/ICO/zip writers
+packages/vectorize/  PNG tracing, palette snapping, logo colors, logo/mascot variants (no dependencies)
 skills/              agent skill
 kits/                generated kits (git-ignored); kits-demo/ for the demo provider
 ```

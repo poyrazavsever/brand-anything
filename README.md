@@ -29,25 +29,26 @@ Brand Anything spends its effort before generation:
 
 > **Quality comes from reference density and good questions, not from the model.**
 
-You don't need to know design vocabulary. The studio keeps showing big grids of references, *"is it more like this, or like this?"*, until your taste is pinned down: style worlds, palettes, type, logo type, mascot archetype, icon style, UI style. Every later decision traces back to something you picked, so the output has a reason to look the way it does.
+You don't need to know design vocabulary. The studio keeps showing big grids of references, *"is it more like this, or like this?"*, until your taste is pinned down: style worlds, palettes, type, logo type, mascot archetype, icon style. Every later decision traces back to something you picked, so the output has a reason to look the way it does.
 
 ## The flow
 
-The studio asks one question per screen (20 in all, grouped as Idea · Personality · Visual language · Kit). Text answers move on with Enter.
+The studio asks one question per screen (21 in all, grouped as Idea · Personality · Visual language · Kit). Text answers move on with Enter.
 
 | # | Step | What you do |
 |---|---|---|
 | 01 | **Idea** | Five short questions: name, what it does, who it's for, product type (SaaS, mobile app, physical product, e-commerce, service, event, …) |
 | 02 | **Personality** | Five either/or questions, one per screen: restrained ↔ expressive, geometric ↔ organic, familiar ↔ experimental, serious ↔ playful, luxury ↔ accessible |
-| 03 | **Style worlds** | Pick from 36 moodboards, searchable and filterable by feel: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Bauhaus, Japandi, Vaporwave, Anatolian, … |
-| 04 | **Palette** | Options ranked for your product, personality and style picks, each with color roles and hex values |
-| 05 | **Typography** | Type pairs previewed with your real brand name |
-| 06 | **Logo type** | Up to 3 of 11: wordmark, lettermark, symbol + name, abstract symbol, pictorial, negative space, monoline, signature, mascot, emblem, app-icon tile — each with a generated example |
-| 07 | **Mascot** | A kind of character (animal, human, abstract form, tech, living object, nature, fantasy creature, pixel), or none |
-| 08 | **App icon** | Flat, glossy, clay, gradient, line, pixel, paper |
-| 09 | **Applications** | 45 deliverables, pre-selected for your product type |
-| 10 | **Review** | Check the brief, export `brand.json` |
-| 12 | **Generate** | See the credit cost, generate logo (and mascot) candidates, pick one, then generate the kit |
+| 03 | **Existing logo** | *Is your logo ready, or shall we create one?* Upload an SVG or PNG and the kit is built on it in its own colors (no logo candidates, the logo-type step is skipped); its colors become a palette option |
+| 04 | **Style worlds** | Pick from 36 moodboards, searchable and filterable by feel: Corporate Clean, Playful Mascot, Liquid Glass, Editorial, Bauhaus, Japandi, Vaporwave, Anatolian, … |
+| 05 | **Palette** | Options ranked for your product, personality and style picks, each with color roles and hex values |
+| 06 | **Typography** | Type pairs previewed with your real brand name |
+| 07 | **Logo type** | Up to 3 of 11: wordmark, lettermark, symbol + name, abstract symbol, pictorial, negative space, monoline, signature, mascot, emblem, app-icon tile — each with a generated example |
+| 08 | **Mascot** | A kind of character (animal, human, abstract form, tech, living object, nature, fantasy creature, pixel), or none |
+| 09 | **App icon** | Flat, glossy, clay, gradient, line, pixel, paper |
+| 10 | **Applications** | 45 deliverables, pre-selected for your product type |
+| 11 | **Review** | Check the brief, export `brand.json` |
+| 12 | **Generate** | See the credit cost, generate logo (and mascot) candidates, pick one, then generate the kit (with an existing logo, straight to the kit) |
 
 Every reference step also takes a free-text note and your own reference links. For example: *"I like these buttons on Collect UI, but with softer corners."*
 
@@ -60,13 +61,15 @@ Every reference step also takes a free-text note and your own reference links. F
 | SVG logo, lockups, mono and reverse versions | **Merch:** mug, thermos, tote and paper bags, keychain, stickers, pins, pen, phone case, wall clock |
 | Mascot and pose set | **Packaging:** box dieline, label, bottle, coffee cup, pouch, gift tag |
 | App icon set (iOS, Android, favicon) | **Print:** A3/A2 posters, flyer, roll-up, booklet, book cover |
-| UI kit: design tokens and component preview | **Digital:** social templates, OG image, slide deck |
-| Brandbook (PPTX/PDF) | **Signage:** storefront, wayfinding, vehicle wrap |
+| UI kit: `tokens.css`, `tokens.json` and a component sheet | **Digital:** favicon set, iOS/Android icon sizes, OG image, social post and story templates, slide deck (PDF) |
+| Brand book (PDF) | **Signage:** storefront, wayfinding, vehicle wrap |
 
 Every application comes in two forms:
 
 1. **Print-ready:** a deterministic SVG/PDF template with real trim size, bleed and safe area.
 2. **Presentation:** a photographic or 3D mockup scene.
+
+Digital applications are drawn by code alone (exact pixel sizes, no credits) into `digital/<app>/`.
 
 ## How it works
 
@@ -112,7 +115,9 @@ fal and Replicate estimates are list prices in USD (≈), not a quote: the exact
 
 1. **Candidates.** The plan first holds only logo candidates (3–6, spread over your logo types) and, if you chose a mascot, 2 mascot candidates. The studio shows the credit estimate; nothing is spent until you confirm.
 2. **Approval.** Pick a logo (and mascot). Approving writes a palette-exact set to `logo/approved/` (`logo.svg`, `logo-transparent.svg`, `logo-mono.svg`, `logo-reverse.svg`) and the same four for the mascot in `mascot/approved/`. PNG results are traced to SVG first; the mono variant keeps details that sit on dark shapes as knockouts. A raster app icon also gets `app-icon/app-icon-vector.svg`.
-3. **Kit.** The app icon and one mockup per physical application are generated *from the approved picks* (passed as reference images).
+3. **Kit.** The app icon and one mockup per physical application are generated *from the approved picks* (passed as reference images). Print files, digital files and the brand book are rendered locally.
+
+**Already have a logo?** Upload it in the studio's *Existing logo* step, or pass `--logo` to `init` (or set `existingLogo.file` in `brand.json`, or run `pnpm ba logo kits/<name> logo.svg`). SVGs are flattened to outlines as drawn; PNGs are traced. There are no logo candidates and nothing to approve for the logo: the set (`logo/approved/`) keeps the logo's own colors, the palette can come from them, and the kit is generated from it. The original is kept as `logo/source.*`.
 
 Everything lives in `kits/<name>/`: `brand.json` (with approvals), `jobs.json` (state) and the files. Reruns only regenerate what changed and what depends on it; an approval is dropped if its candidate has to be regenerated, so the kit is never built on a picture you didn't see.
 
@@ -123,12 +128,14 @@ The studio, the CLI and agents share the same kit folder:
 ```bash
 pnpm ba catalog                      # every valid option id
 pnpm ba init ./brand.json            # → kits/<name>/
+pnpm ba init ./brand.json --logo logo.svg   # … built on an existing logo
+pnpm ba logo kits/<name> logo.svg    # add or replace the existing logo
 pnpm ba run kits/<name> --dry-run    # credit estimate, creates no jobs
 pnpm ba run kits/<name>              # candidates, or the kit once approved
 pnpm ba approve kits/<name> logo-2
 pnpm ba status kits/<name>
 pnpm ba run kits/<name> --only mockup-mug --force   # redo one item
-pnpm ba print kits/<name>            # print-ready PDF/SVG (local, no credits)
+pnpm ba print kits/<name>            # print-ready PDF/SVG + digital files (local, no credits)
 pnpm ba brandbook kits/<name>        # the brand book PDF (local, no credits)
 pnpm ba export kits/<name>           # the finished kit as <name>-kit.zip
 ```
@@ -156,16 +163,14 @@ packages/core/            brand.json schema · question graph · reference libra
                           application catalog · palette & type options · planJobs (candidates + kit)
 packages/providers/       provider interface · Higgsfield CLI, fal and Replicate adapters · demo provider
                           runner · kit service · CLI (`pnpm ba`)
-packages/renderers/       print templates · brand book · outlined type (fontkit) · rasterizer · SVG, PDF and zip writers
-packages/vectorize/       PNG decoding and tracing · palette snapping · transparent, layer-aware mono and reverse variants
+packages/renderers/       print and digital templates · brand book · SVG normalizer · outlined type (fontkit) · rasterizer · SVG, PDF, ICO and zip writers
+packages/vectorize/       PNG decoding and tracing · palette snapping · logo colors · transparent, layer-aware mono and reverse variants
 skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
   logo/                   mark.svg · lockup-{dark,light}[-transparent].svg · wordmark-{dark,light}.svg
   fonts/build_lockup.py   outlines the Outfit 800 wordmark and builds the lockups
 docs/PLAN.md              full product & architecture plan (Turkish)
 ```
-
-Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates), raster → SVG tracing for mascot and icon marks.
 
 ## Roadmap
 
@@ -177,6 +182,7 @@ Planned: more providers (fal, Replicate), `renderers` (SVG/PDF print templates),
 - [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
 - [x] **Phase 5 · Agents:** ~~a much bigger reference library~~ (84 cards: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles; search and tag filters), ~~more providers~~ (fal and Replicate next to Higgsfield; CLI and skills landed in Phase 2)
 - [x] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, zip), ~~motion~~, ~~real reference imagery~~ (83 generated previews, 3 MB of WebP, made with `pnpm ba refs`; a card without one falls back to its code-drawn preview)
+- [x] **Existing brands and digital:** ~~start from a logo you already have~~ (studio upload, `--logo`, `ba logo`; SVG normalized, PNG traced, palette from its colors), ~~digital deliverables~~ (favicon, icon sizes, OG image, social templates, slide deck, UI kit tokens, all drawn by code)
 
 ## Our own brand
 
