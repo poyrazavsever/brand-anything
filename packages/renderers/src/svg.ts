@@ -19,8 +19,8 @@ function node(n: Node): string {
   }
 }
 
-/** The page at real size including bleed (user units are millimetres). */
-export function pageToSvg(p: Page): string {
+/** The page at real size including bleed (user units are millimetres; screen designs pass "px"). */
+export function pageToSvg(p: Page, unit: "mm" | "px" = "mm"): string {
   const [W, H] = [p.w + 2 * p.bleed, p.h + 2 * p.bleed];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="${f(-p.bleed)} ${f(-p.bleed)} ${f(W)} ${f(H)}">${p.nodes.map(node).join("")}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}${unit}" height="${f(H)}${unit}" viewBox="${f(-p.bleed)} ${f(-p.bleed)} ${f(W)} ${f(H)}">${p.nodes.map(node).join("")}</svg>\n`;
 }

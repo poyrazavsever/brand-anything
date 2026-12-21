@@ -29,6 +29,11 @@ export interface GenerationJob {
    */
   dependsOn?: string[];
   /**
+   * Kit files (paths relative to the kit folder) sent as image references
+   * after the artwork, e.g. the brand's existing logo as a PNG.
+   */
+  inputs?: string[];
+  /**
    * Application id whose print files (one PNG per page) are passed as image
    * references ahead of the dependencies: the mockup shows the real design.
    */
@@ -126,6 +131,15 @@ function logoPrompt(typeId: string, typePrompt: string, spec: BrandSpec, context
   );
 }
 
+/** The existing logo as a PNG, the image reference kit jobs get instead of a logo candidate. */
+export const EXISTING_LOGO_PNG = "logo/approved/logo.png";
+
+/** The brand brings its own logo: no logo candidates, the kit builds on it. */
+export const hasExistingLogo = (spec: BrandSpec) => !!spec.existingLogo;
+
+/** The kit has a logo to build on: an existing one, or an approved candidate. */
+export const logoReady = (spec: BrandSpec) => hasExistingLogo(spec) || !!spec.approvals.logo;
+
 /** Logo types whose mark spells the brand name. */
 const NAMED_TYPES = ["lt-wordmark", "lt-signature", "lt-combination", "lt-stacked", "lt-stencil"];
 
@@ -134,6 +148,7 @@ const NAMED_TYPES = ["lt-wordmark", "lt-signature", "lt-combination", "lt-stacke
  * set it again. Callers also treat a wide mark as one that does.
  */
 export function logoSpellsName(spec: BrandSpec): boolean {
+  if (spec.existingLogo) return spec.existingLogo.spellsName;
   const type = logoCandidates(spec).find((c) => c.id === spec.approvals.logo)?.typeId;
   return !!type && NAMED_TYPES.includes(type);
 }
@@ -149,6 +164,7 @@ export const MASCOT_CANDIDATES = 2;
 
 /** Logo candidates: spread over the chosen logo types, 3 to 6 in total. */
 export function logoCandidates(spec: BrandSpec): { id: string; typeId: string; variant: number }[] {
+  if (hasExistingLogo(spec)) return [];
   const types = (spec.logoType.ids.length ? spec.logoType.ids : ["lt-symbol"]).slice(0, 3);
   const perType = types.length === 1 ? 3 : 2;
   const out: { id: string; typeId: string; variant: number }[] = [];
@@ -173,7 +189,7 @@ export function approvedIds(spec: BrandSpec, plan: GenerationJob[] = planJobs(sp
 export function pendingApprovals(spec: BrandSpec, plan: GenerationJob[] = planJobs(spec)): ApprovalSlot[] {
   const a = approvedIds(spec, plan);
   const slots: ApprovalSlot[] = [];
-  if (!a.logo) slots.push("logo");
+  if (!a.logo && !hasExistingLogo(spec)) slots.push("logo");
   if (mascotArchetype(spec) && !a.mascot) slots.push("mascot");
   return slots;
 }
@@ -242,6 +258,8 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
   if (pendingApprovals(spec, jobs).length) return jobs;
 
   const iconStyle = describe(spec.appIcon.ids) || "flat";
+  // The logo reaches kit jobs as the approved candidate (by job) or, for an existing logo, as a file.
+  const logoRef: Pick<GenerationJob, "dependsOn" | "inputs"> = hasExistingLogo(spec) ? { inputs: [EXISTING_LOGO_PNG] } : { dependsOn: [approved.logo!] };
   jobs.push({
     id: "app-icon",
     stage: "app-icon",
@@ -257,7 +275,7 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
       "No text, no letters",
     ),
     params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
-    dependsOn: [approved.mascot ?? approved.logo!],
+    ...(approved.mascot ? { dependsOn: [approved.mascot] } : logoRef),
   });
 
   for (const appId of spec.applications) {
@@ -292,7 +310,7 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
             "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
           ),
       params: { aspect_ratio: app.id === "showcase-3d" ? "4:3" : "3:4" }, // seedream_v5_pro has no 4:5
-      dependsOn: [approved.logo!],
+      ...logoRef,
       ...(app.print ? { artwork: app.id } : {}),
     });
   }

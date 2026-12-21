@@ -35,7 +35,7 @@ export interface RunOptions {
   concurrency?: number;
   log?: (line: string) => void;
   download?: (url: string, dest: string) => Promise<void>;
-  /** Absolute paths of a job's artwork files (`job.artwork`), sent as the first image references. */
+  /** Absolute paths of a job's artwork files (`job.artwork`), sent as the first image references (before `job.inputs`). */
   artwork?: (job: GenerationJob) => string[];
 }
 
@@ -135,7 +135,11 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
   const summary: RunSummary = { done: [], cached: [], failed: [], skipped: [] };
 
   // Validate everything up front: a bad plan should fail before any credit is spent.
-  const artworkOf = (job: GenerationJob) => (job.artwork ? (opts.artwork?.(job) ?? []) : []);
+  // Artwork (print pages) first, then the job's own input files (e.g. an existing logo).
+  const artworkOf = (job: GenerationJob) => [
+    ...(job.artwork ? (opts.artwork?.(job) ?? []) : []),
+    ...(job.inputs ?? []).map((f) => join(opts.outDir, f)),
+  ];
   for (const job of jobs) provider.validate({ job, imageReferences: [...artworkOf(job), ...(job.dependsOn ?? [])].map(() => "") });
 
   // Which jobs to run: `only` plus whatever they need that isn't finished.
@@ -226,9 +230,9 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
         log(`${job.id}: atlandı (bağımlılığı tamamlanmadı)`);
         return undefined;
       }
-      if (job.artwork && (!art.length || art.some((f) => !existsSync(f)))) {
+      if ((job.artwork && !art.length) || art.some((f) => !existsSync(f))) {
         summary.skipped.push(job.id);
-        log(`${job.id}: atlandı (baskı dosyaları hazır değil)`);
+        log(`${job.id}: atlandı (${job.artwork ? "baskı dosyaları" : "girdi dosyaları"} hazır değil)`);
         return undefined;
       }
       if (upToDate && !(opts.force && (!opts.only || opts.only.includes(job.id)))) {

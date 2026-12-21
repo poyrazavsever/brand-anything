@@ -1,5 +1,6 @@
 "use client";
 
+import type { StoredLogo } from "./logo-step";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
@@ -32,7 +33,7 @@ async function api<T>(url: string, body?: unknown): Promise<T> {
 
 const SLOT_LABEL: Record<ApprovalSlot, string> = { logo: "logo", mascot: "maskot" };
 
-export function GenerateStep({ spec }: { spec: BrandSpec }) {
+export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLogo }) {
   const [status, setStatus] = useState<Status>();
   const [priced, setPriced] = useState<{ key: string; estimate?: Estimate }>();
   const [error, setError] = useState<string>();
@@ -44,13 +45,14 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   // Save the studio's answers into kits/<slug>/brand.json and load the kit.
   useEffect(() => {
     let live = true;
-    api<Status>("/api/kits", { spec })
+    // The existing logo's file goes along; the server only processes it when it changed.
+    api<Status>("/api/kits", { spec, logo: spec.existingLogo && logo ? { data: logo.data, png: logo.png } : undefined })
       .then((s) => live && setStatus(s))
       .catch((e: Error) => live && setError(e.message));
     return () => {
       live = false;
     };
-  }, [spec]);
+  }, [spec, logo]);
 
   const refresh = useCallback(async () => {
     if (slug) setStatus(await api<Status>(`/api/kits/${slug}`));
@@ -116,7 +118,8 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   const [printed, setPrinted] = useState<{ key: string; error?: string }>();
   const print = status?.print;
   const book = status?.brandbook;
-  const printNeeded = !!print && print.ready && print.printable.length > 0 && !print.upToDate;
+  const digital = status?.digital;
+  const printNeeded = (!!print && print.ready && print.printable.length > 0 && !print.upToDate) || (!!digital && digital.ready && digital.selected.length > 0 && !digital.upToDate);
   const bookNeeded = !!book && book.ready && !book.upToDate;
   // Changes whenever something the local files are made from changes, so a stale render is retried once per change.
   const printKey =
@@ -155,9 +158,12 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   const approvedId = (slot: ApprovalSlot) => status.spec.approvals[slot];
   const done = (j: JobView) => j.record?.status === "completed" && j.upToDate;
   const candidates = [...logos, ...mascots];
+  const existing = !!status.spec.existingLogo;
   const stages = [
-    { title: "Adaylar", hint: "Logo ve maskot seçenekleri", done: candidates.length > 0 && candidates.every(done) },
-    { title: "Seçim", hint: "Beğendiklerini seç", done: pending.length === 0 },
+    existing && !mascots.length
+      ? { title: "Logo", hint: "Mevcut logon", done: status.logoSet.length > 0 }
+      : { title: "Adaylar", hint: existing ? "Maskot seçenekleri" : "Logo ve maskot seçenekleri", done: candidates.length > 0 && candidates.every(done) },
+    { title: "Seçim", hint: existing && !mascots.length ? "Gerek yok: logon hazır" : "Beğendiklerini seç", done: pending.length === 0 },
     { title: "Kit", hint: "İkon ve mockup'lar", done: kitJobs.length > 0 && kitJobs.every(done) },
   ];
   const current = stages.findIndex((s) => !s.done);
@@ -172,12 +178,16 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
   const headline = running
     ? "Üretiliyor…"
     : pending.length
-      ? logos.some((l) => l.upToDate && l.record?.status === "completed")
+      ? candidates.some((l) => l.upToDate && l.record?.status === "completed")
         ? `Sırada: ${pending.map((s) => SLOT_LABEL[s]).join(" ve ")} seçimi`
-        : "Logo adaylarını üretelim"
+        : existing
+          ? "Maskot adaylarını üretelim"
+          : "Logo adaylarını üretelim"
       : stages[2].done
         ? "Kitin hazır"
-        : "Seçimler tamam: kiti üretelim";
+        : existing && !mascots.length
+          ? "Logon hazır: kiti üretelim"
+          : "Seçimler tamam: kiti üretelim";
 
   return (
     <div className="grid gap-10">
@@ -295,16 +305,28 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
       </div>
 
       {/* ── Candidates ─────────────────────────────────────────────── */}
-      <Section
-        title="Logo adayları"
-        hint={approvedId("logo") ? "Seçtin. Değiştirmek için başka birine dokun." : "Beğendiğine dokun; ikon ve mockup'lar onun üzerine kurulur."}
-      >
-        <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3">
-          {logos.map((j) => (
-            <Tile key={j.job.id} view={j} {...tileProps} approved={approvedId("logo") === j.job.id} onApprove={() => approveJob(j.job.id)} />
-          ))}
-        </StaggerGrid>
-      </Section>
+      {existing ? (
+        <Section title="Logon" hint="Yüklediğin logo; renkleri olduğu gibi korunur. Değiştirmek için Mevcut logo adımına dön.">
+          {status.logoSet.length ? (
+            <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.existingLogo?.hash} note="kendi renkleriyle SVG" />
+          ) : (
+            <p className="rounded-3xl border border-line bg-white p-6 text-graphite">
+              {status.spec.existingLogo?.file ? "Logo seti hazırlanıyor…" : "Logo dosyası bu tarayıcıda yok; Mevcut logo adımında yeniden yükle."}
+            </p>
+          )}
+        </Section>
+      ) : (
+        <Section
+          title="Logo adayları"
+          hint={approvedId("logo") ? "Seçtin. Değiştirmek için başka birine dokun." : "Beğendiğine dokun; ikon ve mockup'lar onun üzerine kurulur."}
+        >
+          <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3">
+            {logos.map((j) => (
+              <Tile key={j.job.id} view={j} {...tileProps} approved={approvedId("logo") === j.job.id} onApprove={() => approveJob(j.job.id)} />
+            ))}
+          </StaggerGrid>
+        </Section>
+      )}
 
       {mascots.length > 0 && (
         <Section title="Maskot adayları" hint={approvedId("mascot") ? "Seçtin." : "Karakterini seç; uygulama ikonunda o kullanılır."}>
@@ -317,7 +339,10 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
       )}
 
       {/* ── Kit ────────────────────────────────────────────────────── */}
-      <Section title="Kit" hint={pending.length ? undefined : "Seçtiğin logo, palete birebir oturtulmuş varyantlarıyla; ikon ve mockup'lar onun üzerine."}>
+      <Section
+        title="Kit"
+        hint={pending.length ? undefined : existing ? "Uygulama ikonu ve mockup'lar logonla üretilir." : "Seçtiğin logo, palete birebir oturtulmuş varyantlarıyla; ikon ve mockup'lar onun üzerine."}
+      >
         <AnimatePresence mode="wait" initial={false}>
           {pending.length ? (
             <motion.div
@@ -336,7 +361,7 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
             </motion.div>
           ) : (
             <motion.div key="open" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={pop}>
-              <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.approvals.logo} />
+              {!existing && <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.approvals.logo} />}
               <MarkSet title="Maskot seti" files={status.mascotSet} slug={status.slug} version={status.spec.approvals.mascot} />
               <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
                 {kitJobs
@@ -384,6 +409,15 @@ export function GenerateStep({ spec }: { spec: BrandSpec }) {
               })}
             </StaggerGrid>
           )}
+        </Section>
+      )}
+
+      {!pending.length && status.digital.ready && status.digital.selected.length > 0 && (
+        <Section
+          title="Dijital"
+          hint={printing && printNeeded ? "Ekran dosyaları hazırlanıyor… (yerel, kredi harcamaz)" : "Favicon, ikon seti, sosyal medya, sunum ve UI kit: logondan, paletinden ve fontlarından kodla çizildi."}
+        >
+          <DigitalGrid outputs={status.digital.outputs} slug={status.slug} waiting={printing && printNeeded} version={status.digital.version} />
         </Section>
       )}
 
@@ -607,11 +641,11 @@ const VARIANT_LABEL: Record<string, string> = {
 const variantLabel = (f: string) => VARIANT_LABEL[f.split("/").pop()!.replace(/^(logo|mascot)|\.svg$/g, "")] ?? f.split("/").pop();
 
 /** The palette-exact variants of an approved mark, on a checkerboard so transparency shows. */
-function MarkSet({ title, files, slug, version }: { title: string; files: string[]; slug: string; version?: string }) {
+function MarkSet({ title, files, slug, version, note = "palete birebir SVG" }: { title: string; files: string[]; slug: string; version?: string; note?: string }) {
   if (!files.length) return null;
   return (
     <div className="mb-8">
-      <p className="mb-3 text-xs uppercase tracking-[0.16em] text-graphite">{title} · palete birebir SVG</p>
+      <p className="mb-3 text-xs uppercase tracking-[0.16em] text-graphite">{title} · {note}</p>
       <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {files.map((f) => (
           <motion.figure
@@ -858,5 +892,38 @@ function Tile({
         )}
       </AnimatePresence>
     </motion.div>
+  );
+}
+
+/** The digital deliverables: a preview per application and its main files. */
+export function DigitalGrid({ outputs, slug, waiting, version }: { outputs: KitStatus["digital"]["outputs"]; slug: string; waiting?: boolean; version?: string }) {
+  if (!outputs.length) return <p className="text-sm text-graphite">{waiting ? "Hazırlanıyor…" : "Henüz dijital dosya yok."}</p>;
+  const file = (f: string) => `/api/kits/${slug}/files/${f}`;
+  // Main files first: the vector, the document and the tokens; icons sizes are many, so only the key ones.
+  const key = (files: string[]) => files.filter((f) => /\.(pdf|ico|css|json|webmanifest|html)$|og-image\.png|AppIcon-1024|components\.png|\.svg$/.test(f)).slice(0, 6);
+  return (
+    <div className={`grid gap-5 md:grid-cols-2 ${waiting ? "opacity-60" : ""}`}>
+      {outputs.map((o) => (
+        <div key={o.id} className="flex flex-col rounded-3xl border border-line bg-white p-5">
+          <div className="checker flex h-48 items-center justify-center gap-3 overflow-hidden rounded-2xl p-3">
+            {o.previews.slice(0, 3).map((p) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={p} src={`${file(p)}?v=${version ?? ""}`} alt={o.name} className="max-h-full min-w-0 rounded-md object-contain shadow-md" style={{ maxWidth: `${100 / Math.min(3, o.previews.length)}%` }} />
+            ))}
+          </div>
+          <p className="mt-4 font-display text-xl font-extrabold">{o.name}</p>
+          <p className="text-sm text-graphite">
+            {o.size} · {o.files.length} dosya
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {key(o.files).map((f) => (
+              <a key={f} href={file(f)} download className="rounded-full bg-paper px-3 py-1.5 text-xs font-semibold ring-1 ring-line hover:bg-white">
+                {f.split("/").pop()} ↓
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

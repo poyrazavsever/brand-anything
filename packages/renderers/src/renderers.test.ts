@@ -228,3 +228,40 @@ test("the showcase board is a bento grid with the business card inside, cut to i
   for (const g of cards)
     for (const r of g.children) if (r.kind === "rect") assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 85 + 1e-9 && r.y + r.h <= 55 + 1e-9, "no bleed inside the board");
 });
+
+test("every digital application renders real files: icons at their sizes, ICO, deck PDF, tokens", async () => {
+  const { DIGITAL, digitalGaps, renderDigitalDocs } = await import("./index");
+  assert.deepEqual(digitalGaps(), []);
+  const docs = renderDigitalDocs({ ...assets, spec: { ...spec, applications: [...DIGITAL, "business-card"] } }, boxes);
+  assert.deepEqual(docs.map((d) => d.id).sort(), [...DIGITAL].sort());
+  const png = (d: string, f: string) => {
+    const data = docs.find((x) => x.id === d)!.files.find((x) => x.path === f)!.data as Uint8Array;
+    const b = Buffer.from(data);
+    assert.equal(b.subarray(1, 4).toString(), "PNG", `${d}/${f}`);
+    return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  };
+  assert.deepEqual(png("favicon", "favicon-16.png"), [16, 16]);
+  assert.deepEqual(png("favicon", "apple-touch-icon.png"), [180, 180]);
+  assert.deepEqual(png("app-icon-set", "ios/AppIcon-1024.png"), [1024, 1024]);
+  assert.deepEqual(png("app-icon-set", "android/mipmap-mdpi/ic_launcher.png"), [48, 48]);
+  assert.deepEqual(png("og-image", "og-image.png"), [1200, 630]);
+  assert.deepEqual(png("social-story", "story-1.png"), [1080, 1920]);
+  assert.deepEqual(png("slide-deck", "01-kapak.png"), [1920, 1080]);
+
+  const ico = Buffer.from(docs.find((d) => d.id === "favicon")!.files.find((f) => f.path === "favicon.ico")!.data as Uint8Array);
+  assert.equal(ico.readUInt16LE(2), 1);
+  assert.equal(ico.readUInt16LE(4), 3);
+  assert.equal(ico.subarray(ico.readUInt32LE(6 + 12) + 1, ico.readUInt32LE(6 + 12) + 4).toString(), "PNG");
+
+  const pdf = Buffer.from(docs.find((d) => d.id === "slide-deck")!.files.find((f) => f.path === "sunum.pdf")!.data as Uint8Array).toString("latin1");
+  assert.equal(pdf.match(/\/Type \/Page\b/g)?.length, 5);
+
+  const ui = docs.find((d) => d.id === "ui-kit")!;
+  const tokens = JSON.parse(ui.files.find((f) => f.path === "tokens.json")!.data as string);
+  assert.equal(tokens.color.primary, "#FF4B3E");
+  assert.equal(tokens.font.display.family, "Nunito");
+  assert.match(ui.files.find((f) => f.path === "tokens.css")!.data as string, /--color-primary: #FF4B3E;/);
+  for (const d of docs) for (const p of d.previews) assert.ok(d.files.some((f) => f.path === p), `${d.id} preview ${p}`);
+  const svg = docs.find((d) => d.id === "og-image")!.files.find((f) => f.path === "og-image.svg")!.data as string;
+  assert.match(svg, /width="1200px" height="630px"/);
+});

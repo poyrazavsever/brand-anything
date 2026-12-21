@@ -50,6 +50,18 @@ export const ContactSchema = z.object({
   address: z.string().default(""),
 });
 
+/**
+ * A logo the brand already has. The kit is built on it instead of generated
+ * candidates. `file` is the original inside the kit (logo/source.svg or .png),
+ * empty until the studio has sent it; `hash` identifies its content.
+ */
+export const ExistingLogoSchema = z.object({
+  file: z.string().default(""),
+  hash: z.string().default(""),
+  /** The logo spells the brand name, so layouts don't set the name again beside it. */
+  spellsName: z.boolean().default(false),
+});
+
 /** Applications that were dropped; older brand.json files still list them. */
 export const REMOVED_APPLICATIONS = ["landing-page"];
 
@@ -64,6 +76,7 @@ export const BrandSpecSchema = z.object({
   styleUniverse: PickSchema,
   palette: z.object({ pickId: z.string().optional(), colors: z.array(ColorSchema) }),
   typography: z.object({ pickId: z.string().optional(), display: FontSchema.optional(), body: FontSchema.optional() }),
+  existingLogo: ExistingLogoSchema.optional(),
   logoType: PickSchema,
   mascot: PickSchema,
   appIcon: PickSchema,
@@ -83,6 +96,7 @@ export type BrandFont = z.infer<typeof FontSchema>;
 export type Pick = z.infer<typeof PickSchema>;
 export type BrandSpec = z.infer<typeof BrandSpecSchema>;
 export type Contact = z.infer<typeof ContactSchema>;
+export type ExistingLogo = z.infer<typeof ExistingLogoSchema>;
 
 export function emptySpec(): BrandSpec {
   return {

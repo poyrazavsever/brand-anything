@@ -6,9 +6,12 @@
  *   jobs.json         generation state (runner)
  *   logo/ mascot/ app-icon/ mockup/   generated files
  *   logo/approved/    palette-exact logo set built from the approved candidate
+ *                     (or from the brand's existing logo, colors kept as drawn)
+ *   logo/source.*     an existing logo as uploaded; logo/existing.svg its flat vector
  *   mascot/approved/  the same for the approved mascot (PNG results are traced)
  *   app-icon/app-icon-vector.svg   traced copy of a raster app icon
  *   print/            print-ready PDF + SVG per printable application
+ *   digital/          screen files per digital application (favicon, icons, social, deck, UI kit)
  *   fonts/            brand fonts (TTF) used to outline text in print files
  */
 import { createHash } from "node:crypto";
@@ -18,6 +21,9 @@ import { basename, extname, join, relative, sep } from "node:path";
 import {
   BrandSpecSchema,
   APPLICATIONS,
+  EXISTING_LOGO_PNG,
+  hasExistingLogo,
+  logoReady,
   pendingApprovals,
   planJobs,
   type ApprovalSlot,
@@ -26,21 +32,36 @@ import {
 } from "@brand-anything/core";
 import type { BrandColor } from "@brand-anything/core";
 import {
+  DIGITAL,
   PRINTABLE,
   fontkitOutliner,
   fontsFor,
   loadGoogleFonts,
   markFromSvg,
+  normalizeSvg,
   pageToSvg,
+  placeMark,
   pageToPng,
   pagesToPdf,
   pictureFrom,
   renderBrandbook,
+  renderDigitalDocs,
   renderPrintDocs,
   zip,
   type Outliner,
 } from "@brand-anything/renderers";
-import { decodePng, isPng, logoVariants, stripBackground, traceRaster } from "@brand-anything/vectorize";
+import {
+  decodePng,
+  isPng,
+  logoVariants,
+  mergeColors,
+  paletteFromLogo,
+  rasterColors,
+  stripBackground,
+  svgColors,
+  traceRaster,
+  type ColorWeight,
+} from "@brand-anything/vectorize";
 import { artworkHashes, jobHash, runPlan, writeFileAtomic, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
 import type { Provider } from "./types";
 
@@ -93,7 +114,30 @@ export interface KitStatus {
   /** Vector copy of the app icon, when the model returned a raster. */
   iconVector?: string;
   print: PrintStatus;
+  digital: DigitalStatus;
   brandbook: BrandbookStatus;
+}
+
+export interface DigitalOutput {
+  /** Application id, e.g. "favicon". */
+  id: string;
+  name: string;
+  size: string;
+  /** Every file, relative to the kit folder. */
+  files: string[];
+  /** PNGs to show, best first. */
+  previews: string[];
+}
+
+export interface DigitalStatus {
+  /** Selected digital applications. */
+  selected: string[];
+  /** The logo is ready, so they can be rendered. */
+  ready: boolean;
+  outputs: DigitalOutput[];
+  upToDate: boolean;
+  /** Changes with every render: a cache key for previews. */
+  version?: string;
 }
 
 export interface BrandbookStatus {
@@ -142,6 +186,7 @@ function printHash(spec: BrandSpec): string {
     applications: spec.applications.filter((a) => PRINTABLE.includes(a)),
     contact: spec.contact,
     approvals: spec.approvals,
+    existingLogo: spec.existingLogo,
   };
   return createHash("sha1").update(JSON.stringify(input)).digest("hex").slice(0, 16);
 }
@@ -152,8 +197,27 @@ async function printStatus(kitDir: string, spec: BrandSpec): Promise<PrintStatus
   const manifest = existsSync(manifestFile)
     ? (JSON.parse(await readFile(manifestFile, "utf8")) as { hash: string; files: PrintFile[] })
     : undefined;
-  const ready = !!spec.approvals.logo && existsSync(join(/*turbopackIgnore: true*/ kitDir, "logo/approved/logo-transparent.svg"));
+  const ready = logoReady(spec) && existsSync(join(/*turbopackIgnore: true*/ kitDir, "logo/approved/logo-transparent.svg"));
   return { printable, ready, files: manifest?.files ?? [], upToDate: !!manifest && manifest.hash === printHash(spec) };
+}
+
+const DIGITAL_MANIFEST = "digital/manifest.json";
+
+/** Everything the digital files depend on: the brief's relevant parts and the logo/mascot set itself. */
+function digitalHash(kitDir: string, spec: BrandSpec): string {
+  const files = ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "mascot/approved/mascot-transparent.svg", ICON_VECTOR].map((f) => {
+    const p = join(/*turbopackIgnore: true*/ kitDir, f);
+    return existsSync(p) ? createHash("sha1").update(readFileSync(p)).digest("hex") : "";
+  });
+  const input = [2, spec.name, spec.idea, spec.palette.colors, spec.typography, spec.applications.filter((a) => DIGITAL.includes(a)), spec.contact, spec.approvals, spec.existingLogo, files];
+  return createHash("sha1").update(JSON.stringify(input)).digest("hex").slice(0, 16);
+}
+
+async function digitalStatus(kitDir: string, spec: BrandSpec, ready: boolean): Promise<DigitalStatus> {
+  const selected = spec.applications.filter((a) => DIGITAL.includes(a));
+  const file = join(/*turbopackIgnore: true*/ kitDir, DIGITAL_MANIFEST);
+  const manifest = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as { hash: string; outputs: DigitalOutput[] }) : undefined;
+  return { selected, ready, outputs: manifest?.outputs ?? [], upToDate: !!manifest && manifest.hash === digitalHash(kitDir, spec), version: manifest?.hash };
 }
 
 const VARIANTS = ["", "-transparent", "-mono", "-reverse"];
@@ -165,10 +229,12 @@ function artworkResolver(kitDir: string, files: PrintFile[]) {
   return (job: GenerationJob) => (files.find((f) => f.id === job.artwork)?.pngs ?? []).map((p) => join(/*turbopackIgnore: true*/ kitDir, p));
 }
 
-function views(plan: GenerationJob[], state: KitState | undefined, artwork: (job: GenerationJob) => string[]): JobView[] {
+function views(plan: GenerationJob[], state: KitState | undefined, artwork: (job: GenerationJob) => string[], kitDir = ""): JobView[] {
   return plan.map((job) => {
     const record = state?.jobs[job.id];
-    const refs = [...(job.dependsOn ?? []).map((d) => state?.jobs[d]?.remoteId ?? ""), ...artworkHashes(job.artwork ? artwork(job) : [])];
+    // Same inputs, in the same order, as the runner hashes.
+    const files = [...(job.artwork ? artwork(job) : []), ...(job.inputs ?? []).map((f) => join(/*turbopackIgnore: true*/ kitDir, f))];
+    const refs = [...(job.dependsOn ?? []).map((d) => state?.jobs[d]?.remoteId ?? ""), ...artworkHashes(files)];
     return { job, record, upToDate: record?.status === "completed" && record.hash === jobHash(job, refs) };
   });
 }
@@ -194,20 +260,22 @@ export async function kitStatus(kitDir: string, slug: string): Promise<KitStatus
   const spec = { ...stored, approvals: validApprovals(stored, state) };
   const plan = planJobs(spec);
   const present = (f: string) => existsSync(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ kitDir, f));
-  const set = (slot: ApprovalSlot) => (spec.approvals[slot] ? markFiles(slot).filter(present) : []);
+  const set = (slot: ApprovalSlot) => ((slot === "logo" ? logoReady(spec) : spec.approvals[slot]) ? markFiles(slot).filter(present) : []);
   const icon = state?.jobs["app-icon"];
   const iconVector = icon?.status === "completed" && !icon.file?.endsWith(".svg") && present(ICON_VECTOR) ? ICON_VECTOR : undefined;
   const print = await printStatus(kitDir, spec);
-  const brandbook = await brandbookStatus(kitDir, spec, state, print);
+  const digital = await digitalStatus(kitDir, spec, print.ready);
+  const brandbook = await brandbookStatus(kitDir, spec, state, print, digital);
   return {
     slug,
     spec,
     pending: pendingApprovals(spec, plan),
-    jobs: views(plan, state, artworkResolver(kitDir, print.files)),
+    jobs: views(plan, state, artworkResolver(kitDir, print.files), kitDir),
     logoSet: set("logo"),
     mascotSet: set("mascot"),
     iconVector,
     print,
+    digital,
     brandbook,
   };
 }
@@ -243,6 +311,7 @@ export async function markSvg(file: string, palette: BrandColor[]): Promise<stri
 
 /** (Re)builds <slot>/approved/* (palette-exact, transparent, mono, reverse) from the approved candidate. */
 export async function finalizeMark(kitDir: string, spec: BrandSpec, slot: ApprovalSlot): Promise<string[]> {
+  if (slot === "logo" && hasExistingLogo(spec)) return ensureExistingLogo(kitDir, spec);
   const id = spec.approvals[slot];
   const file = id && (await readState(kitDir))?.jobs[id]?.file;
   const svg = file && (await markSvg(join(kitDir, file), spec.palette.colors));
@@ -289,6 +358,8 @@ export async function runKit(kitDir: string, provider: Provider, opts: Omit<RunO
   const spec = { ...stored, approvals: validApprovals(stored, await readState(kitDir)) };
   const revoked = (["logo", "mascot"] as const).filter((s) => stored.approvals[s] && !spec.approvals[s]);
   if (revoked.length && !opts.dryRun) await writeSpec(kitDir, spec);
+  // Kit jobs take the existing logo as a PNG: make sure it matches the current logo and palette.
+  if (!opts.dryRun) await ensureExistingLogo(kitDir, spec);
   // Mockups of printable items are made from the print files: render those first.
   const renderIfStale = async (book = false) => {
     if (!opts.renderPrint) return;
@@ -326,14 +397,7 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
   const { spec } = status;
   if (!status.print.ready) throw new Error("Baskı dosyaları için önce logoyu onayla");
-  const read = (f: string) => readFile(join(kitDir, f), "utf8");
-  const mascotFile = "mascot/approved/mascot-transparent.svg";
-  const assets = {
-    spec,
-    logo: markFromSvg(await read("logo/approved/logo-transparent.svg")),
-    logoOnDark: markFromSvg(stripBackground(await read("logo/approved/logo-reverse.svg"))),
-    mascot: spec.approvals.mascot && existsSync(join(kitDir, mascotFile)) ? markFromSvg(await read(mascotFile)) : undefined,
-  };
+  const assets = await markAssets(kitDir, spec);
   const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
   const docs = renderPrintDocs(assets, outliner);
 
@@ -360,20 +424,67 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   return files;
 }
 
+/** The approved marks as drawable assets (print and digital templates). */
+async function markAssets(kitDir: string, spec: BrandSpec) {
+  const read = (f: string) => readFile(join(kitDir, f), "utf8");
+  const mascotFile = "mascot/approved/mascot-transparent.svg";
+  return {
+    spec,
+    logo: markFromSvg(await read("logo/approved/logo-transparent.svg")),
+    logoOnDark: markFromSvg(stripBackground(await read("logo/approved/logo-reverse.svg"))),
+    mascot: spec.approvals.mascot && existsSync(join(kitDir, mascotFile)) ? markFromSvg(await read(mascotFile)) : undefined,
+    appIcon: existsSync(join(kitDir, ICON_VECTOR)) ? markFromSvg(await read(ICON_VECTOR)) : undefined,
+  };
+}
+
+/**
+ * Renders the screen files of every selected digital application into
+ * digital/<id>/ (favicon set, app icons, OG image, social templates, the
+ * slide deck, the UI kit). Local and free; needs the logo.
+ */
+export async function renderDigital(kitDir: string, opts: { outliner?: Outliner } = {}): Promise<DigitalOutput[]> {
+  const status = await kitStatus(kitDir, "");
+  if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
+  if (!status.digital.ready) throw new Error("Dijital dosyalar için önce logoyu onayla");
+  const { spec } = status;
+  const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
+  const docs = renderDigitalDocs(await markAssets(kitDir, spec), outliner);
+  await rm(join(kitDir, "digital"), { recursive: true, force: true });
+  const outputs: DigitalOutput[] = [];
+  for (const doc of docs) {
+    const files: string[] = [];
+    for (const f of doc.files) {
+      const rel = `digital/${doc.id}/${f.path}`;
+      await mkdir(join(kitDir, rel, ".."), { recursive: true });
+      await writeFile(join(kitDir, rel), f.data);
+      files.push(rel);
+    }
+    outputs.push({ id: doc.id, name: doc.name, size: doc.size, files, previews: doc.previews.map((p) => `digital/${doc.id}/${p}`) });
+  }
+  await mkdir(join(kitDir, "digital"), { recursive: true });
+  await writeFileAtomic(join(kitDir, DIGITAL_MANIFEST), JSON.stringify({ hash: digitalHash(kitDir, spec), outputs }, null, 2) + "\n");
+  return outputs;
+}
+
 // ── Brand book ───────────────────────────────────────────────────────────
 
 const BRANDBOOK_DIR = "brandbook";
 const BRANDBOOK_MANIFEST = "brandbook/manifest.json";
 
 /** Kit files the book is made from, relative to the kit folder, in a stable order. */
-function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus) {
+function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus, digital: DigitalStatus) {
   const present = (f?: string) => !!f && existsSync(join(/*turbopackIgnore: true*/ kitDir, f));
-  const mark = (slot: ApprovalSlot, v: string) => (spec.approvals[slot] ? `${slot}/approved/${slot}${v}.svg` : undefined);
+  const mark = (slot: ApprovalSlot, v: string) => ((slot === "logo" ? logoReady(spec) : spec.approvals[slot]) ? `${slot}/approved/${slot}${v}.svg` : undefined);
   const done = (id: string) => (state?.jobs[id]?.status === "completed" ? state.jobs[id].file : undefined);
   const iconFile = present(ICON_VECTOR) ? ICON_VECTOR : done("app-icon");
   const apps = spec.applications.flatMap((id) => {
     const app = APPLICATIONS.find((a) => a.id === id);
-    if (!app || app.group === "digital") return [];
+    if (!app) return [];
+    if (app.group === "digital") {
+      const out = digital.outputs.find((o) => o.id === id);
+      const file = out?.previews[0];
+      return file && present(file) ? [{ name: app.name, detail: out!.size, file }] : [];
+    }
     const printed = print.files.find((f) => f.id === id);
     const mockup = done(`mockup-${id}`);
     const file = present(mockup) && /\.(png|jpe?g)$/i.test(mockup!) ? mockup : printed?.pngs[0];
@@ -399,12 +510,12 @@ function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | unde
   return { files, apps, present, hash: hash.digest("hex").slice(0, 16) };
 }
 
-async function brandbookStatus(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus): Promise<BrandbookStatus> {
+async function brandbookStatus(kitDir: string, spec: BrandSpec, state: KitState | undefined, print: PrintStatus, digital: DigitalStatus): Promise<BrandbookStatus> {
   const ready = print.ready;
   const file = join(/*turbopackIgnore: true*/ kitDir, BRANDBOOK_MANIFEST);
   const manifest = existsSync(file) ? (JSON.parse(await readFile(file, "utf8")) as { hash: string; pdf: string; pages: string[] }) : undefined;
   if (!ready || !manifest) return { ready, pages: [], upToDate: false };
-  return { ready, pdf: manifest.pdf, pages: manifest.pages, upToDate: manifest.hash === brandbookInputs(kitDir, spec, state, print).hash };
+  return { ready, pdf: manifest.pdf, pages: manifest.pages, upToDate: manifest.hash === brandbookInputs(kitDir, spec, state, print, digital).hash };
 }
 
 /**
@@ -418,7 +529,7 @@ export async function renderBrandbookFile(kitDir: string, opts: { outliner?: Out
   if (!status.brandbook.ready) throw new Error("Marka kılavuzu için önce logoyu onayla");
   const { spec } = status;
   const state = await readState(kitDir);
-  const inputs = brandbookInputs(kitDir, spec, state, status.print);
+  const inputs = brandbookInputs(kitDir, spec, state, status.print, status.digital);
   const read = (f: string) => readFile(join(kitDir, f), "utf8");
   const svgMark = async (f?: string, strip = false) => (inputs.present(f) ? markFromSvg(strip ? stripBackground(await read(f!)) : await read(f!)) : undefined);
   const picture = async (f: string) => pictureFrom(new Uint8Array(await readFile(join(kitDir, f))));
@@ -438,6 +549,7 @@ export async function renderBrandbookFile(kitDir: string, opts: { outliner?: Out
     ...(has("app-icon") ? [["app-icon/", "Uygulama ikonu"]] : []),
     ...(has("mockup") ? [["mockup/", "Mockup'lar"]] : []),
     ...(status.print.files.length ? [["print/", "Baskıya hazır PDF, SVG ve PNG"]] : []),
+    ...(status.digital.outputs.length ? [["digital/", "Ekran dosyaları: favicon, ikonlar, sosyal medya, sunum, UI kit"]] : []),
     ["fonts/", "Yazı tipleri (Google Fonts, OFL)"],
     ["palette.css", "Renkler, CSS değişkenleri olarak (zip'te)"],
   ].map(([path, label]) => ({ path, label }));
@@ -476,9 +588,15 @@ export async function renderBrandbookFile(kitDir: string, opts: { outliner?: Out
 
 /** Brings print files (and, with `brandbook`, the brand book) up to date. Local and free. */
 export async function renderLocal(kitDir: string, opts: { outliner?: Outliner; brandbook?: boolean } = {}): Promise<void> {
+  const spec = await readSpec(kitDir);
+  if (spec) await ensureExistingLogo(kitDir, spec);
   let s = (await kitStatus(kitDir, ""))!;
   if (s.print.ready && s.print.printable.length && !s.print.upToDate) {
     await renderPrint(kitDir, opts);
+    s = (await kitStatus(kitDir, ""))!;
+  }
+  if (s.digital.ready && s.digital.selected.length && !s.digital.upToDate) {
+    await renderDigital(kitDir, opts);
     s = (await kitStatus(kitDir, ""))!;
   }
   if (opts.brandbook && s.brandbook.ready && !s.brandbook.upToDate) await renderBrandbookFile(kitDir, opts);
@@ -504,14 +622,17 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
   const status = await kitStatus(kitDir, slug);
   if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
   const { spec } = status;
-  const include = ["brandbook", "logo/approved", "mascot/approved", "app-icon", "mockup", "print", "fonts"];
+  const include = ["brandbook", "logo/approved", "mascot/approved", "app-icon", "mockup", "print", "digital", "fonts"];
   const files = (await Promise.all(include.map((d) => walk(join(kitDir, d))))).flat().sort();
   const entries = await Promise.all(
     files
       .map((f) => relative(kitDir, f).split(sep).join("/"))
-      .filter((f) => ![PRINT_MANIFEST, BRANDBOOK_MANIFEST].includes(f) && !f.startsWith("brandbook/page-"))
+      .filter((f) => ![PRINT_MANIFEST, BRANDBOOK_MANIFEST, DIGITAL_MANIFEST].includes(f) && !f.startsWith("brandbook/page-"))
       .map(async (f) => ({ name: `${slug}/${f}`, data: await readFile(join(kitDir, f)) })),
   );
+  // The existing logo as it was uploaded, next to the set made from it.
+  const source = spec.existingLogo?.file;
+  if (source && existsSync(join(kitDir, source))) entries.push({ name: `${slug}/${source}`, data: await readFile(join(kitDir, source)) });
   const vars = spec.palette.colors.map((c) => `  --${c.role}: ${c.hex}; /* ${c.name} */`).join("\n");
   const type = [spec.typography.display, spec.typography.body].filter(Boolean).map((t) => `${t!.family} ${t!.weight}`);
   const readme = [
@@ -523,11 +644,14 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
     `Yazı tipleri: ${type.join(" + ") || "—"}`,
     "",
     "brandbook/         marka kılavuzu (PDF)",
-    "logo/approved/     logo: ana, şeffaf, tek renk, ters (SVG, palete birebir)",
+    spec.existingLogo
+      ? "logo/approved/     logo: ana, şeffaf, tek renk, ters (SVG, mevcut logodan) ve PNG\nlogo/source.*      yüklenen orijinal logo"
+      : "logo/approved/     logo: ana, şeffaf, tek renk, ters (SVG, palete birebir)",
     "mascot/approved/   maskot, aynı dört varyant",
     "app-icon/          uygulama ikonu",
     "mockup/            uygulama mockup'ları",
     "print/             baskıya hazır PDF (taşma + kesim işaretleri) ve SVG",
+    "digital/           ekran dosyaları: favicon, uygulama ikonları, OG görseli, sosyal medya, sunum, UI kit",
     "fonts/             baskı dosyalarında kullanılan yazı tipleri (Google Fonts, OFL)",
     "palette.css        renkler CSS değişkenleri olarak",
     "",
@@ -542,4 +666,148 @@ export async function exportKit(kitDir: string, slug: string): Promise<Buffer> {
     { name: `${slug}/palette.json`, data: JSON.stringify(spec.palette.colors, null, 2) + "\n" },
     ...entries,
   ]);
+}
+
+// ── An existing logo ─────────────────────────────────────────────────────
+
+export interface LogoInspection {
+  kind: "svg" | "png";
+  /** Flat vector the kit is built from (viewBox at 0 0). */
+  svg: string;
+  /** The logo's colors, heaviest first. */
+  colors: ColorWeight[];
+  /** A five-role palette made from them. */
+  palette: BrandColor[];
+  /** Content hash of the uploaded file. */
+  hash: string;
+  /** Width / height of the logo. */
+  aspect: number;
+  /** Things the user should know (Turkish, shown as is). */
+  warnings: string[];
+}
+
+const contentHash = (bytes: Uint8Array) => createHash("sha1").update(bytes).digest("hex").slice(0, 16);
+
+const isSvgText = (bytes: Uint8Array) => {
+  const head = Buffer.from(bytes.subarray(0, 2048)).toString("utf8").replace(/^\uFEFF/, "").trimStart();
+  return head.startsWith("<") && /<svg[\s>]/i.test(Buffer.from(bytes).toString("utf8"));
+};
+
+function aspectOf(svg: string) {
+  const vb = svg.match(/viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/);
+  return vb ? Number(vb[1]) / Number(vb[2]) || 1 : 1;
+}
+
+/** A raster logo traced with its own colors (not a brand palette): the result looks like the original. */
+function traceLogo(png: Uint8Array): { svg: string; colors: ColorWeight[] } {
+  const img = decodePng(png);
+  const colors = rasterColors(img);
+  if (!colors.length) throw new Error("PNG'de görünür bir logo yok (tamamen şeffaf mı?)");
+  const own: BrandColor[] = colors.slice(0, 8).map((c, i) => ({ name: `c${i}`, hex: c.hex, role: "support" }));
+  return { svg: traceRaster(img, own, { size: 1024 }), colors };
+}
+
+/**
+ * Reads an uploaded logo (SVG or PNG) without touching any kit: the flat
+ * vector, its colors, a palette from them and anything worth a warning.
+ * `fallbackPng` is the same logo drawn by a browser, used when an SVG holds
+ * what can't be kept as shapes (live text, strokes, embedded pictures).
+ */
+export function inspectLogo(bytes: Uint8Array, fallbackPng?: Uint8Array): LogoInspection {
+  const hash = contentHash(bytes);
+  const warnings: string[] = [];
+  let kind: LogoInspection["kind"];
+  let svg: string;
+  let colors: ColorWeight[];
+  if (isSvgText(bytes)) {
+    kind = "svg";
+    const n = normalizeSvg(Buffer.from(bytes).toString("utf8"));
+    const lost = n.lost.text + n.lost.strokes + n.lost.images;
+    if (n.shapes && !lost) svg = n.svg;
+    else if (fallbackPng && isPng(fallbackPng)) {
+      ({ svg } = traceLogo(fallbackPng));
+      warnings.push("SVG'de yazı, çizgi ya da gömülü resim vardı; logo görüntüsünden yeniden vektörleştirildi. En temiz sonuç için yazıları dış hatlara çevirip tekrar yükleyebilirsin.");
+    } else if (!n.shapes && n.embeddedPng && isPng(n.embeddedPng)) {
+      ({ svg } = traceLogo(n.embeddedPng));
+      warnings.push("Bu SVG içinde yalnızca bir PNG resim vardı; o resim vektörleştirildi.");
+    } else if (n.shapes) {
+      svg = n.svg;
+      const parts = [n.lost.text && "yazı", n.lost.strokes && "çizgi (stroke)", n.lost.images && "gömülü resim"].filter(Boolean).join(", ");
+      warnings.push(`SVG'deki ${parts} öğeleri dolgulu şekle çevrilemedi ve logodan çıktı. Yazıları ve çizgileri dış hatlara çevirip tekrar yükle ya da PNG ver.`);
+    } else
+      throw new Error("Bu SVG'de dolgulu şekil yok (yazılar dış hatlara çevrilmemiş olabilir). Yazıları dış hatlara çevirip tekrar yükle ya da logoyu PNG olarak ver.");
+    colors = svgColors(svg);
+  } else if (isPng(bytes)) {
+    kind = "png";
+    const img = decodePng(bytes);
+    if (Math.max(img.width, img.height) < 256) warnings.push("PNG küçük; baskı için en az 1000 px genişliğinde bir dosya ya da SVG daha iyi sonuç verir.");
+    ({ svg, colors } = traceLogo(bytes));
+    warnings.push("PNG logo vektöre izlendi. Varsa SVG yüklemek en keskin sonucu verir.");
+  } else throw new Error("Logo SVG ya da PNG olmalı (JPG/WebP dosyalarını stüdyo PNG'ye çevirir).");
+  colors = mergeColors(colors);
+  if (colors.length > 6) warnings.push(`Logoda ${colors.length} farklı renk var; palete en çok kullanılan beşi alındı.`);
+  return { kind, svg, colors, palette: paletteFromLogo(colors), hash, aspect: aspectOf(svg), warnings };
+}
+
+const EXISTING_SVG = "logo/existing.svg";
+const EXISTING_STAMP = "logo/existing.json";
+
+/** A logo SVG drawn onto a transparent PNG, longest side `px`. */
+export function markPng(svg: string, px = 1024): Buffer {
+  const mark = markFromSvg(svg);
+  const ratio = mark.w / mark.h || 1;
+  const [w, h] = ratio >= 1 ? [100, Math.max(20, 100 / ratio)] : [Math.max(20, 100 * ratio), 100];
+  const pad = Math.min(w, h) * 0.06;
+  const page = { name: "logo", w, h, bleed: 0, nodes: [placeMark(mark, { x: pad, y: pad, w: w - 2 * pad, h: h - 2 * pad }).node] };
+  return pageToPng(page, px);
+}
+
+/**
+ * Stores an existing logo in the kit and builds the logo set from it:
+ * logo/source.<ext> (as uploaded), logo/existing.svg (flat vector) and
+ * logo/approved/* with the PNG kit jobs take as their reference. An empty
+ * palette is filled from the logo's colors.
+ */
+export async function setExistingLogo(
+  kitDir: string,
+  bytes: Uint8Array,
+  opts: { spellsName?: boolean; fallbackPng?: Uint8Array } = {},
+): Promise<{ spec: BrandSpec; inspection: LogoInspection }> {
+  const spec = await readSpec(kitDir);
+  if (!spec) throw new Error(`${kitDir} içinde brand.json yok`);
+  const inspection = inspectLogo(bytes, opts.fallbackPng);
+  await mkdir(join(kitDir, "logo"), { recursive: true });
+  for (const old of ["logo/source.svg", "logo/source.png"]) await rm(join(kitDir, old), { force: true });
+  const file = `logo/source.${inspection.kind}`;
+  await writeFile(join(kitDir, file), bytes);
+  await writeFile(join(kitDir, EXISTING_SVG), inspection.svg);
+  const next: BrandSpec = {
+    ...spec,
+    existingLogo: { file, hash: inspection.hash, spellsName: opts.spellsName ?? spec.existingLogo?.spellsName ?? inspection.aspect > 2.2 },
+    palette: spec.palette.colors.length ? spec.palette : { pickId: "from-logo", colors: inspection.palette },
+    approvals: { ...spec.approvals, logo: undefined },
+  };
+  await writeSpec(kitDir, next);
+  await ensureExistingLogo(kitDir, next);
+  return { spec: next, inspection };
+}
+
+/** Rebuilds logo/approved/* from the existing logo when it or the palette changed. */
+export async function ensureExistingLogo(kitDir: string, spec: BrandSpec): Promise<string[]> {
+  if (!hasExistingLogo(spec) || !existsSync(join(kitDir, EXISTING_SVG))) return [];
+  const svg = await readFile(join(kitDir, EXISTING_SVG), "utf8");
+  const stamp = createHash("sha1").update(JSON.stringify([1, svg, spec.palette.colors])).digest("hex").slice(0, 16);
+  const files = markFiles("logo");
+  const stampFile = join(kitDir, EXISTING_STAMP);
+  const fresh =
+    existsSync(stampFile) &&
+    JSON.parse(await readFile(stampFile, "utf8")).stamp === stamp &&
+    [...files, EXISTING_LOGO_PNG].every((f) => existsSync(join(kitDir, f)));
+  if (fresh) return files;
+  const variants = Object.values(logoVariants(svg, spec.palette.colors, { snap: false }));
+  await mkdir(join(kitDir, "logo", "approved"), { recursive: true });
+  await Promise.all(files.map((f, i) => writeFile(join(kitDir, f), variants[i])));
+  await writeFile(join(kitDir, EXISTING_LOGO_PNG), markPng(variants[1]));
+  await writeFileAtomic(stampFile, JSON.stringify({ stamp }) + "\n");
+  return files;
 }

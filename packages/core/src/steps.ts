@@ -5,6 +5,7 @@ export type StepKind =
   | "text"
   | "product-type"
   | "axis"
+  | "logo-source"
   | "references"
   | "palette"
   | "typography"
@@ -86,6 +87,7 @@ export const STEPS: StepDef[] = [
     (a): StepDef => ({ id: `axis-${a.key}`, kind: "axis", section: "personality", hideQuestion: true, axis: a.key, title: `${a.left} ↔ ${a.right}`, question: a.question }),
   ),
   // ── Visual language ───────────────────────────────────────────────
+  { id: "logo-source", kind: "logo-source", section: "visual", title: "Mevcut logo", question: "Logon hazır mı?", hint: "Logon varsa yükle: kit onun üzerine, kendi renkleriyle kurulur. Yoksa birlikte oluşturalım." },
   { id: "style", kind: "references", section: "visual", category: "style-universe", multi: true, title: "Stil evreni", question: "Hangi dünyalar sana yakın?", hint: "Markanın genel havası. Birden fazla seçebilirsin; paletler ve fontlar buna göre sıralanır." },
   { id: "palette", kind: "palette", section: "visual", title: "Palet", question: "Hangi palet markan gibi hissettiriyor?", hint: "Ürününe, kişiliğine ve stil seçimlerine göre sıraladık; ilk üçü önerimiz. Her palet senin adınla önizleniyor." },
   { id: "typography", kind: "typography", section: "visual", title: "Tipografi", question: "Adın hangi fontla en iyi duruyor?", hint: "Ürününe, kişiliğine ve stil seçimlerine göre sıraladık. Her çift bir başlık ve bir metin fontu; örnekler seçtiğin paletle." },
@@ -113,6 +115,24 @@ export function axisLabel(key: keyof Axes, v: number): string {
   if (v < 70) return `Biraz ${lo(a.right)}`;
   if (v < 90) return a.right;
   return `Çok ${lo(a.right)}`;
+}
+
+/** The step's question and hint for this brief: with an existing logo, the last step has nothing to pick. */
+export function stepText(step: StepDef, spec: BrandSpec): { question: string; hint?: string } {
+  if (step.id === "generate" && spec.existingLogo)
+    return {
+      question: "Kitini üret.",
+      hint: spec.mascot.ids.some((id) => id !== "ms-none")
+        ? "Logon hazır. Önce maskot adayları üretilir; seçtiğin maskotla kitin tamamlanır."
+        : "Logon hazır: ikon, mockup'lar ve baskı dosyaları doğrudan onunla üretilir.",
+    };
+  return { question: step.question, hint: step.hint };
+}
+
+/** Whether the step is asked at all: an existing logo skips the logo-type question. */
+export function stepVisible(step: StepDef, spec: BrandSpec): boolean {
+  if (step.id === "logo") return !spec.existingLogo;
+  return true;
 }
 
 /** Whether the step's answer lets the user move on. */

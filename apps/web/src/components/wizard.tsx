@@ -20,12 +20,15 @@ import {
   referencesFor,
   TAG_LABELS,
   stepComplete,
+  stepText,
+  stepVisible,
   type BrandSpec,
   type Pick,
   type StepDef,
 } from "@brand-anything/core";
 import { AnimatePresence, MotionConfig, motion, type Variants } from "motion/react";
 import { GenerateStep } from "./generate";
+import { LOGO_STORAGE_KEY, LogoPreview, LogoSourceStep, type StoredLogo } from "./logo-step";
 import { AxisArt, ProductTypeArt } from "./illustrations";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
 import { Preview, brandLook } from "./previews";
@@ -62,7 +65,8 @@ const partVariants: Variants = {
 };
 
 /** What the footer tray shows for the current step. */
-function trayFor(def: StepDef, spec: BrandSpec): TrayItem[] {
+function trayFor(def: StepDef, spec: BrandSpec, logo?: StoredLogo): TrayItem[] {
+  if (def.kind === "logo-source") return spec.existingLogo && logo ? [{ id: "logo", label: logo.name, colors: logo.colors.slice(0, 4).map((c) => c.hex) }] : [];
   if (def.kind === "references" && def.category) {
     const pick = spec[PICK_KEY[def.id]] as Pick;
     const cards = referencesFor(def.category);
@@ -72,7 +76,13 @@ function trayFor(def: StepDef, spec: BrandSpec): TrayItem[] {
     });
   }
   if (def.kind === "palette" && spec.palette.pickId)
-    return [{ id: spec.palette.pickId, label: rankPalettes([]).find((p) => p.id === spec.palette.pickId)?.name ?? "Palet", colors: spec.palette.colors.map((c) => c.hex) }];
+    return [
+      {
+        id: spec.palette.pickId,
+        label: spec.palette.pickId === "from-logo" ? "Logonun renkleri" : (rankPalettes([]).find((p) => p.id === spec.palette.pickId)?.name ?? "Palet"),
+        colors: spec.palette.colors.map((c) => c.hex),
+      },
+    ];
   if (def.kind === "typography" && spec.typography.display)
     return [{ id: spec.typography.pickId ?? "type", label: `${spec.typography.display.family} + ${spec.typography.body?.family}` }];
   if (def.kind === "applications") return [{ id: "apps", label: `${spec.applications.length} uygulama seçili` }];
@@ -90,8 +100,20 @@ export function Wizard() {
   // The furthest step reached: after editing an earlier answer the user can jump straight back.
   const [furthest, setFurthest] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  // The brand's existing logo, kept in the browser until the kit is made.
+  const [logo, setLogo] = useState<StoredLogo>();
+  // Delayed moves (after a pick animates) must see the answer just given.
+  const specRef = useRef(spec);
+  useEffect(() => {
+    specRef.current = spec;
+  });
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LOGO_STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from storage
+      if (raw) setLogo(JSON.parse(raw) as StoredLogo);
+    } catch {}
     // /studio?kit=<slug>: open a kit started elsewhere (CLI, agent skill) on the generate step.
     const kit = new URLSearchParams(window.location.search).get("kit");
     if (kit) {
@@ -116,7 +138,6 @@ export function Wizard() {
         const saved = JSON.parse(raw) as { spec: BrandSpec; stepId?: string; furthestId?: string };
         // Older saves lack newer fields or use renamed ids; the schema fills and migrates them.
         const parsed = BrandSpecSchema.safeParse({ ...emptySpec(), ...saved.spec });
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from storage
         setSpec(parsed.success ? parsed.data : { ...emptySpec(), ...saved.spec });
         setStep(indexOf(saved.stepId));
         setFurthest(Math.max(indexOf(saved.stepId), indexOf(saved.furthestId)));
@@ -129,7 +150,21 @@ export function Wizard() {
     if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify({ spec, stepId: STEPS[step].id, furthestId: STEPS[furthest].id }));
   }, [spec, step, furthest, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    if (!logo) return localStorage.removeItem(LOGO_STORAGE_KEY);
+    try {
+      localStorage.setItem(LOGO_STORAGE_KEY, JSON.stringify(logo));
+    } catch {
+      // Over the storage quota: the browser-drawn PNG is only a fallback, keep the rest.
+      try {
+        localStorage.setItem(LOGO_STORAGE_KEY, JSON.stringify({ ...logo, png: undefined }));
+      } catch {}
+    }
+  }, [logo, loaded]);
+
   const def = STEPS[step];
+  const text = stepText(def, spec);
   const update = (patch: Partial<BrandSpec>) => setSpec((s) => ({ ...s, ...patch }));
   const canNext = stepComplete(def, spec);
   const isLast = step === STEPS.length - 1;
@@ -140,7 +175,10 @@ export function Wizard() {
     if (to >= indexOf("applications")) {
       setSpec((s) => (s.applications.length ? s : { ...s, applications: defaultApplications(s.productType) }));
     }
-    const clamped = Math.max(0, Math.min(STEPS.length - 1, to));
+    let clamped = Math.max(0, Math.min(STEPS.length - 1, to));
+    // Skip questions that don't apply (an existing logo skips the logo type), in the direction of travel.
+    const d = clamped >= step ? 1 : -1;
+    while (clamped > 0 && clamped < STEPS.length - 1 && !stepVisible(STEPS[clamped], specRef.current)) clamped += d;
     setDir(clamped >= step ? 1 : -1);
     setStep(clamped);
     setFurthest((f) => Math.max(f, clamped));
@@ -148,7 +186,7 @@ export function Wizard() {
   };
   const next = () => canNext && !isLast && go(step + 1);
 
-  const tray = trayFor(def, spec);
+  const tray = trayFor(def, spec, logo);
   const removeFromTray =
     def.kind === "references"
       ? (id: string) => {
@@ -164,8 +202,10 @@ export function Wizard() {
       <div className="mx-auto w-full max-w-6xl px-6 pb-32">
         {/* the chosen display font, for previews drawn with the user's brand */}
         {displayFont && <link rel="stylesheet" href={fontHref([displayFont, spec.typography.body?.family ?? displayFont])} />}
-        <Progress step={step} furthest={furthest} onJump={(i) => i <= furthest && go(i)} />
+        <Progress step={step} furthest={furthest} spec={spec} onJump={(i) => i <= furthest && go(i)} />
 
+        {/* Nothing until the saved answers are back: a restored step then appears without a transition. */}
+        {loaded && (
         <AnimatePresence mode="wait" custom={dir} initial={false}>
           <motion.div
             key={def.id}
@@ -177,6 +217,8 @@ export function Wizard() {
             className={
               WIDE.has(def.kind)
                 ? ""
+                : def.kind === "logo-source"
+                  ? "mx-auto max-w-4xl pt-[4vh]"
                 : def.kind === "product-type" || def.kind === "axis"
                   ? "mx-auto max-w-3xl pt-[3vh]"
                   : def.kind === "contact"
@@ -186,16 +228,16 @@ export function Wizard() {
           >
             {!def.hideQuestion && (
               <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-extrabold leading-tight md:text-5xl">
-                {def.question}
+                {text.question}
               </motion.h1>
             )}
-            {def.hint && (
+            {text.hint && (
               <motion.p variants={partVariants} className={`max-w-3xl text-lg text-graphite ${def.hideQuestion ? "mt-6" : "mt-3"}`}>
-                {def.hint}
+                {text.hint}
               </motion.p>
             )}
 
-            <motion.div variants={partVariants} className={def.hideQuestion && !def.hint ? "mt-6" : "mt-10"}>
+            <motion.div variants={partVariants} className={def.hideQuestion && !text.hint ? "mt-6" : "mt-10"}>
               {def.kind === "text" && <TextStep key={def.id} def={def} spec={spec} update={update} onSubmit={next} />}
               {def.kind === "product-type" && (
                 <ProductTypeStep
@@ -207,6 +249,7 @@ export function Wizard() {
                 />
               )}
               {def.kind === "axis" && def.axis && <AxisStep key={def.id} axisKey={def.axis} spec={spec} update={update} />}
+              {def.kind === "logo-source" && <LogoSourceStep spec={spec} update={update} logo={logo} setLogo={setLogo} onNext={() => go(indexOf("logo-source") + 1)} />}
               {def.kind === "references" && def.category && (
                 <ReferencesStep
                   def={def}
@@ -215,15 +258,16 @@ export function Wizard() {
                   onChange={(p) => update({ [PICK_KEY[def.id]]: p } as Partial<BrandSpec>)}
                 />
               )}
-              {def.kind === "palette" && <PaletteStep spec={spec} update={update} />}
+              {def.kind === "palette" && <PaletteStep spec={spec} update={update} logo={spec.existingLogo ? logo : undefined} />}
               {def.kind === "typography" && <TypeStep spec={spec} update={update} />}
               {def.kind === "applications" && <ApplicationsStep spec={spec} update={update} />}
               {def.kind === "contact" && <ContactStep spec={spec} update={update} />}
-              {def.kind === "review" && <ReviewStep spec={spec} onEdit={(id) => go(indexOf(id))} />}
-              {def.kind === "generate" && <GenerateStep spec={spec} />}
+              {def.kind === "review" && <ReviewStep spec={spec} logo={spec.existingLogo ? logo : undefined} onEdit={(id) => go(indexOf(id))} />}
+              {def.kind === "generate" && <GenerateStep spec={spec} logo={logo && logo.hash === spec.existingLogo?.hash ? logo : undefined} />}
             </motion.div>
           </motion.div>
         </AnimatePresence>
+        )}
 
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6 py-4">
@@ -244,7 +288,11 @@ export function Wizard() {
                 whileTap={{ scale: 0.95 }}
                 className="shrink-0 rounded-full bg-ink px-6 py-2.5 font-semibold text-paper transition-colors hover:bg-graphite disabled:opacity-30"
               >
-                {def.kind === "review" ? "Üretime geç →" : emptyOptional || (def.kind === "references" && tray.length === 0) ? "Geç →" : "Devam →"}
+                {def.kind === "review"
+                  ? "Üretime geç →"
+                  : emptyOptional || ((def.kind === "references" || def.kind === "logo-source") && tray.length === 0)
+                    ? "Geç →"
+                    : "Devam →"}
               </motion.button>
             )}
           </div>
@@ -255,13 +303,14 @@ export function Wizard() {
 }
 
 /** One bar per section, one segment per step; finished steps are clickable. */
-function Progress({ step, furthest, onJump }: { step: number; furthest: number; onJump: (i: number) => void }) {
+function Progress({ step, furthest, spec, onJump }: { step: number; furthest: number; spec: BrandSpec; onJump: (i: number) => void }) {
   const def = STEPS[step];
+  const shown = STEPS.map((s, i) => ({ s, i })).filter(({ s, i }) => i === step || stepVisible(s, spec));
   return (
     <div className="sticky top-0 z-10 -mx-6 bg-paper/90 px-6 py-4 backdrop-blur">
       <div className="flex gap-3">
         {SECTIONS.map((sec) => {
-          const steps = STEPS.map((s, i) => ({ s, i })).filter(({ s }) => s.section === sec.id);
+          const steps = shown.filter(({ s }) => s.section === sec.id);
           const active = def.section === sec.id;
           const done = !active && steps.every(({ i }) => i <= furthest);
           return (
@@ -287,7 +336,7 @@ function Progress({ step, furthest, onJump }: { step: number; furthest: number; 
         })}
       </div>
       <p className="mt-1 text-xs text-graphite">
-        {String(step + 1).padStart(2, "0")} / {STEPS.length} · {def.title}
+        {String(shown.findIndex((x) => x.i === step) + 1).padStart(2, "0")} / {shown.length} · {def.title}
       </p>
     </div>
   );
@@ -611,8 +660,14 @@ function ReferencesStep({ def, spec, pick, onChange }: { def: StepDef; spec: Bra
   );
 }
 
-function PaletteStep({ spec, update }: StepProps) {
-  const options = useMemo(() => palettesFor(spec), [spec]);
+function PaletteStep({ spec, update, logo }: StepProps & { logo?: StoredLogo }) {
+  const options = useMemo(() => {
+    const ranked = palettesFor(spec);
+    if (!logo) return ranked;
+    // The logo's own colors come first: an existing brand keeps them.
+    const own = { ...ranked[0].option, id: "from-logo", name: "Logonun renkleri", premise: "Mevcut logondan alınan renkler.", colors: logo.palette };
+    return [{ option: own, score: Infinity }, ...ranked];
+  }, [spec, logo]);
   const name = spec.name.trim() || "Brand Anything";
   return (
     <StaggerGrid className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -638,7 +693,9 @@ function PaletteStep({ spec, update }: StepProps) {
                 Başla
               </span>
               {i < 3 && score > 0 && (
-                <span className="absolute right-[6%] bottom-[10%] rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-signal">önerilen</span>
+                <span className="absolute right-[6%] bottom-[10%] rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-signal">
+                  {p.id === "from-logo" ? "logondan" : "önerilen"}
+                </span>
               )}
             </div>
             <div className="mt-2.5 flex h-9 overflow-hidden rounded-xl ring-1 ring-black/5">
@@ -800,7 +857,7 @@ function BoardCard({ title, edit, onEdit, className = "", style, children }: {
   );
 }
 
-function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string) => void }) {
+function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo; onEdit: (stepId: string) => void }) {
   const jobs = useMemo(() => planJobs(spec), [spec]);
   const brand = brandLook(spec);
   const body = spec.typography.body ? `'${spec.typography.body.family}', var(--font-sans)` : "var(--font-sans)";
@@ -812,7 +869,7 @@ function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string
     a.download = "brand.json";
     a.click();
   };
-  const picks = STEPS.filter((st) => st.kind === "references" && st.category).flatMap((st) => {
+  const picks = STEPS.filter((st) => st.kind === "references" && st.category && stepVisible(st, spec)).flatMap((st) => {
     const pick = spec[PICK_KEY[st.id]] as Pick;
     return referencesFor(st.category!)
       .filter((c) => pick.ids.includes(c.id))
@@ -907,6 +964,15 @@ function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string
       </BoardCard>
 
       <BoardCard title="Görsel dil" onEdit={onEdit} className="md:col-span-3">
+        {logo && (
+          <button type="button" onClick={() => onEdit("logo-source")} className="mt-3 flex items-center gap-3 text-left" title="Mevcut logo">
+            <LogoPreview logo={logo} className="h-16 w-28 shrink-0 p-2" />
+            <span className="text-sm">
+              <span className="block font-semibold">Mevcut logon</span>
+              <span className="block text-graphite">Kit bunun üzerine kurulur.</span>
+            </span>
+          </button>
+        )}
         {picks.length ? (
           <div className="mt-3 grid grid-cols-3 gap-2.5">
             {picks.map(({ step, card }) => (
@@ -940,13 +1006,25 @@ function ReviewStep({ spec, onEdit }: { spec: BrandSpec; onEdit: (stepId: string
 
       <BoardCard title="Sırada" onEdit={onEdit} className="md:col-span-2" style={{ background: "var(--ink)", color: "var(--paper)", borderColor: "transparent" }}>
         <p className="mt-3 text-lg leading-snug">
-          Önce <b>{logos} logo</b>
-          {mascots ? (
+          {spec.existingLogo ? (
+            mascots ? (
+              <>
+                Logon hazır. Önce <b>{mascots} maskot</b> adayı üretilecek; seçtiğinle kitin tamamlanır.
+              </>
+            ) : (
+              <>Logon hazır: ikon, mockup&apos;lar ve baskı dosyaları doğrudan onunla üretilir.</>
+            )
+          ) : (
             <>
-              {" "}ve <b>{mascots} maskot</b>
+              Önce <b>{logos} logo</b>
+              {mascots ? (
+                <>
+                  {" "}ve <b>{mascots} maskot</b>
+                </>
+              ) : null}{" "}
+              adayı üretilecek. Seçtiğin logo ile kitin tamamlanır.
             </>
-          ) : null}{" "}
-          adayı üretilecek. Seçtiğin logo ile kitin tamamlanır.
+          )}
         </p>
         <button type="button" onClick={download} className="mt-4 text-sm font-semibold text-signal underline-offset-4 hover:underline">
           brand.json indir

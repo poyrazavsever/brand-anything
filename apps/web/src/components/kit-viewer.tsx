@@ -10,6 +10,7 @@ import type { KitStatus } from "@brand-anything/providers";
 import type { KitSummary } from "@/lib/kits";
 import { Lockup } from "./logo";
 import { StaggerGrid, Toast, itemVariants, pop } from "./motion-kit";
+import { DigitalGrid } from "./generate";
 
 /**
  * The finished kit as a page to look at and share on this machine: the
@@ -224,6 +225,7 @@ export function KitViewer() {
         // Print files and the brand book are local and free: bring stale ones up to date.
         const stale =
           (k.print.ready && k.print.printable.length > 0 && !k.print.upToDate) ||
+          (k.digital.ready && k.digital.selected.length > 0 && !k.digital.upToDate) ||
           (k.brandbook.ready && !k.brandbook.upToDate);
         if (!stale) return;
         setRendering(true);
@@ -504,6 +506,13 @@ export function KitViewer() {
                 </motion.div>
               ))}
             </StaggerGrid>
+          </Reveal>
+        )}
+
+        {kit.digital.outputs.length > 0 && (
+          <Reveal>
+            <Heading n={num()} title="Dijital" hint="Favicon, ikonlar, sosyal medya, sunum, UI kit. Hepsi zip'te." />
+            <DigitalGrid outputs={kit.digital.outputs} slug={slug} version={kit.digital.version} />
           </Reveal>
         )}
 

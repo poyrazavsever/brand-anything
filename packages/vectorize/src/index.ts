@@ -10,6 +10,7 @@ import { coverage, parseShapes } from "./geometry";
 export { parseShapes, pathRings, coverage, type Shape, type Point } from "./geometry";
 export { decodePng, encodePng, isPng, type RasterImage } from "./png";
 export { traceRaster, type TraceOptions } from "./trace";
+export { mergeColors, paletteFromLogo, rasterColors, svgColors, type ColorWeight } from "./logo-colors";
 
 type RGB = [number, number, number];
 
@@ -175,25 +176,30 @@ export interface LogoVariants {
 
 /**
  * Builds the standard logo set from a generated SVG and the brand palette.
- * Colors are snapped first, so every variant uses exact palette values.
+ * Colors are snapped first, so every variant uses exact palette values; with
+ * `snap: false` (an existing logo) they stay as drawn, and the reverse
+ * variant swaps the colors nearest to the text and background roles.
  */
-export function logoVariants(svg: string, palette: BrandColor[]): LogoVariants {
+export function logoVariants(svg: string, palette: BrandColor[], opts: { snap?: boolean } = {}): LogoVariants {
   const role = (r: BrandColor["role"]) => palette.find((c) => c.role === r)?.hex.toUpperCase();
   const ink = role("text") ?? "#111111";
   const paper = role("background") ?? "#FFFFFF";
-  const snapped = snapToPalette(svg, palette);
+  // An existing logo keeps its own colors (snap: false); generated ones are snapped to the palette.
+  const snap = opts.snap ?? true;
+  const snapped = snap ? snapToPalette(svg, palette) : stripMetadata(svg);
   const bare = stripBackground(snapped);
+  const swap = (hex: string) => {
+    const role = snap || !palette.length ? hex : nearest(hex, palette).hex.toUpperCase();
+    return role === ink ? paper : role === paper ? ink : hex;
+  };
   const reverse = withBackground(
-    bare.replace(COLOR, (c) => {
-      const hex = toHex(parseColor(c)!);
-      return hex === ink ? paper : hex === paper ? ink : hex;
-    }),
+    bare.replace(COLOR, (c) => swap(toHex(parseColor(c)!))),
     ink,
   );
   return {
     "logo.svg": backgroundColor(snapped) ? snapped : withBackground(snapped, paper),
     "logo-transparent.svg": bare,
-    "logo-mono.svg": monoVariant(bare, ink, paper),
+    "logo-mono.svg": monoVariant(snap ? bare : stripBackground(snapToPalette(svg, palette)), ink, paper),
     "logo-reverse.svg": reverse,
   };
 }

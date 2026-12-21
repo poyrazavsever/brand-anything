@@ -3,11 +3,12 @@
  * brand-anything — run a brand kit from the terminal (and from agent skills).
  *
  *   catalog [--json]                          every valid option id, read from code
- *   init    <brand.json> [--kits kits]        copy a studio export into kits/<slug>/
+ *   init    <brand.json> [--kits kits] [--logo file]   copy a studio export into kits/<slug>/
+ *   logo    <kit> <logo.svg|png> [--spells-name]       use the brand's existing logo (no candidates)
  *   status  <kit>                              what is generated, what waits for approval
  *   run     <kit> [--dry-run] [--only a,b] [--force] [--concurrency n]
  *   approve <kit> <logo-2|mascot-1>           pick a candidate; unlocks the kit phase
- *   print   <kit>                              print-ready PDF/SVG from the approved logo (local, free)
+ *   print   <kit>                              print-ready PDF/SVG and the digital files from the approved logo (local, free)
  *   brandbook <kit>                            the brand book PDF from what the kit holds (local, free)
  *   export  <kit> [--out file.zip]             the finished kit as one zip
  *
@@ -19,7 +20,7 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   APPLICATIONS,
@@ -39,7 +40,7 @@ import {
 import { DemoProvider } from "./demo";
 import { PROVIDER_LABELS, PROVIDER_UNITS, createProvider, providerName } from "./select";
 import { runReferenceImages } from "./refs";
-import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderDigital, renderPrint, runKit, setExistingLogo, writeSpec } from "./kit";
 
 // Resolve paths from where the user typed the command: ba.mjs passes BA_CWD;
 // `pnpm ba …` runs inside packages/providers and pnpm passes INIT_CWD.
@@ -48,13 +49,15 @@ if (callerDir) process.chdir(callerDir);
 
 const USAGE = `Kullanım:
   brand-anything catalog [--json]              geçerli seçenekler ve id'ler (agent'lar için)
-  brand-anything init    <brand.json> [--kits klasör]
+  brand-anything init    <brand.json> [--kits klasör] [--logo logo.svg|png]
+  brand-anything logo    <kit> <logo.svg|png> [--spells-name]
+                         markanın mevcut logosunu kullan: logo adayı üretilmez, kit onun üzerine kurulur
   brand-anything status  <kit> [--json]
   brand-anything run     <kit> [--dry-run] [--only id,id] [--force] [--concurrency n]
                          [--provider higgsfield|fal|replicate|demo]   (ya da BRAND_PROVIDER; --demo = --provider demo)
                          fal: FAL_KEY, Replicate: REPLICATE_API_TOKEN ortam değişkeni
   brand-anything approve <kit> <aday-id>      (ör. logo-2, mascot-1)
-  brand-anything print   <kit>                baskıya hazır PDF/SVG (yerel, kredi harcamaz)
+  brand-anything print   <kit>                baskıya hazır PDF/SVG ve dijital dosyalar (yerel, kredi harcamaz)
   brand-anything brandbook <kit>              marka kılavuzu PDF (yerel, kredi harcamaz)
   brand-anything export  <kit> [--out kit.zip] kitin tamamı tek zip
   brand-anything refs    [--only id,id] [--category style-universe,mascot,…] [--dry-run] [--force]
@@ -73,6 +76,8 @@ const { values, positionals } = parseArgs({
     provider: { type: "string" },
     out: { type: "string" },
     category: { type: "string" },
+    logo: { type: "string" },
+    "spells-name": { type: "boolean" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -132,11 +137,28 @@ async function resolveKit(path: string, importFile = false): Promise<string> {
   const spec = BrandSpecSchema.parse(JSON.parse(await readFile(path, "utf8")));
   const dir = join(values.kits!, kitSlug(spec.name));
   if (importFile || !existsSync(join(dir, "brand.json"))) {
-    // Keep approvals made in the kit unless the file brings its own.
+    // Keep approvals (and an imported logo) made in the kit unless the file brings its own.
     const prev = await readSpec(dir).catch(() => undefined);
-    await writeSpec(dir, { ...spec, approvals: Object.keys(spec.approvals).length ? spec.approvals : (prev?.approvals ?? {}) });
+    // brand.json may point at a logo file next to it: "existingLogo": { "file": "public/logo.svg" }.
+    const logoPath = values.logo ? resolve(values.logo) : spec.existingLogo?.file ? resolve(dirname(path), spec.existingLogo.file) : undefined;
+    const inKit = prev?.existingLogo && spec.existingLogo?.file === prev.existingLogo.file;
+    await writeSpec(dir, {
+      ...spec,
+      // The logo set is (re)built by importLogo below; a brand.json without one goes back to generated candidates.
+      existingLogo: inKit ? { ...prev!.existingLogo!, spellsName: spec.existingLogo!.spellsName } : undefined,
+      approvals: Object.keys(spec.approvals).length ? spec.approvals : (prev?.approvals ?? {}),
+    });
+    if (logoPath && !inKit) await importLogo(dir, logoPath, values["spells-name"] ?? spec.existingLogo?.spellsName);
   }
   return dir;
+}
+
+/** Copies an existing logo into the kit and builds the logo set from it. */
+async function importLogo(dir: string, file: string, spellsName?: boolean) {
+  if (!existsSync(file)) throw new Error(`Logo dosyası bulunamadı: ${file}`);
+  const { inspection } = await setExistingLogo(dir, await readFile(file), { spellsName });
+  console.log(`Mevcut logo: ${file} (${inspection.kind.toUpperCase()}, ${inspection.colors.length} renk: ${inspection.colors.map((c) => c.hex).join(" ")})`);
+  for (const w of inspection.warnings) console.log(`  Not: ${w}`);
 }
 
 const label: Record<string, string> = {
@@ -147,6 +169,9 @@ async function printStatus(dir: string) {
   const s = (await kitStatus(dir, dir.split(/[\\/]/).pop()!))!;
   if (values.json) return console.log(JSON.stringify(s, null, 2));
   console.log(`${s.spec.name} (${dir})`);
+  if (s.spec.existingLogo)
+    console.log(`Logo: mevcut logo (${s.spec.existingLogo.file || "dosya yok"})${s.spec.existingLogo.spellsName ? ", adı içeriyor" : ""}; logo adayı üretilmez.`);
+  console.log(`Palet: ${s.spec.palette.colors.map((c) => `${c.role} ${c.hex}`).join(", ") || "seçilmedi"}`);
   for (const { job, record, upToDate } of s.jobs) {
     const mark = record?.status === "completed" && !upToDate ? "~" : record ? (label[record.status] ?? "?") : " ";
     const approved = Object.values(s.spec.approvals).includes(job.id) ? "  ← onaylı" : "";
@@ -170,6 +195,14 @@ async function printStatus(dir: string) {
           ? `Baskı dosyaları güncel değil: brand-anything print ${dir}`
           : "Baskı dosyaları logo onayından sonra hazırlanır.",
     );
+  if (s.digital.selected.length)
+    console.log(
+      s.digital.outputs.length && s.digital.upToDate
+        ? `Dijital dosyalar: ${s.digital.outputs.length} uygulama → digital/`
+        : s.digital.ready
+          ? `Dijital dosyalar güncel değil: brand-anything print ${dir}`
+          : "Dijital dosyalar logo hazır olunca üretilir.",
+    );
   if (s.brandbook.ready)
     console.log(
       s.brandbook.pdf && s.brandbook.upToDate
@@ -182,6 +215,11 @@ try {
   if (command === "init") {
     const dir = await resolveKit(target, true);
     console.log(`Kit hazır: ${dir}`);
+    await printStatus(dir);
+  } else if (command === "logo") {
+    if (!arg) throw new Error("Hangi dosya? ör. brand-anything logo kits/x public/logo.svg");
+    const dir = await resolveKit(target);
+    await importLogo(dir, isAbsolute(arg) ? arg : resolve(arg), values["spells-name"]);
     await printStatus(dir);
   } else if (command === "status") {
     await printStatus(await resolveKit(target));
@@ -221,8 +259,10 @@ try {
   } else if (command === "print") {
     const dir = await resolveKit(target);
     const files = await renderPrint(dir);
-    if (!files.length) console.log("Seçili uygulamalar arasında baskı şablonu olan yok (kartvizit, antet, afiş, el ilanı, tişört, bez çanta, kupa).");
+    const digital = (await kitStatus(dir, ""))!.digital.selected.length ? await renderDigital(dir) : [];
+    if (!files.length && !digital.length) console.log("Seçili uygulamalar arasında baskı ya da dijital şablonu olan yok.");
     for (const f of files) console.log(`  ${f.name.padEnd(18)} ${f.size.padEnd(26)} ${[f.pdf, ...f.svgs].join(", ")}`);
+    for (const d of digital) console.log(`  ${d.name.padEnd(18)} ${d.size.padEnd(26)} ${d.files.length} dosya → digital/${d.id}/`);
   } else if (command === "brandbook") {
     const dir = await resolveKit(target);
     const book = await renderBrandbookFile(dir);

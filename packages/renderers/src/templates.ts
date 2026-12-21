@@ -17,6 +17,8 @@ export interface BrandAssets {
   logoOnDark: Mark;
   /** Approved mascot, transparent, if there is one. */
   mascot?: Mark;
+  /** The generated app icon, vectorized (square, with its own ground), if there is one. */
+  appIcon?: Mark;
 }
 
 export interface Ctx {
@@ -25,6 +27,7 @@ export interface Ctx {
   logo: Mark;
   logoOnDark: Mark;
   mascot?: Mark;
+  appIcon?: Mark;
   /** The logo already spells the name (wordmark, combination…): don't set it again next to it. */
   nameInLogo: boolean;
   c: { bg: string; ink: string; primary: string; accent: string };
@@ -191,7 +194,7 @@ function mug(ctx: Ctx): Page[] {
 }
 
 /** a·t + b·(1 − t), hex colours. */
-function mix(a: string, b: string, t: number): string {
+export function mix(a: string, b: string, t: number): string {
   const [x, y] = [parseColor(a)!, parseColor(b)!];
   return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
@@ -311,7 +314,9 @@ export function makeCtx(assets: BrandAssets, o: Outliner): Ctx {
     logo,
     logoOnDark: trimMark(assets.logoOnDark),
     mascot: assets.mascot && trimMark(assets.mascot),
-    nameInLogo: logo.w / logo.h > 1.8 || logoSpellsName(spec),
+    appIcon: assets.appIcon,
+    // An existing logo says itself whether it spells the name; for generated ones a wide mark counts as a wordmark.
+    nameInLogo: spec.existingLogo ? spec.existingLogo.spellsName : logo.w / logo.h > 1.8 || logoSpellsName(spec),
     c: { bg: role("background") ?? "#FFFFFF", ink, primary, accent: role("accent") ?? primary },
     display: { family: spec.typography.display?.family ?? "Inter", weight: spec.typography.display?.weight ?? 700 },
     body: { family: spec.typography.body?.family ?? spec.typography.display?.family ?? "Inter", weight: spec.typography.body?.weight ?? 400 },
