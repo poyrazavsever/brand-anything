@@ -356,6 +356,17 @@ test("a design changes every product it can, and no design leaves the default pa
   assert.equal(guide({ ...PLAIN_DESIGN, pattern: "stripes" }), guide());
 });
 
+test("a logo on a pattern is the only one: no marks in the pattern, and oversize on cloth is one big symbol", () => {
+  const ctx = makeCtx(assets, boxes);
+  const stamps = (d: Partial<typeof PLAIN_DESIGN>) => (JSON.stringify(productPages(ctx, "tote-bag", { ...PLAIN_DESIGN, ...d }).at(-1)).match(/"scale":0\.\d+/g) ?? []).length;
+  for (const pattern of ["repeat", "arcs", "scatter", "checker", "grid"] as const) {
+    assert.equal(stamps({ pattern }), 0, pattern);
+    assert.ok(stamps({ pattern, bare: true }) > 1, `${pattern} alone is a logo print`);
+  }
+  assert.deepEqual(productPages(ctx, "tote-bag", { ...PLAIN_DESIGN, pattern: "oversize", bare: true }).map((p) => p.name), ["print"]);
+  for (const d of designIdeas(spec, "tote-bag")) assert.ok(!d.bare || d.pattern === "oversize", "bags start with one mark");
+});
+
 test("clipped patterns reach every output: PDF, SVG and pixels stay inside the clip", () => {
   const page: Page = { name: "p", w: 100, h: 100, bleed: 0, nodes: [{ kind: "group", x: 10, y: 10, scale: 1, clip: "M0 0L40 0L40 40L0 40Z", children: [{ kind: "rect", x: -10, y: -10, w: 100, h: 100, fill: "#FF4B3E" }] }] };
   const img = rasterizePage(page, 100);

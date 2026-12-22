@@ -3,7 +3,7 @@
  * applied to its print pages. The mockup model prints exactly these pages on
  * the product, so what the editor shows is what the kit delivers.
  */
-import { FIXED_POSITION, ON_PRODUCT, isPlainDesign, productRole, type ProductEdit } from "@brand-anything/core";
+import { FIXED_POSITION, ON_PRODUCT, isPlainDesign, productRole, resolveDesign, type ProductEdit } from "@brand-anything/core";
 import type { Node, Page } from "./ir";
 import { symbolOf, trimMark, type Mark } from "./mark";
 import { patternGroup } from "./patterns";
@@ -30,7 +30,8 @@ export const productColor = (ctx: Ctx, id: string, edit?: ProductEdit): string =
  * on a colored product gets that color behind it: a white mark on nothing
  * would vanish. The PDF and SVG stay print-only.
  */
-export function onProductColor(ctx: Ctx, id: string, edit: ProductEdit | undefined, page: Page): Page {
+export function onProductColor(ctx: Ctx, id: string, given: ProductEdit | undefined, page: Page): Page {
+  const edit = given && resolveDesign(id, given);
   if (!ON_PRODUCT.has(id) || !edit || isPlainDesign(edit) || page.name === "fabric" || (edit.pattern && edit.tone !== "soft")) return page;
   return { ...page, nodes: [{ kind: "rect", x: 0, y: 0, w: page.w, h: page.h, fill: productColor(ctx, id, edit) }, ...page.nodes] };
 }
@@ -95,7 +96,8 @@ function patch(ground: string, nodes: Node[], b: { x?: number; y?: number; w: nu
 const FABRIC = 400;
 
 function patterned(ctx: Ctx, id: string, edit: ProductEdit, pages: Page[]): Page[] {
-  const o = { id: edit.pattern!, density: edit.density };
+  // One logo per product side: with a mark on top, the pattern itself has none.
+  const o = { id: edit.pattern!, density: edit.density, marks: edit.bare };
   const ground = ctx.c[roleOf(id)];
   if (ON_PRODUCT.has(id)) {
     // The cloth itself is printed: a seamless tile next to the placed marks.
@@ -145,7 +147,8 @@ const shift = (d: string, x: number, y: number) => {
 };
 
 /** A product's print pages in one design (the default layout without one). */
-export function productPages(ctx: Ctx, id: string, edit?: ProductEdit): Page[] {
+export function productPages(ctx: Ctx, id: string, given?: ProductEdit): Page[] {
+  const edit = given && resolveDesign(id, given);
   if (!edit || isPlainDesign(edit)) return TEMPLATES[id](ctx);
   const own = designCtx(ctx, id, edit);
   let pages = TEMPLATES[id](own);

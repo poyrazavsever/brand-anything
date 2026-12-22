@@ -39,6 +39,17 @@ export function parseDesignId(id: string): { app: string; index: number; name: s
   return app ? { app: app.id, index: Number(m[2]) - 1, name: `${app.name} · ${m[2]}` } : undefined;
 }
 
+/** Patterns made of the brand's own mark: they are the logo print, so they go without another logo on top. */
+export const MARK_PATTERNS = new Set<PatternId>(["repeat", "scatter", "checker", "grid"]);
+/** Carried in the hand: one big mark in the middle, never a print of many small ones. */
+const ONE_MARK = new Set(["tote-bag", "backpack", "drawstring-bag"]);
+
+/** On cloth "oversize" is one huge symbol, not a repeat of it. */
+export function resolveDesign(app: string, e: ProductEdit): ProductEdit {
+  if (e.pattern !== "oversize" || !ON_PRODUCT.has(app)) return e;
+  return { ...e, pattern: undefined, tone: undefined, bare: false, mark: "symbol", scale: Math.min(2.5, e.scale * 1.3) };
+}
+
 /** An edit that leaves the layout as designed. */
 export const isPlainDesign = (e?: ProductEdit) => !e || (!e.color && !e.mark && !e.pattern && !e.mono && e.scale === 1 && !e.x && !e.y);
 
@@ -65,8 +76,9 @@ export function designIdeas(spec: Pick<BrandSpec, "palette">, app: string): Prod
   if (NO_DESIGNS.has(app)) return [];
   const hex = (r: Role) => (spec.palette.colors.find((c) => c.role === r) ?? spec.palette.colors.find((c) => c.role === "primary"))?.hex;
   const start = APPLICATIONS.findIndex((a) => a.id === app) * 5;
-  return RECIPES.map((_, i) => {
-    const r = RECIPES[(start + i) % RECIPES.length];
+  const recipes = ONE_MARK.has(app) ? RECIPES.filter((r) => !r.bare || r.pattern === "oversize") : RECIPES;
+  return recipes.map((_, i) => {
+    const r = recipes[(start + i) % recipes.length];
     return { ...PLAIN_DESIGN, pattern: r.pattern, tone: r.tone, bare: !!r.bare, color: hex(r.color) };
   });
 }

@@ -150,6 +150,9 @@ Present the brief in three rounds and wait for the user after each one:
     from the catalog's `patterns` (drawn from the brand's own mark and
     colors), `bare` leaves the logo off the pattern, `color` is the product's
     own color (keep to the palette), `x`/`y` shift the mark (±0.5).
+    One logo per side: a logo on a pattern is big and in the middle, and the
+    pattern around it has none (patterns made of the logo itself go with
+    `bare`; bags always get the one big mark).
     Each design is one more mockup to pay for: say how many there are.
 14. **Contact** (`contact`), only if the business card, letterhead or posters
     are in: it is printed on them and never sent to the image models. Every

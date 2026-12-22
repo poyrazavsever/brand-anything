@@ -1,7 +1,7 @@
 import type { BrandSpec, ProductEdit } from "./spec";
 import { REFERENCES } from "./references";
 import { APPLICATIONS } from "./catalog";
-import { ON_PRODUCT, designId, designsOf, isPlainDesign } from "./products";
+import { ON_PRODUCT, designId, designsOf, isPlainDesign, resolveDesign } from "./products";
 
 export type JobModel = "recraft_v4_1" | "gpt_image_2" | "seedream_v5_pro";
 
@@ -371,7 +371,8 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
   for (const appId of spec.applications) {
     const app = APPLICATIONS.find((a) => a.id === appId);
     if (!app || app.group === "digital") continue; // digital items are rendered deterministically
-    designsOf(spec, app.id).slice(0, app.print ? undefined : 1).forEach((design, i) => {
+    designsOf(spec, app.id).slice(0, app.print ? undefined : 1).forEach((edit, i) => {
+      const design = resolveDesign(app.id, edit);
       const pages = design.pattern && design.bare && ON_PRODUCT.has(app.id) ? undefined : ARTWORK_PAGES[app.id];
       jobs.push({
         id: `mockup-${designId(app.id, i)}`,

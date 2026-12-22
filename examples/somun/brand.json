@@ -115,9 +115,11 @@
     "tote-bag": [
       {},
       {
-        "pattern": "scatter",
+        "pattern": "waves",
+        "tone": "soft",
         "color": "#C46A3A",
-        "bare": true
+        "mark": "symbol",
+        "scale": 1.1
       }
     ],
     "hoodie": [

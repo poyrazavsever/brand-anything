@@ -13,6 +13,7 @@ import {
   PATTERNS,
   PLAIN_DESIGN,
   designId,
+  MARK_PATTERNS,
   designIdeas,
   designsOf,
   isPlainDesign,
@@ -374,7 +375,7 @@ function Editor({
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => set({ pattern: undefined, bare: false })} className={chip(!edit.pattern)}>Desensiz</button>
                 {PATTERNS.map((p) => (
-                  <button key={p.id} type="button" onClick={() => set({ pattern: p.id })} className={chip(edit.pattern === p.id)}>{p.name}</button>
+                  <button key={p.id} type="button" onClick={() => set({ pattern: p.id, bare: MARK_PATTERNS.has(p.id) })} className={chip(edit.pattern === p.id)}>{p.name}</button>
                 ))}
               </div>
               {edit.pattern && (

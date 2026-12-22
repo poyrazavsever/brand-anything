@@ -19,6 +19,8 @@ export interface PatternOptions {
   density?: number;
   /** The sheet itself repeats (fabric, wraps): nothing may be cut at its edges. */
   repeat?: boolean;
+  /** false = no brand mark inside the pattern (there is one on top of it): plain discs instead. */
+  marks?: boolean;
 }
 
 type P = [number, number];
@@ -109,6 +111,7 @@ export function patternNodes(ctx: Ctx, o: PatternOptions): Node[] {
   const path = (d: string, fill: string, evenOdd?: boolean) => nodes.push({ kind: "path", d, fill, evenOdd });
   const cache = new Map<string, Node[]>();
   const stamp = (cx: number, cy: number, size: number, color: string, deg = 0) => {
+    if (o.marks === false) return path(oval(cx, cy, size * 0.42), color);
     const key = `${color}:${deg}`;
     let shapes = cache.get(key);
     if (!shapes) cache.set(key, (shapes = motif(patternMark(ctx, color, !soft), deg).map((s) => ({ kind: "path", ...s }))));

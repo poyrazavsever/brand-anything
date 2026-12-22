@@ -141,13 +141,17 @@
     ],
     "tote-bag": [
       {
-        "pattern": "oversize",
+        "pattern": "waves",
+        "tone": "soft",
         "color": "#891635",
-        "bare": true
+        "mark": "symbol",
+        "scale": 1.1
       },
       {
         "pattern": "arcs",
-        "color": "#FFFFFF"
+        "color": "#FFFFFF",
+        "scale": 1.25,
+        "y": 0.1
       }
     ],
     "tshirt": [

@@ -199,7 +199,7 @@ const fileHashes = (kitDir: string, files: string[]) =>
 
 function printHash(kitDir: string, spec: BrandSpec): string {
   const input = {
-    v: 5, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves, 5: product designs
+    v: 6, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves, 5: product designs, 6: one mark on a pattern
     marks: fileHashes(kitDir, ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "logo/approved/logo-mono.svg", "mascot/approved/mascot-transparent.svg"]),
     name: spec.name,
     idea: spec.idea,
