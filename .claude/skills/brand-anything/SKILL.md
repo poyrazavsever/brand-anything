@@ -140,6 +140,17 @@ Present the brief in three rounds and wait for the user after each one:
     (`group: "Dijital"`: favicon, app icon set, OG image, email signature, social post and
     story templates, slide deck, UI kit) are drawn locally by code from the
     logo, palette and fonts, for free; keep the ones the product will use.
+    Every physical item can hold several **designs** (`products`, by
+    application id, up to 6 each): don't put the bare logo on everything.
+    `init` gives a new kit a mix of plain and patterned apparel, merch and
+    packaging; propose better ones when you have a reason. A design is
+    `{ "pattern": "arcs", "tone": "bold"|"soft", "bare": true, "density": 1,
+    "color": "#891635", "mark": "logo"|"symbol"|"mascot", "mono": false,
+    "scale": 1, "x": 0, "y": 0 }`, every field optional: `pattern` is an id
+    from the catalog's `patterns` (drawn from the brand's own mark and
+    colors), `bare` leaves the logo off the pattern, `color` is the product's
+    own color (keep to the palette), `x`/`y` shift the mark (±0.5).
+    Each design is one more mockup to pay for: say how many there are.
 14. **Contact** (`contact`), only if the business card, letterhead or posters
     are in: it is printed on them and never sent to the image models. Every
     field is optional; don't make any up.
@@ -202,7 +213,7 @@ in a way that regenerates the approved candidate, the approval is dropped and
 
 ## 4. Kit
 
-1. `$BA run brand/<slug> --dry-run`: now it prices the app icon and one mockup per physical application.
+1. `$BA run brand/<slug> --dry-run`: now it prices the app icon and one mockup per product design.
 2. On a yes, `$BA run brand/<slug>`. The run also renders the print files
    (`print/*.pdf` and `*.svg`) for every selected physical application, at
    assumed standard sizes: tell the user to check signage, vehicle, bottle,
@@ -214,6 +225,10 @@ in a way that regenerates the approved candidate, the approval is dropped and
    those items are generated from these print files (their page PNGs are the
    image references), so they show the real design; a mockup only reruns
    when its artwork changed.
+   To change one product, edit its entry in `products` (or let the user do it
+   on the kit page: *Düzenle*), run `print`, look at the pages, then
+   `run --only mockup-hoodie-2` after a dry run and a yes. The second design
+   of `hoodie` is `hoodie-2`, and so on.
 3. The run also writes the brand book (`brandbook/brandbook.pdf`) from what
    the kit holds; `$BA brandbook brand/<slug>` redoes it.
    `$BA export brand/<slug> --out brand/<slug>-kit.zip` packs the finished

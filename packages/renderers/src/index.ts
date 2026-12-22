@@ -12,5 +12,5 @@ export { normalizeSvg, parseTransform, type NormalizedSvg } from "./normalize";
 export { DIGITAL, DIGITAL_TEMPLATES, designTokens, digitalGaps, icoFromPngs, renderDigitalDocs, type DigitalDoc, type DigitalFile } from "./digital";
 export { CARTON, MORE_TEMPLATES } from "./more-templates";
 export { encodeJpeg, shrink } from "./jpeg";
-export { marksOf, productColor, productPages } from "./products";
+export { marksOf, onProductColor, productColor, productPages } from "./products";
 export { patternNodes, type PatternOptions } from "./patterns";

@@ -284,11 +284,12 @@ const ARTWORK_PAGES: Record<string, string> = {
 };
 
 /** What a changed design adds to a mockup prompt; nothing for the default layout, so existing mockups stay valid. */
-function designLines(app: string, prompt: string, d: ProductEdit): (string | false)[] {
+function designLines(app: string, prompt: string, d: ProductEdit, paper: string): (string | false)[] {
   if (isPlainDesign(d)) return [];
   const cloth = ON_PRODUCT.has(app);
   return [
-    cloth && !!d.color && !d.pattern && `The ${prompt} itself is solid ${d.color.toUpperCase()}, not white`,
+    cloth && (!d.pattern || d.tone === "soft") && !d.bare && `The plain background of the artwork is the color of the ${prompt} itself (${(d.color ?? paper).toUpperCase()}), not a printed rectangle`,
+    cloth && !!d.pattern && d.tone !== "soft" && !d.bare && `The logo sits on its solid patch of ${(d.color ?? paper).toUpperCase()} on top of the pattern`,
     cloth && !!d.pattern && `${d.bare ? "The supplied artwork" : "The last artwork image"} is a seamless pattern tile: the whole ${prompt} is made in that pattern, repeated evenly over every visible panel at a natural scale, following the folds and seams`,
     cloth && !!d.pattern && d.bare && "No separate logo print on top of the pattern",
     !cloth && !!d.pattern && "Reproduce the pattern exactly: same motifs, spacing, scale and colors",
@@ -390,7 +391,7 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
           ? sentences(
               `Photorealistic studio product mockup of a ${app.prompt}`,
               `The first supplied images are the exact flat print artwork${pages ? ` (${pages})` : ""}: print it on the product exactly as given, same layout, colors, text and proportions`,
-              ...designLines(app.id, app.prompt, design),
+              ...designLines(app.id, app.prompt, design, bg),
               "Do not redraw, translate or add any graphics or text",
               context,
               "Soft daylight, premium editorial set, true-to-life materials",

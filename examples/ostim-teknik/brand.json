@@ -93,6 +93,12 @@
     "wayfinding",
     "storefront",
     "vehicle",
+    "tshirt",
+    "cap",
+    "pen",
+    "water-bottle",
+    "socks",
+    "umbrella",
     "favicon",
     "og-image",
     "social-post",
@@ -109,5 +115,78 @@
     "web": "ostimteknik.edu.tr",
     "address": ""
   },
-  "approvals": {}
+  "approvals": {},
+  "products": {
+    "hoodie": [
+      {
+        "color": "#891635"
+      },
+      {
+        "pattern": "arcs",
+        "color": "#FFFFFF",
+        "bare": true
+      }
+    ],
+    "mug": [
+      {
+        "pattern": "checker",
+        "color": "#891635",
+        "bare": true
+      },
+      {
+        "pattern": "waves",
+        "tone": "soft",
+        "color": "#891635"
+      }
+    ],
+    "tote-bag": [
+      {
+        "pattern": "oversize",
+        "color": "#891635",
+        "bare": true
+      },
+      {
+        "pattern": "arcs",
+        "color": "#FFFFFF"
+      }
+    ],
+    "tshirt": [
+      {
+        "color": "#2B2B2D",
+        "mark": "symbol",
+        "scale": 1.6
+      }
+    ],
+    "cap": [
+      {
+        "color": "#891635",
+        "mark": "symbol"
+      }
+    ],
+    "pen": [
+      {
+        "color": "#891635"
+      }
+    ],
+    "water-bottle": [
+      {
+        "pattern": "repeat",
+        "color": "#891635",
+        "bare": true
+      }
+    ],
+    "socks": [
+      {
+        "pattern": "repeat",
+        "color": "#891635",
+        "bare": true
+      }
+    ],
+    "notebook": [
+      {
+        "pattern": "arcs",
+        "color": "#FFFFFF"
+      }
+    ]
+  }
 }

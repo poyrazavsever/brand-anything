@@ -25,6 +25,16 @@ const WRAPS = new Set("mug espresso-cup enamel-mug tumbler thermos water-bottle 
 /** The color the product has now. */
 export const productColor = (ctx: Ctx, id: string, edit?: ProductEdit): string => (edit?.color ?? ctx.c[roleOf(id)]).toUpperCase();
 
+/**
+ * The page as an image for the editor and the mockup model. A design printed
+ * on a colored product gets that color behind it: a white mark on nothing
+ * would vanish. The PDF and SVG stay print-only.
+ */
+export function onProductColor(ctx: Ctx, id: string, edit: ProductEdit | undefined, page: Page): Page {
+  if (!ON_PRODUCT.has(id) || !edit || isPlainDesign(edit) || page.name === "fabric" || (edit.pattern && edit.tone !== "soft")) return page;
+  return { ...page, nodes: [{ kind: "rect", x: 0, y: 0, w: page.w, h: page.h, fill: productColor(ctx, id, edit) }, ...page.nodes] };
+}
+
 /** Marks this brand can offer in the editor. */
 export const marksOf = (ctx: Ctx): NonNullable<ProductEdit["mark"]>[] => ["logo", ...(symbolOf(ctx.logo) ? (["symbol"] as const) : []), ...(ctx.mascot ? (["mascot"] as const) : [])];
 

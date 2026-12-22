@@ -90,6 +90,11 @@
     "coffee-cup",
     "poster-a3",
     "storefront",
+    "hoodie",
+    "mug",
+    "pen",
+    "socks",
+    "wrapping-paper",
     "favicon",
     "og-image",
     "social-post",
@@ -105,5 +110,45 @@
     "web": "somun.example",
     "address": ""
   },
-  "approvals": {}
+  "approvals": {},
+  "products": {
+    "tote-bag": [
+      {},
+      {
+        "pattern": "scatter",
+        "color": "#C46A3A",
+        "bare": true
+      }
+    ],
+    "hoodie": [
+      {
+        "color": "#3B3024",
+        "scale": 1.3
+      },
+      {
+        "pattern": "scatter",
+        "color": "#F3EBDD",
+        "bare": true
+      }
+    ],
+    "mug": [
+      {
+        "pattern": "checker",
+        "color": "#C46A3A",
+        "bare": true
+      }
+    ],
+    "pen": [
+      {
+        "color": "#C46A3A"
+      }
+    ],
+    "socks": [
+      {
+        "pattern": "repeat",
+        "color": "#C46A3A",
+        "bare": true
+      }
+    ]
+  }
 }

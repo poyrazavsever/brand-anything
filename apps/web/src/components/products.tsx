@@ -15,6 +15,7 @@ import {
   designId,
   designIdeas,
   designsOf,
+  isPlainDesign,
   productRole,
   type BrandSpec,
   type ProductEdit,
@@ -354,7 +355,7 @@ function Editor({
                 {preview?.pages.slice(0, 4).map((p) => (
                   <figure key={p.name} className="flex min-h-0 flex-col items-center justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.src} alt={p.name} style={behind(spec, app, edit)} className="min-h-0 max-w-full object-contain shadow-lg" />
+                    <img src={p.src} alt={p.name} style={isPlainDesign(edit) ? behind(spec, app, edit) : undefined} className="min-h-0 max-w-full object-contain shadow-lg" />
                     {p.name === "fabric" && <figcaption className="mt-2 text-xs text-graphite">Kumaş deseni (tüm yüzey)</figcaption>}
                   </figure>
                 )) ?? <p className="m-auto animate-pulse text-sm text-graphite">Çiziliyor…</p>}

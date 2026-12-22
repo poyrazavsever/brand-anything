@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLAIN_DESIGN, designIdeas, emptySpec, type BrandSpec } from "@brand-anything/core";
-import { encodePng, parseShapes } from "@brand-anything/vectorize";
+import { decodePng, encodePng, parseShapes } from "@brand-anything/vectorize";
 import type { Outliner } from "@brand-anything/renderers";
 import { approve, exportKit, kitSlug, kitStatus, previewDesign, readSpec, removeDesign, saveDesigns, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 import type { Provider, ProviderRequest } from "./types";
@@ -289,6 +289,11 @@ test("designs: each has its own print files and mockup; editing one touches only
     const mockups = () => s.jobs.filter((j) => j.job.stage === "mockup").map((j) => [j.job.id, j.upToDate]);
     assert.deepEqual(mockups(), [["mockup-hoodie", true], ["mockup-hoodie-2", true], ["mockup-hoodie-3", true], ["mockup-mug", true]]);
     assert.ok(p.refs["mockup-hoodie-2"].some((f) => f.endsWith("hoodie-2-fabric.png")));
+
+    // A white mark never reaches the model on nothing: the image carries the product's color, the PDF and SVG only the print.
+    await saveDesigns(dir, "mug", [PLAIN_DESIGN], { outliner: boxes });
+    const shot = await previewDesign(dir, "hoodie", { ...PLAIN_DESIGN, color: "#1B1A17" }, { outliner: boxes, maxPx: 60 });
+    assert.deepEqual([...decodePng(shot[0].png).data.slice(0, 4)], [27, 26, 23, 255]);
 
     // A preview saves nothing.
     assert.ok((await previewDesign(dir, "mug", { ...PLAIN_DESIGN, pattern: "dots" }, { outliner: boxes, maxPx: 200 }))[0].png.length);

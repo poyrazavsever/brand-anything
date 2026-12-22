@@ -45,6 +45,7 @@ import {
   loadGoogleFonts,
   makeCtx,
   marksOf,
+  onProductColor,
   photoPicture,
   productPages,
   markFromSvg,
@@ -422,11 +423,14 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
 
   const dir = join(kitDir, "print");
   await mkdir(dir, { recursive: true });
+  const ctx = makeCtx(assets, outliner);
   const before = new Map(status.print.files.map((f) => [f.id, f]));
   const files: PrintFile[] = [];
   for (const doc of docs) {
     // Only changed documents are drawn again: editing one product stays quick.
-    const hash = createHash("sha1").update(JSON.stringify([1, spec.name, doc])).digest("hex").slice(0, 16);
+    const { app, index } = parseDesignId(doc.id)!;
+    const images = doc.pages.map((p) => onProductColor(ctx, app, designsOf(spec, app)[index], p));
+    const hash = createHash("sha1").update(JSON.stringify([2, spec.name, doc, images])).digest("hex").slice(0, 16);
     const prev = before.get(doc.id);
     if (prev?.hash === hash && [prev.pdf, ...prev.svgs, ...prev.pngs].every((f) => existsSync(join(kitDir, f)))) {
       files.push(prev);
@@ -436,10 +440,10 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
     await writeFile(join(kitDir, pdf), pagesToPdf(doc.pages, `${spec.name} · ${doc.name}`));
     const svgs: string[] = [];
     const pngs: string[] = [];
-    for (const page of doc.pages) {
+    for (const [i, page] of doc.pages.entries()) {
       const base = doc.pages.length > 1 ? `print/${doc.id}-${page.name}` : `print/${doc.id}`;
       await writeFile(join(kitDir, `${base}.svg`), pageToSvg(page));
-      await writeFile(join(kitDir, `${base}.png`), pageToPng(page));
+      await writeFile(join(kitDir, `${base}.png`), pageToPng(images[i]));
       svgs.push(`${base}.svg`);
       pngs.push(`${base}.png`);
     }
@@ -448,7 +452,7 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   }
   const keep = new Set(files.flatMap((f) => [f.pdf, ...f.svgs, ...f.pngs]));
   for (const f of await readdir(dir)) if (!keep.has(`print/${f}`)) await rm(join(dir, f), { recursive: true, force: true });
-  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(kitDir, spec), marks: marksOf(makeCtx(assets, outliner)), files }, null, 2) + "\n");
+  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(kitDir, spec), marks: marksOf(ctx), files }, null, 2) + "\n");
   return files;
 }
 
@@ -512,7 +516,7 @@ export async function previewDesign(kitDir: string, app: string, edit: ProductEd
     const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
     contexts.set(kitDir, (c = { hash, ctx: makeCtx(await markAssets(kitDir, spec), outliner) }));
   }
-  return productPages(c.ctx, app, edit).filter((p) => p.name !== "dieline").map((p) => ({ name: p.name, png: pageToPng(p, opts.maxPx ?? 700) }));
+  return productPages(c.ctx, app, edit).filter((p) => p.name !== "dieline").map((p) => ({ name: p.name, png: pageToPng(onProductColor(c.ctx, app, edit, p), opts.maxPx ?? 700) }));
 }
 
 /** Replaces a product's designs in brand.json and renders its print files. Mockups of changed designs become stale. */
