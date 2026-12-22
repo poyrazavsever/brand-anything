@@ -1,0 +1,44 @@
+/* Scroll drives two numbers on the hero (see Hero): --p shrinks the picture
+   from full width into the page's column, --q lets the middle card go and
+   brings the outer two together. */
+.stage {
+  --gutter: max(20px, calc((100% - 1200px) / 2));
+  clip-path: inset(0 calc(var(--p, 0) * var(--gutter)) round calc(var(--p, 0) * 14px));
+}
+.glass {
+  background: rgb(250 240 226 / 0.74);
+  backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 24px 60px -24px rgb(40 18 0 / 0.55);
+}
+.pane {
+  background: rgb(255 252 247 / 0.62);
+}
+@media (min-width: 900px) {
+  .left {
+    transform: translateX(calc(var(--q, 0) * 172px));
+  }
+  .right {
+    transform: translateX(calc(var(--q, 0) * -172px));
+  }
+  .middle {
+    opacity: calc(1 - var(--q, 0) * 1.6);
+    transform: translateY(calc(var(--q, 0) * 14px)) scale(calc(1 - var(--q, 0) * 0.1));
+  }
+}
+.dots {
+  background: repeating-linear-gradient(to bottom, #8b8b88 0 1.5px, transparent 1.5px 4px);
+}
+.dash {
+  stroke-dasharray: 2 5;
+  animation: dash 1.4s linear infinite;
+}
+@keyframes dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash {
+    animation: none;
+  }
+}

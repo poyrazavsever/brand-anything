@@ -21,9 +21,8 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Brand Anything — idea in, brand kit out",
-  description:
-    "Describe your idea, choose from hundreds of references, and get a print-ready brand kit: logo, palette, type, mascot, app icon, mockups and a brand book.",
+  title: "Brand Anything: fikirden marka kitine",
+  description: "Kodlama ajanın için marka skill'i: kısa bir özetten logo, palet, baskı dosyaları, ürün mockup'ları ve marka kılavuzu.",
   icons: { icon: "/brand/mark.svg" },
 };
 
