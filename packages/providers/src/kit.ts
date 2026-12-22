@@ -61,7 +61,7 @@ import {
   svgColors,
   traceRaster,
   type ColorWeight,
-} from "@brand-anything/vectorize";
+  unframeIcon } from "@brand-anything/vectorize";
 import { artworkHashes, jobHash, runPlan, writeFileAtomic, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
 import type { Provider } from "./types";
 
@@ -332,7 +332,7 @@ export async function vectorizeIcon(kitDir: string, spec: BrandSpec): Promise<st
   if (!file || file.endsWith(".svg")) return undefined;
   const svg = await markSvg(join(kitDir, file), spec.palette.colors);
   if (!svg) return undefined;
-  await writeFile(join(kitDir, ICON_VECTOR), svg);
+  await writeFile(join(kitDir, ICON_VECTOR), unframeIcon(svg));
   return ICON_VECTOR;
 }
 

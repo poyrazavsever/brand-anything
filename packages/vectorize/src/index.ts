@@ -203,3 +203,4 @@ export function logoVariants(svg: string, palette: BrandColor[], opts: { snap?: 
     "logo-reverse.svg": reverse,
   };
 }
+export { unframeIcon } from "./icon";

@@ -165,7 +165,9 @@ pnpm ba print kits/somun                   # print and digital files
 pnpm ba brandbook kits/somun               # the brand book
 ```
 
-<img alt="Somun's identity board: logo, palette, type and business cards" src="examples/somun/showcase.png" width="720" />
+<img alt="Somun's identity board: logo, palette, type and business cards" src="examples/somun/showcase.jpg" width="720" />
+
+The board above is the one step that spends credits: `pnpm ba run kits/somun` renders it, the app icon and a mockup per item from the finished artwork (≈ 37 Higgsfield credits; `--dry-run` shows the price first).
 
 ## Project structure
 

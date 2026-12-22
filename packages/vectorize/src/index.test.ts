@@ -48,3 +48,15 @@ test("a logo without a painted background gets one in logo.svg", () => {
   const plain = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#1B1A17" d="M 1 1 z"/></svg>`;
   assert.equal(backgroundColor(logoVariants(plain, palette)["logo.svg"]), "#FFF7E8");
 });
+
+test("an app icon drawn as a tile on a backdrop is cropped to the tile; other icons are kept", async () => {
+  const { unframeIcon } = await import("./index");
+  const icon = (shape: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100" fill="#111111"/>${shape}<path fill="#FF0000" d="M40 40H60V60H40Z"/></svg>`;
+  const tile = icon('<path fill="#FFFFFF" fill-rule="evenodd" d="M25 15H75L85 25V75L75 85H25L15 75V25Z"/>');
+  const out = unframeIcon(tile);
+  assert.match(out, /viewBox="15 15 70 70"/);
+  assert.match(out, /<rect x="15" y="15" width="70" height="70" fill="#FFFFFF"\/>/, "corners take the tile's color");
+  assert.ok(out.includes("#FF0000"));
+  const disc = icon('<circle cx="50" cy="50" r="35" fill="#FFFFFF"/>');
+  assert.equal(unframeIcon(disc), disc, "round art is the icon itself");
+});
