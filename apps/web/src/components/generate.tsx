@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { APPLICATIONS, designId, designsOf, parseDesignId, type ApprovalSlot, type BrandSpec } from "@brand-anything/core";
 import type { JobView, KitStatus } from "@brand-anything/providers";
 import { StaggerGrid, itemVariants, pop } from "./motion-kit";
+import { Icon } from "./shell";
 
 type RunInfo = { running: boolean; log: string[]; error?: string; finishedAt?: string; result?: { revoked: ApprovalSlot[]; failed: { id: string; error: string }[] } };
 export type Status = KitStatus & {
@@ -220,7 +221,6 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
 
       {/* ── Action card ────────────────────────────────────────────── */}
       <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-paper md:p-8">
-        <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-signal/25 blur-2xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
             <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-stock">
@@ -261,7 +261,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
               whileTap={{ scale: 0.96 }}
               disabled={running || busy || credits === undefined || nothingToDo}
               onClick={() => setConfirm({ label: phaseLabel, credits, jobs: jobsToRun, body: {} })}
-              className="rounded-full bg-signal px-7 py-3.5 font-semibold text-ink shadow-[0_10px_30px_-10px_var(--signal)] disabled:opacity-30 disabled:shadow-none"
+              className="rounded-full bg-signal px-6 py-3 font-medium text-ink disabled:opacity-30"
             >
               {running ? "Üretiliyor…" : `${phaseLabel} →`}
             </motion.button>
@@ -270,7 +270,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
                 href={`/kits/${status.slug}`}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full px-5 py-3.5 font-semibold text-paper ring-1 ring-white/30 transition hover:bg-white/10"
+                className="rounded-full px-5 py-3 font-medium text-paper ring-1 ring-white/30 transition hover:bg-white/10"
               >
                 Kiti görüntüle ↗
               </a>
@@ -279,7 +279,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
               <a
                 href={`/api/kits/${status.slug}/export`}
                 download
-                className="rounded-full px-5 py-3.5 font-semibold text-paper ring-1 ring-white/30 transition hover:bg-white/10"
+                className="rounded-full px-5 py-3 font-medium text-paper ring-1 ring-white/30 transition hover:bg-white/10"
               >
                 Kiti indir (.zip)
               </a>
@@ -356,7 +356,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
               className="flex items-center gap-5 rounded-2xl border-2 border-dashed border-stock p-8 text-graphite"
             >
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-2xl" aria-hidden>
-                🔒
+                <Icon name="lock" size={22} />
               </span>
               <span>
                 {pending.map((s) => SLOT_LABEL[s]).join(" ve ")} seçilince burada uygulama ikonu ve {mockupCount} mockup üretilecek.
@@ -380,7 +380,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
 
 
       {status.iconVector && (
-        <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-signal">
+        <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline">
           Uygulama ikonu, vektör (SVG) ↓
         </a>
       )}
@@ -555,7 +555,7 @@ function PrintCard({
         <p className="truncate text-xs text-graphite">{file.size || "—"}</p>
         {!photo && !waiting && mockupState && <p className="truncate text-xs text-graphite/70">{mockupState}</p>}
         {!waiting && file.pdf && (
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-signal">
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline">
             <a href={url(file.pdf)} download>
               PDF ↓
             </a>
@@ -661,7 +661,7 @@ function MarkSet({ title, files, slug, version, note = "palete birebir SVG" }: {
             <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="aspect-square w-full object-contain" />
             <figcaption className="flex items-center justify-between bg-white px-3 py-2 text-xs">
               <span>{variantLabel(f)}</span>
-              <a href={`/api/kits/${slug}/files/${f}`} download className="font-semibold text-signal">
+              <a href={`/api/kits/${slug}/files/${f}`} download className="font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline">
                 SVG ↓
               </a>
             </figcaption>

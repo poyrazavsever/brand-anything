@@ -33,8 +33,11 @@ import { AxisArt, ProductTypeArt } from "./illustrations";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
 import { Preview, brandLook } from "./previews";
 import { RefCard } from "./ref-card";
+import { Icon, NavItem, NavLabel, RoundButton, StudioShell, scrollPanel } from "./shell";
 
 const STORAGE_KEY = "brand-anything:spec";
+/** The draft that was open when "Yeni kit" was clicked, so it can be taken back. */
+const PREV_KEY = "brand-anything:spec:prev";
 
 type PickKey = "styleUniverse" | "logoType" | "mascot" | "appIcon";
 const PICK_KEY: Record<string, PickKey> = {
@@ -93,6 +96,25 @@ function trayFor(def: StepDef, spec: BrandSpec, logo?: StoredLogo): TrayItem[] {
 const MOVED_STEPS: Record<string, string> = { ui: "applications" };
 const indexOf = (id: string | undefined) => Math.max(0, STEPS.findIndex((s) => s.id === (id && MOVED_STEPS[id] ? MOVED_STEPS[id] : id)));
 
+const draftName = (raw: string): string | undefined => {
+  try {
+    return (JSON.parse(raw) as { spec?: BrandSpec }).spec?.name.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Brings back the draft that "Yeni kit" set aside. */
+function restorePrevious() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(PREV_KEY)!) as { draft: string; logo: string | null };
+    localStorage.setItem(STORAGE_KEY, kept.draft);
+    if (kept.logo) localStorage.setItem(LOGO_STORAGE_KEY, kept.logo);
+    localStorage.removeItem(PREV_KEY);
+  } catch {}
+  window.location.reload();
+}
+
 export function Wizard() {
   const [spec, setSpec] = useState<BrandSpec>(emptySpec);
   const [step, setStep] = useState(0);
@@ -100,6 +122,9 @@ export function Wizard() {
   // The furthest step reached: after editing an earlier answer the user can jump straight back.
   const [furthest, setFurthest] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  // Name of the draft set aside by "Yeni kit".
+  const [prev, setPrev] = useState<string>();
+  const [kitSlug, setKitSlug] = useState<string>();
   // The brand's existing logo, kept in the browser until the kit is made.
   const [logo, setLogo] = useState<StoredLogo>();
   // Delayed moves (after a pick animates) must see the answer just given.
@@ -109,18 +134,31 @@ export function Wizard() {
   });
 
   useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.has("new")) {
+      const draft = localStorage.getItem(STORAGE_KEY);
+      if (draft && draftName(draft)) localStorage.setItem(PREV_KEY, JSON.stringify({ draft, logo: localStorage.getItem(LOGO_STORAGE_KEY) }));
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LOGO_STORAGE_KEY);
+      window.history.replaceState(null, "", "/studio");
+    }
+    try {
+      const kept = localStorage.getItem(PREV_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from storage
+      if (kept) setPrev(draftName((JSON.parse(kept) as { draft: string }).draft));
+    } catch {}
     try {
       const raw = localStorage.getItem(LOGO_STORAGE_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate once from storage
       if (raw) setLogo(JSON.parse(raw) as StoredLogo);
     } catch {}
     // /studio?kit=<slug>: open a kit started elsewhere (CLI, agent skill) on the generate step.
-    const kit = new URLSearchParams(window.location.search).get("kit");
+    const kit = query.get("kit");
     if (kit) {
       fetch(`/api/kits/${encodeURIComponent(kit)}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((s: { spec: BrandSpec }) => {
           setSpec({ ...emptySpec(), ...s.spec });
+          setKitSlug(kit);
           setStep(indexOf("generate"));
           setFurthest(indexOf("generate"));
         })
@@ -182,7 +220,7 @@ export function Wizard() {
     setDir(clamped >= step ? 1 : -1);
     setStep(clamped);
     setFurthest((f) => Math.max(f, clamped));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollPanel({ top: 0 });
   };
   const next = () => canNext && !isLast && go(step + 1);
 
@@ -196,13 +234,62 @@ export function Wizard() {
         }
       : undefined;
   const displayFont = spec.typography.display?.family;
+  const shown = STEPS.map((_, i) => i).filter((i) => i === step || stepVisible(STEPS[i], spec));
+  const at = shown.indexOf(step);
+  /** Single-input steps sit in the middle of the panel. */
+  const centered = def.kind === "text" || def.kind === "axis" || def.kind === "product-type";
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mx-auto w-full max-w-6xl px-6 pb-32">
+      <StudioShell
+        current={kitSlug}
+        nav={<StepNav step={step} furthest={furthest} spec={spec} onJump={(i) => i <= furthest && go(i)} />}
+        progress={(at + 1) / shown.length}
+        toolbar={
+          <>
+            <RoundButton icon="back" label="Önceki soru" onClick={() => go(step - 1)} disabled={step === 0} />
+            <RoundButton icon="forward" label="Sonraki soru" onClick={() => go(step + 1)} disabled={isLast || !canNext || step >= furthest} />
+            <p className="ml-1.5 min-w-0 truncate text-[13px]">
+              <span className="text-graphite">{SECTIONS.find((x) => x.id === def.section)?.title} / </span>
+              {def.title}
+            </p>
+            {prev && step === 0 && (
+              <button type="button" onClick={restorePrevious} className="ml-auto max-w-[45%] truncate rounded-full px-3 py-1.5 text-[13px] text-graphite ring-1 ring-line hover:bg-paper hover:text-ink">
+                Önceki taslağa dön: {prev}
+              </button>
+            )}
+            <span className={`${prev && step === 0 ? "" : "ml-auto"} shrink-0 pl-2 pr-1.5 font-mono text-[12px] text-graphite`}>
+              {at + 1} / {shown.length}
+            </span>
+          </>
+        }
+        footer={
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className="shrink-0 rounded-full px-4 py-2 text-sm font-medium text-graphite hover:text-ink disabled:opacity-30">
+              Geri
+            </button>
+            <SelectionTray items={tray} onRemove={removeFromTray} />
+            {!isLast && (
+              <motion.button
+                type="button"
+                onClick={next}
+                disabled={!canNext}
+                whileTap={{ scale: 0.97 }}
+                className="shrink-0 rounded-full bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-[#333] disabled:opacity-25"
+              >
+                {def.kind === "review"
+                  ? "Üretime geç"
+                  : emptyOptional || ((def.kind === "references" || def.kind === "logo-source") && tray.length === 0)
+                    ? "Geç"
+                    : "Devam"}
+              </motion.button>
+            )}
+          </div>
+        }
+      >
+      <div className={`mx-auto w-full max-w-6xl px-5 pb-16 md:px-10 ${centered ? "flex min-h-full flex-col justify-center py-10" : "pt-8"}`}>
         {/* the chosen display font, for previews drawn with the user's brand */}
         {displayFont && <link rel="stylesheet" href={fontHref([displayFont, spec.typography.body?.family ?? displayFont])} />}
-        <Progress step={step} furthest={furthest} spec={spec} onJump={(i) => i <= furthest && go(i)} />
 
         {/* Nothing until the saved answers are back: a restored step then appears without a transition. */}
         {loaded && (
@@ -218,26 +305,26 @@ export function Wizard() {
               WIDE.has(def.kind)
                 ? ""
                 : def.kind === "logo-source"
-                  ? "mx-auto max-w-4xl pt-[4vh]"
+                  ? "mx-auto w-full max-w-4xl"
                 : def.kind === "product-type" || def.kind === "axis"
-                  ? "mx-auto max-w-3xl pt-[3vh]"
+                  ? "mx-auto w-full max-w-3xl"
                   : def.kind === "contact"
-                    ? "mx-auto max-w-5xl pt-[4vh]"
-                  : "mx-auto max-w-2xl pt-[8vh]"
+                    ? "mx-auto w-full max-w-5xl"
+                  : "mx-auto w-full max-w-[600px] text-center"
             }
           >
             {!def.hideQuestion && (
-              <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-medium tracking-[-0.03em] leading-tight md:text-5xl">
+              <motion.h1 variants={partVariants} className={`font-display font-medium leading-tight tracking-[-0.035em] ${def.kind === "text" ? "text-[26px]" : "max-w-3xl text-[28px] md:text-[32px]"}`}>
                 {text.question}
               </motion.h1>
             )}
             {text.hint && (
-              <motion.p variants={partVariants} className={`max-w-3xl text-lg text-graphite ${def.hideQuestion ? "mt-6" : "mt-3"}`}>
+              <motion.p variants={partVariants} className={`max-w-2xl text-[15px] leading-relaxed text-graphite ${def.hideQuestion ? "" : "mt-2"} ${def.kind === "text" ? "mx-auto" : ""}`}>
                 {text.hint}
               </motion.p>
             )}
 
-            <motion.div variants={partVariants} className={def.hideQuestion && !text.hint ? "mt-6" : "mt-10"}>
+            <motion.div variants={partVariants} className={def.hideQuestion && !text.hint ? "" : "mt-8"}>
               {def.kind === "text" && <TextStep key={def.id} def={def} spec={spec} update={update} onSubmit={next} />}
               {def.kind === "product-type" && (
                 <ProductTypeStep
@@ -268,84 +355,53 @@ export function Wizard() {
           </motion.div>
         </AnimatePresence>
         )}
-
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6 py-4">
-            <button
-              type="button"
-              onClick={() => go(step - 1)}
-              disabled={step === 0}
-              className="shrink-0 rounded-full px-5 py-2.5 font-medium text-graphite disabled:opacity-30"
-            >
-              ← Geri
-            </button>
-            <SelectionTray items={tray} onRemove={removeFromTray} />
-            {!isLast && (
-              <motion.button
-                type="button"
-                onClick={next}
-                disabled={!canNext}
-                whileTap={{ scale: 0.95 }}
-                className="shrink-0 rounded-full bg-ink px-6 py-2.5 font-semibold text-paper transition-colors hover:bg-graphite disabled:opacity-30"
-              >
-                {def.kind === "review"
-                  ? "Üretime geç →"
-                  : emptyOptional || ((def.kind === "references" || def.kind === "logo-source") && tray.length === 0)
-                    ? "Geç →"
-                    : "Devam →"}
-              </motion.button>
-            )}
-          </div>
-        </div>
       </div>
+      </StudioShell>
     </MotionConfig>
   );
 }
 
-/** One bar per section, one segment per step; finished steps are clickable. */
-function Progress({ step, furthest, spec, onJump }: { step: number; furthest: number; spec: BrandSpec; onJump: (i: number) => void }) {
-  const def = STEPS[step];
-  const shown = STEPS.map((s, i) => ({ s, i })).filter(({ s, i }) => i === step || stepVisible(s, spec));
+/** The sidebar's step list: sections open and close, visited steps are links. */
+function StepNav({ step, furthest, spec, onJump }: { step: number; furthest: number; spec: BrandSpec; onJump: (i: number) => void }) {
+  const section = STEPS[step].section;
+  // Sections the user opened or closed by hand; the current one is open otherwise.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   return (
-    <div className="sticky top-0 z-10 -mx-6 bg-paper/90 px-6 py-4 backdrop-blur">
-      <div className="flex gap-3">
-        {SECTIONS.map((sec) => {
-          const steps = shown.filter(({ s }) => s.section === sec.id);
-          const active = def.section === sec.id;
-          const done = !active && steps.every(({ i }) => i <= furthest);
-          return (
-            <div key={sec.id} className="min-w-0" style={{ flex: steps.length }}>
-              <div className="flex gap-1">
+    <>
+      <NavLabel>Marka özeti</NavLabel>
+      {SECTIONS.map((sec) => {
+        const steps = STEPS.map((s, i) => ({ s, i })).filter(({ s, i }) => s.section === sec.id && (i === step || stepVisible(s, spec)));
+        const open = toggled[`${sec.id}:${section}`] ?? sec.id === section;
+        const done = sec.id !== section && steps.every(({ i }) => i <= furthest);
+        return (
+          <div key={sec.id}>
+            <div data-toggle>
+              <NavItem onClick={() => setToggled((t) => ({ ...t, [`${sec.id}:${section}`]: !open }))}>
+                <Icon name={done ? "check" : "folder"} />
+                <span className="flex-1 truncate">{sec.title}</span>
+                <Icon name="chevron" size={12} className={`transition-transform ${open ? "" : "-rotate-90"}`} />
+              </NavItem>
+            </div>
+            {open && (
+              <div className="pl-[25px]">
                 {steps.map(({ s, i }) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => onJump(i)}
-                    title={s.title}
-                    aria-label={s.title}
-                    className={`h-1.5 flex-1 rounded-full transition ${i === step ? "bg-signal" : i <= furthest ? "bg-done" : "bg-line"}`}
-                  />
+                  <NavItem key={s.id} active={i === step} muted={i > furthest} disabled={i > furthest} onClick={() => onJump(i)}>
+                    <span className="truncate">{s.title}</span>
+                  </NavItem>
                 ))}
               </div>
-              <p className={`mt-2 truncate text-[11px] font-mono uppercase tracking-[0.06em] ${active ? "text-ink" : done ? "text-done" : "text-graphite/50"}`}>
-                {done && "✓ "}
-                {sec.title}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-      <p className="mt-1 text-xs text-graphite">
-        {String(shown.findIndex((x) => x.i === step) + 1).padStart(2, "0")} / {shown.length} · {def.title}
-      </p>
-    </div>
+            )}
+          </div>
+        );
+      })}
+    </>
   );
 }
 
 type StepProps = { spec: BrandSpec; update: (p: Partial<BrandSpec>) => void };
 
 const input =
-  "w-full rounded-2xl border border-line bg-white px-4 py-3 outline-none transition focus:border-ink focus:ring-2 focus:ring-signal/40";
+  "w-full rounded-2xl border border-line bg-white px-5 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] outline-none transition placeholder:text-graphite/60 focus:border-stock focus:shadow-[0_0_0_4px_rgb(0_0_0/0.04)]";
 
 /** One free-text answer. Enter moves on (Ctrl/⌘+Enter in multi-line answers). */
 function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; onSubmit: () => void }) {
@@ -363,7 +419,7 @@ function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; o
       {def.multiline ? (
         <textarea
           {...common}
-          className={`${input} min-h-48 text-lg`}
+          className={`${input} min-h-44 py-4 text-[16px] leading-relaxed`}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onSubmit();
           }}
@@ -371,13 +427,13 @@ function TextStep({ def, spec, update, onSubmit }: StepProps & { def: StepDef; o
       ) : (
         <input
           {...common}
-          className={`${input} py-4 text-2xl`}
+          className={`${input} rounded-full py-3.5 text-[16px]`}
           onKeyDown={(e) => {
             if (e.key === "Enter") onSubmit();
           }}
         />
       )}
-      <p className="mt-3 text-sm text-graphite/70">{def.multiline ? "Ctrl + Enter ile devam" : "Enter ile devam"}</p>
+      <p className="mt-4 text-[13px] text-graphite">{def.multiline ? "Ctrl + Enter ile devam" : "Enter ile devam"}</p>
     </>
   );
 }
@@ -411,7 +467,7 @@ function ContactStep({ spec, update }: StepProps) {
         ))}
       </form>
 
-      <div className="lg:sticky lg:top-40">
+      <div className="lg:sticky lg:top-8">
         <p className="mb-3 text-xs font-mono uppercase tracking-[0.06em] text-graphite">Kartvizit arka yüzü · canlı önizleme</p>
         <motion.div
           layout
@@ -561,7 +617,7 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
         aria-label={`${a.left} – ${a.right}`}
         aria-valuetext={label}
         onChange={(e) => set(Number(e.target.value))}
-        className="mt-5 w-full accent-[var(--signal)]"
+        className="mt-5 w-full accent-[var(--ink)]"
       />
       <div className="mt-1 flex justify-between text-xs text-graphite/70">
         <span>Çok {a.left.toLocaleLowerCase("tr")}</span>
@@ -693,7 +749,7 @@ function PaletteStep({ spec, update, logo }: StepProps & { logo?: StoredLogo }) 
                 Başla
               </span>
               {i < 3 && score > 0 && (
-                <span className="absolute right-[6%] bottom-[10%] rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-signal">
+                <span className="absolute right-[6%] bottom-[10%] rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">
                   {p.id === "from-logo" ? "logondan" : "önerilen"}
                 </span>
               )}
@@ -736,7 +792,7 @@ function TypeStep({ spec, update }: StepProps) {
               <span lang="en" className="opacity-60">
                 {t.name} · {t.display.family} + {t.body.family}
               </span>
-              {i < 3 && ranked[i].score > 0 && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-signal">önerilen</span>}
+              {i < 3 && ranked[i].score > 0 && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-ink">önerilen</span>}
             </p>
             <p className="mt-4 text-5xl leading-none" style={{ fontFamily: `'${t.display.family}'`, fontWeight: t.display.weight }}>
               {spec.name || "Brand Anything"}
@@ -777,7 +833,7 @@ function ApplicationsStep({ spec, update }: StepProps) {
                 onClick={() =>
                   set(all ? spec.applications.filter((id) => !items.some((a) => a.id === id)) : [...new Set([...spec.applications, ...items.map((a) => a.id)])])
                 }
-                className="text-xs font-semibold text-signal"
+                className="text-xs font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline"
               >
                 {all ? "Hiçbiri" : "Tümü"}
               </button>
@@ -807,7 +863,7 @@ function ApplicationsStep({ spec, update }: StepProps) {
                           animate={{ width: "auto", opacity: 1, scale: 1 }}
                           exit={{ width: 0, opacity: 0, scale: 0 }}
                           transition={pop}
-                          className="inline-block overflow-hidden text-signal"
+                          className="inline-block overflow-hidden text-paper"
                         >
                           ✓
                         </motion.span>
@@ -846,7 +902,7 @@ function BoardCard({ title, edit, onEdit, className = "", style, children }: {
           <button
             type="button"
             onClick={() => onEdit(edit)}
-            className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-signal opacity-70 ring-1 ring-line transition hover:opacity-100 group-hover:opacity-100"
+            className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline opacity-70 ring-1 ring-line transition hover:opacity-100 group-hover:opacity-100"
           >
             Düzenle
           </button>
@@ -1026,7 +1082,7 @@ function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo
             </>
           )}
         </p>
-        <button type="button" onClick={download} className="mt-4 text-sm font-semibold text-signal underline-offset-4 hover:underline">
+        <button type="button" onClick={download} className="mt-4 text-sm font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline underline-offset-4 hover:underline">
           brand.json indir
         </button>
       </BoardCard>

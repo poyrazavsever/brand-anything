@@ -217,7 +217,7 @@ export function LogoSourceStep({
                   <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-paper p-3">
                     <input
                       type="checkbox"
-                      className="mt-1 h-4 w-4 accent-[var(--signal)]"
+                      className="mt-1 h-4 w-4 accent-[var(--ink)]"
                       checked={spec.existingLogo!.spellsName}
                       onChange={(e) => update({ existingLogo: { ...spec.existingLogo!, spellsName: e.target.checked } })}
                     />
@@ -237,7 +237,7 @@ export function LogoSourceStep({
                       setLogo(undefined);
                       update({ existingLogo: undefined, ...(spec.palette.pickId === "from-logo" ? { palette: { colors: [] } } : {}) });
                     }}
-                    className="self-start text-sm font-semibold text-signal"
+                    className="self-start text-sm font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline"
                   >
                     Logoyu kaldır
                   </button>

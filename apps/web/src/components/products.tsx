@@ -307,7 +307,7 @@ function Editor({
         <span>{title}</span>
         <span className="font-mono text-xs text-graphite">%{Math.round(edit[k] * 100)}</span>
       </span>
-      <input type="range" min={min} max={max} step={0.01} value={edit[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} className="mt-1 w-full accent-[var(--signal)]" />
+      <input type="range" min={min} max={max} step={0.01} value={edit[k]} onChange={(e) => set({ [k]: Number(e.target.value) })} className="mt-1 w-full accent-[var(--ink)]" />
     </label>
   );
   const MARKS = { logo: "Logo", symbol: "Sembol", mascot: "Maskot" } as const;

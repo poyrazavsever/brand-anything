@@ -68,14 +68,14 @@ export function SelectCard({
           type="button"
           onClick={click}
           aria-pressed={selected}
-          whileHover={{ y: -4 }}
+          whileHover={{ y: -2 }}
           whileTap={{ scale: 0.97 }}
           animate={{ opacity: blocked && !selected ? 0.55 : 1 }}
           transition={pop}
           className={`relative block w-full rounded-2xl border text-left transition-[border-color,box-shadow,background-color] duration-200 ${
             selected
-              ? "border-ink bg-white shadow-[0_0_0_3px_var(--signal),0_18px_40px_-18px_rgb(17_17_17/0.45)]"
-              : "border-line bg-white/70 hover:border-stock hover:shadow-[0_16px_36px_-22px_rgb(17_17_17/0.5)]"
+              ? "border-ink bg-white shadow-[0_0_0_1px_var(--ink),0_18px_40px_-22px_rgb(0_0_0/0.4)]"
+              : "border-line bg-white hover:border-stock hover:shadow-[0_16px_36px_-22px_rgb(17_17_17/0.5)]"
           } ${className}`}
           style={style}
         >
@@ -90,7 +90,7 @@ export function SelectCard({
             animate={{ scale: 1, rotate: 0 }}
             exit={{ scale: 0, rotate: 60 }}
             transition={pop}
-            className="pointer-events-none absolute -right-2 -top-2 z-10 grid h-8 min-w-8 place-items-center rounded-full bg-signal px-2 text-sm font-bold text-ink shadow-md ring-4 ring-paper"
+            className="pointer-events-none absolute -right-2 -top-2 z-10 grid h-7 min-w-7 place-items-center rounded-full bg-ink px-2 text-xs font-medium text-paper ring-[3px] ring-white"
           >
             {order ?? "✓"}
           </motion.span>

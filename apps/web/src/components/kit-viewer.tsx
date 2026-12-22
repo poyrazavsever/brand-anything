@@ -6,8 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { type BrandColor, type BrandFont } from "@brand-anything/core";
 import type { KitStatus } from "@brand-anything/providers";
-import type { KitSummary } from "@/lib/kits";
-import { Lockup } from "./logo";
+import { Icon, NavItem, NavLabel, StudioShell, kitHref, scrollPanel, useKits } from "./shell";
 import { StaggerGrid, Toast, itemVariants, pop } from "./motion-kit";
 import { DigitalGrid, type Status } from "./generate";
 import { Lightbox, type Shot } from "./lightbox";
@@ -73,11 +72,42 @@ function Reveal({ children, className = "" }: { children: React.ReactNode; class
   );
 }
 
+const anchor = (title: string) => `bolum-${title.toLocaleLowerCase("tr").replace(/\s+/g, "-")}`;
+
+/** The sidebar's section list: follows the scroll, and jumps on click. */
+function SectionNav({ titles }: { titles: string[] }) {
+  const [active, setActive] = useState(titles[0]);
+  const key = titles.join("|");
+  useEffect(() => {
+    const seen = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.getAttribute("data-section")!)), { rootMargin: "-12% 0px -75% 0px" });
+    document.querySelectorAll("[data-section]").forEach((el) => seen.observe(el));
+    return () => seen.disconnect();
+  }, [key]);
+  return (
+    <>
+      <NavLabel>Kit</NavLabel>
+      {titles.map((t, i) => (
+        <NavItem
+          key={t}
+          active={t === active}
+          onClick={() => {
+            setActive(t);
+            if (i === 0) scrollPanel({ top: 0, behavior: "smooth" });
+            else document.getElementById(anchor(t))?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        >
+          <span className="truncate">{t}</span>
+        </NavItem>
+      ))}
+    </>
+  );
+}
+
 function Heading({ n, title, hint }: { n: string; title: string; hint?: string }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-      <h2 className="font-display text-3xl font-medium tracking-[-0.03em] md:text-4xl">
-        <span className="mr-3 text-base font-semibold text-stock">{n}</span>
+    <div id={anchor(title)} data-section={title} className="mb-6 flex scroll-mt-8 flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
+      <h2 className="font-display text-[26px] font-medium tracking-[-0.035em]">
+        <span className="mr-3 align-middle font-mono text-xs text-graphite">{n}</span>
         {title}
       </h2>
       {hint && <p className="text-sm text-graphite">{hint}</p>}
@@ -184,14 +214,16 @@ export function KitViewer() {
 
   if (!kit)
     return (
-      <main className="mx-auto max-w-6xl flex-1 px-6 py-24">
+      <StudioShell current={slug}>
+        <div className="px-10 py-16">
         <p className={`text-graphite ${error ? "" : "animate-pulse"}`}>{error ? `Kit açılamadı: ${error}` : "Kit yükleniyor…"}</p>
         {error && (
           <Link href="/kits" className="mt-6 inline-block font-semibold underline">
             Tüm kitler
           </Link>
         )}
-      </main>
+        </div>
+      </StudioShell>
     );
 
   const { spec } = kit;
@@ -225,30 +257,49 @@ export function KitViewer() {
   let n = 0;
   const num = () => String(++n).padStart(2, "0");
 
+  // Same conditions as the sections below, in order.
+  const titles = [
+    "Genel bakış",
+    "Renkler",
+    (display || body) && "Tipografi",
+    kit.logoSet.length > 0 && "Logo seti",
+    kit.mascotSet.length > 0 && "Maskot",
+    icon && "Uygulama ikonu",
+    kit.print.ready && kit.jobs.some((j) => j.job.stage === "mockup") && "Ürünler",
+    print.length > 0 && "Baskı dosyaları",
+    kit.digital.outputs.length > 0 && "Dijital",
+    book.pdf && bookShots.length > 0 && "Marka kılavuzu",
+  ].filter((t): t is string => !!t);
+
   return (
-    <main className="flex-1">
+    <StudioShell
+      current={slug}
+      nav={<SectionNav titles={titles} />}
+      toolbar={
+        <>
+          <p className="ml-1.5 min-w-0 truncate text-[13px]">
+            <Link href="/kits" className="text-graphite hover:text-ink">Kitler</Link>
+            <span className="text-graphite"> / </span>
+            {spec.name}
+          </p>
+          <div className="ml-auto flex shrink-0 items-center gap-2 text-[13px] font-medium">
+            <a href={`/studio?kit=${slug}`} className="hidden rounded-full px-3.5 py-1.5 ring-1 ring-line hover:bg-paper sm:block">
+              Stüdyoda aç
+            </a>
+            {logo && (
+              <a href={`/api/kits/${slug}/export`} className="rounded-full bg-ink px-3.5 py-1.5 text-paper hover:bg-[#333]">
+                Kiti indir
+              </a>
+            )}
+          </div>
+        </>
+      }
+    >
       {/* React hoists this into <head>. */}
       {fonts && <link rel="stylesheet" href={fonts} precedence="default" />}
 
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
-        <Lockup size={32} />
-        <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
-          <Link href="/kits" className="rounded-full px-4 py-2 hover:bg-white">
-            Tüm kitler
-          </Link>
-          <Link href={`/studio?kit=${slug}`} className="rounded-full px-4 py-2 ring-1 ring-line hover:bg-white">
-            Stüdyoda aç
-          </Link>
-          {logo && (
-            <a href={`/api/kits/${slug}/export`} className="rounded-full bg-ink px-4 py-2 text-paper">
-              Kiti indir (.zip)
-            </a>
-          )}
-        </div>
-      </nav>
-
       {/* Hero: the identity on its own ground. */}
-      <section className="mx-auto max-w-6xl px-6">
+      <section data-section="Genel bakış" className="mx-auto max-w-6xl px-4 pt-4 md:px-6 md:pt-6">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -309,7 +360,7 @@ export function KitViewer() {
         </motion.div>
       </section>
 
-      <div className="mx-auto max-w-6xl space-y-24 px-6 py-20">
+      <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 md:px-6">
         {rendering && <p className="shimmer rounded-2xl border border-line px-5 py-3 text-sm text-graphite">Baskı dosyaları ve kılavuz hazırlanıyor… (yerel, kredi harcamaz)</p>}
         <Reveal>
           <Heading n={num()} title="Renkler" hint="Bir renge tıkla, HEX kodu kopyalansın." />
@@ -465,7 +516,7 @@ export function KitViewer() {
 
       </div>
       <Toast message={toast} />
-    </main>
+    </StudioShell>
   );
 }
 
@@ -479,67 +530,63 @@ const ago = (iso?: string) => {
 };
 
 export function KitList() {
-  const [kits, setKits] = useState<KitSummary[]>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    get<KitSummary[]>("/api/kits").then(setKits, (e: Error) => setError(e.message));
-  }, []);
+  const { kits, error } = useKits();
+  const [query, setQuery] = useState("");
+  const fold = (t: string) => t.toLocaleLowerCase("tr");
+  const found = kits?.filter((k) => fold(`${k.name} ${k.idea}`).includes(fold(query.trim())));
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 pb-24">
-      <nav className="flex items-center justify-between py-6">
-        <Lockup size={32} />
-        <Link href="/studio" className="rounded-full bg-signal px-5 py-2.5 text-sm font-semibold text-ink">
-          Yeni kit
-        </Link>
-      </nav>
-      <h1 className="mt-10 font-display text-5xl font-medium tracking-[-0.03em]">Kitlerin</h1>
-      <p className="mt-2 text-graphite">Bu bilgisayarda üretilen markalar. Birini aç, gez, indir.</p>
-      {error && <p className="mt-10 text-graphite">Kitler okunamadı: {error}</p>}
-      {!kits && !error && <p className="mt-10 animate-pulse text-graphite">Yükleniyor…</p>}
-      {kits?.length === 0 && (
-        <div className="mt-10 rounded-2xl border border-dashed border-line p-10 text-center">
-          <p className="text-graphite">Henüz kit yok.</p>
-          <Link href="/studio" className="mt-4 inline-block font-semibold underline">
-            İlk kitini oluştur
-          </Link>
+    <StudioShell toolbar={<p className="ml-1.5 text-[13px]">Kitler</p>}>
+      <div className="mx-auto w-full max-w-6xl px-5 pb-16 md:px-10">
+        <div className="mx-auto max-w-[600px] pb-14 pt-[12vh] text-center">
+          <h1 className="font-display text-[26px] font-medium tracking-[-0.035em]">Hangi markayla devam edelim?</h1>
+          <p className="mt-2 text-[15px] text-graphite">Bu bilgisayardaki kitler. Birini aç ya da yeni bir marka başlat.</p>
+          <div className="mt-8 flex items-center gap-3 rounded-full border border-line bg-white py-1.5 pl-5 pr-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-stock focus-within:shadow-[0_0_0_4px_rgb(0_0_0/0.04)]">
+            <Icon name="search" className="text-graphite" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kit ara" aria-label="Kit ara" className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-graphite/60" />
+            <a href="/studio?new=1" className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-paper hover:bg-[#333]">
+              Yeni kit
+            </a>
+          </div>
         </div>
-      )}
-      {kits && kits.length > 0 && (
-        <StaggerGrid className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {kits.map((k) => (
-            <motion.div key={k.slug} variants={itemVariants} whileHover={{ y: -6 }} transition={pop}>
-              <Link href={k.phase === "kit" ? `/kits/${k.slug}` : `/studio?kit=${k.slug}`} className="block overflow-hidden rounded-2xl border border-line bg-white">
-                <div className="grid aspect-[4/3] place-items-center p-10" style={{ background: k.colors[0] ?? "#fff" }}>
-                  {k.logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/kits/${k.slug}/files/${k.logo}`} alt="" className="max-h-full max-w-full object-contain" />
-                  ) : (
-                    <span className="font-display text-3xl font-medium tracking-[-0.03em]" style={{ color: k.colors[1] ? k.colors[1] : undefined }}>
-                      {k.name}
-                    </span>
-                  )}
-                </div>
-                <div className="flex h-2">
-                  {k.colors.map((c, i) => (
-                    <span key={c + i} className="flex-1" style={{ background: c }} />
-                  ))}
-                </div>
-                <div className="px-5 py-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate font-display text-xl font-medium tracking-[-0.03em]">{k.name}</p>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${k.phase === "kit" ? "bg-done/15" : "bg-signal/30"}`}>
-                      {k.phase === "kit" ? `${k.done}/${k.total} hazır` : "Aday seçimi"}
-                    </span>
+        {error && <p className="text-center text-graphite">Kitler okunamadı: {error}</p>}
+        {!kits && !error && <p className="animate-pulse text-center text-graphite">Yükleniyor…</p>}
+        {kits?.length === 0 && <p className="text-center text-graphite">Henüz kit yok. İlkini “Yeni kit” ile başlat.</p>}
+        {!!kits?.length && !found?.length && <p className="text-center text-graphite">“{query}” ile eşleşen kit yok.</p>}
+        {!!found?.length && (
+          <StaggerGrid className="grid gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {found.map((k) => (
+              <motion.div key={k.slug} variants={itemVariants}>
+                <a href={kitHref(k)} className="group block">
+                  <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl p-12 ring-1 ring-inset ring-black/[0.07]" style={{ background: k.colors[0] ?? "#fff" }}>
+                    {k.logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={`/api/kits/${k.slug}/files/${k.logo}`} alt="" className="max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-[1.04]" />
+                    ) : (
+                      <span className="font-display text-3xl font-medium tracking-[-0.03em]" style={{ color: k.colors[1] }}>
+                        {k.name}
+                      </span>
+                    )}
                   </div>
-                  <p className="mt-1 truncate text-sm text-graphite">{k.idea || "—"}</p>
-                  <p className="mt-3 text-xs text-stock">{ago(k.updatedAt)}</p>
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </StaggerGrid>
-      )}
-    </main>
+                  <div className="mt-3 flex items-center gap-3">
+                    <p className="min-w-0 truncate text-[15px] font-medium">{k.name}</p>
+                    <span className="flex -space-x-1">
+                      {k.colors.slice(0, 5).map((c, i) => (
+                        <span key={c + i} className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10" style={{ background: c }} />
+                      ))}
+                    </span>
+                    <span className="ml-auto shrink-0 text-[13px] text-graphite">{k.phase === "kit" ? `${k.done}/${k.total} hazır` : "Aday seçimi"}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[13px] text-graphite">
+                    {ago(k.updatedAt)}
+                    {k.idea && ` · ${k.idea}`}
+                  </p>
+                </a>
+              </motion.div>
+            ))}
+          </StaggerGrid>
+        )}
+      </div>
+    </StudioShell>
   );
 }
