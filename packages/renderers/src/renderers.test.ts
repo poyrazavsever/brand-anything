@@ -16,6 +16,7 @@ import {
   pagesToPdf,
   pathOps,
   renderPrintDocs,
+  symbolOf,
   trimMark,
   zip,
   type Node,
@@ -303,4 +304,13 @@ test("the email signature is live text with escaped contact details", async () =
   assert.match(html, /href="tel:\+90212"/);
   assert.match(html, /href="https:\/\/pati.com"/);
   assert.ok(!html.includes("mailto:"), "an empty field is left out");
+});
+
+test("the symbol of a horizontal lockup is found, a wordmark's first letter is not", () => {
+  const box = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#891635"/>`;
+  const of = (...shapes: string[]) => symbolOf(markFromSvg(`<svg viewBox="0 0 300 100">${shapes.join("")}</svg>`));
+  const symbol = of(box(0, 0, 50, 100), box(40, 0, 50, 100), box(120, 25, 80, 50), box(210, 25, 80, 50))!;
+  assert.deepEqual([symbol.x, symbol.y, symbol.w, symbol.h, symbol.nodes.length], [0, 0, 90, 100, 2]);
+  assert.equal(of(box(0, 0, 60, 70), box(70, 0, 60, 70), box(140, 0, 60, 70)), undefined);
+  assert.equal(of(box(0, 0, 290, 90)), undefined);
 });

@@ -1,5 +1,5 @@
 export * from "./ir";
-export { markFromSvg, placeMark, trimMark, ellipsePath, type Mark } from "./mark";
+export { markFromSvg, placeMark, symbolOf, trimMark, ellipsePath, type Mark } from "./mark";
 export { fontkitOutliner, loadGoogleFonts, wrap, type Outliner } from "./text";
 export { TEMPLATES, PRINTABLE, renderPrintDocs, fontsFor, contrast, makeCtx, mix, type BrandAssets, type Ctx } from "./templates";
 export { rasterizePage, pageToPng } from "./raster";

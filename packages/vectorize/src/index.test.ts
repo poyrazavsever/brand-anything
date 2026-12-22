@@ -60,3 +60,12 @@ test("an app icon drawn as a tile on a backdrop is cropped to the tile; other ic
   const disc = icon('<circle cx="50" cy="50" r="35" fill="#FFFFFF"/>');
   assert.equal(unframeIcon(disc), disc, "round art is the icon itself");
 });
+
+test("an existing logo whose colors sink into the dark ground is reversed in one color", () => {
+  const dark = [{ name: "Beyaz", hex: "#FFFFFF", role: "background" }, { name: "Gri", hex: "#2B2B2D", role: "text" }, { name: "Bordo", hex: "#891635", role: "primary" }] as typeof palette;
+  const logo = (hex: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><path fill="${hex}" d="M0 0L90 0L90 90L0 90Z"/><path fill="#2B2B2D" d="M100 0L190 0L190 90L100 90Z"/></svg>`;
+  const reverse = (hex: string) => colorsIn(stripBackground(logoVariants(logo(hex), dark, { snap: false })["logo-reverse.svg"]));
+  assert.deepEqual(reverse("#891635"), ["#FFFFFF"]);
+  // a color that reads on the dark ground stays
+  assert.deepEqual(reverse("#FF5B1F"), ["#FF5B1F", "#FFFFFF"]);
+});

@@ -38,6 +38,16 @@ export function lab([r, g, b]: RGB): RGB {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
 
+/** WCAG contrast ratio of two hex colors. */
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = parseColor(hex)!.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
 export function nearest(color: string, palette: BrandColor[]): BrandColor {
   const c = lab(parseColor(color)!);
   let best = palette[0];
@@ -178,7 +188,9 @@ export interface LogoVariants {
  * Builds the standard logo set from a generated SVG and the brand palette.
  * Colors are snapped first, so every variant uses exact palette values; with
  * `snap: false` (an existing logo) they stay as drawn, and the reverse
- * variant swaps the colors nearest to the text and background roles.
+ * variant swaps the colors nearest to the text and background roles. When one
+ * of its own colors would still sink into the dark ground (burgundy on
+ * charcoal), the reverse variant is the one-color logo in paper.
  */
 export function logoVariants(svg: string, palette: BrandColor[], opts: { snap?: boolean } = {}): LogoVariants {
   const role = (r: BrandColor["role"]) => palette.find((c) => c.role === r)?.hex.toUpperCase();
@@ -192,10 +204,9 @@ export function logoVariants(svg: string, palette: BrandColor[], opts: { snap?: 
     const role = snap || !palette.length ? hex : nearest(hex, palette).hex.toUpperCase();
     return role === ink ? paper : role === paper ? ink : hex;
   };
-  const reverse = withBackground(
-    bare.replace(COLOR, (c) => swap(toHex(parseColor(c)!))),
-    ink,
-  );
+  const swapped = bare.replace(COLOR, (c) => swap(toHex(parseColor(c)!)));
+  const sinks = !snap && colorsIn(swapped).some((c) => c !== ink && contrast(c, ink) < 2);
+  const reverse = withBackground(sinks ? monoVariant(swapped, paper, ink) : swapped, ink);
   return {
     "logo.svg": backgroundColor(snapped) ? snapped : withBackground(snapped, paper),
     "logo-transparent.svg": bare,

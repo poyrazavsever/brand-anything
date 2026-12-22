@@ -176,9 +176,16 @@ export interface PrintStatus {
 const PRINT_MANIFEST = "print/manifest.json";
 
 /** Everything the print files depend on. */
-function printHash(spec: BrandSpec): string {
+const fileHashes = (kitDir: string, files: string[]) =>
+  files.map((f) => {
+    const p = join(/*turbopackIgnore: true*/ kitDir, f);
+    return existsSync(p) ? createHash("sha1").update(readFileSync(p)).digest("hex") : "";
+  });
+
+function printHash(kitDir: string, spec: BrandSpec): string {
   const input = {
-    v: 3, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog
+    v: 4, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves
+    marks: fileHashes(kitDir, ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "logo/approved/logo-mono.svg", "mascot/approved/mascot-transparent.svg"]),
     name: spec.name,
     idea: spec.idea,
     palette: spec.palette.colors,
@@ -198,18 +205,15 @@ async function printStatus(kitDir: string, spec: BrandSpec): Promise<PrintStatus
     ? (JSON.parse(await readFile(manifestFile, "utf8")) as { hash: string; files: PrintFile[] })
     : undefined;
   const ready = logoReady(spec) && existsSync(join(/*turbopackIgnore: true*/ kitDir, "logo/approved/logo-transparent.svg"));
-  return { printable, ready, files: manifest?.files ?? [], upToDate: !!manifest && manifest.hash === printHash(spec) };
+  return { printable, ready, files: manifest?.files ?? [], upToDate: !!manifest && manifest.hash === printHash(kitDir, spec) };
 }
 
 const DIGITAL_MANIFEST = "digital/manifest.json";
 
 /** Everything the digital files depend on: the brief's relevant parts and the logo/mascot set itself. */
 function digitalHash(kitDir: string, spec: BrandSpec): string {
-  const files = ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "mascot/approved/mascot-transparent.svg", ICON_VECTOR].map((f) => {
-    const p = join(/*turbopackIgnore: true*/ kitDir, f);
-    return existsSync(p) ? createHash("sha1").update(readFileSync(p)).digest("hex") : "";
-  });
-  const input = [3, spec.name, spec.idea, spec.palette.colors, spec.typography, spec.applications.filter((a) => DIGITAL.includes(a)), spec.contact, spec.approvals, spec.existingLogo, files];
+  const files = fileHashes(kitDir, ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "mascot/approved/mascot-transparent.svg", ICON_VECTOR]);
+  const input = [4, spec.name, spec.idea, spec.palette.colors, spec.typography, spec.applications.filter((a) => DIGITAL.includes(a)), spec.contact, spec.approvals, spec.existingLogo, files];
   return createHash("sha1").update(JSON.stringify(input)).digest("hex").slice(0, 16);
 }
 
@@ -397,6 +401,7 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
   const { spec } = status;
   if (!status.print.ready) throw new Error("Baskı dosyaları için önce logoyu onayla");
+  await ensureExistingLogo(kitDir, spec);
   const assets = await markAssets(kitDir, spec);
   const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
   const docs = renderPrintDocs(assets, outliner);
@@ -420,7 +425,7 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
     const p = doc.pages[0];
     files.push({ id: doc.id, name: doc.name, size: `${p.w} × ${p.h} mm${p.bleed ? ` · ${p.bleed} mm taşma` : ""}`, pdf, svgs, pngs });
   }
-  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(spec), files }, null, 2) + "\n");
+  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(kitDir, spec), files }, null, 2) + "\n");
   return files;
 }
 
@@ -448,6 +453,7 @@ export async function renderDigital(kitDir: string, opts: { outliner?: Outliner 
   if (!status) throw new Error(`${kitDir} içinde brand.json yok`);
   if (!status.digital.ready) throw new Error("Dijital dosyalar için önce logoyu onayla");
   const { spec } = status;
+  await ensureExistingLogo(kitDir, spec);
   const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
   const docs = renderDigitalDocs(await markAssets(kitDir, spec), outliner);
   await rm(join(kitDir, "digital"), { recursive: true, force: true });
@@ -484,12 +490,13 @@ function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | unde
     if (app.group === "digital") {
       const out = digital.outputs.find((o) => o.id === id);
       const file = out?.previews[0];
-      return file && present(file) ? [{ name: app.name, detail: out!.size, file }] : [];
+      return file && present(file) ? [{ name: app.name, detail: out!.size, file, photo: false }] : [];
     }
     const printed = print.files.find((f) => f.id === id);
     const mockup = done(`mockup-${id}`);
-    const file = present(mockup) && /\.(png|jpe?g)$/i.test(mockup!) ? mockup : printed?.pngs[0];
-    return present(file) ? [{ name: app.name, detail: printed?.size, file: file! }] : [];
+    const photo = present(mockup) && /\.(png|jpe?g)$/i.test(mockup!);
+    const file = photo ? mockup : printed?.pngs[0];
+    return present(file) ? [{ name: app.name, detail: printed?.size, file: file!, photo }] : [];
   });
   const files = {
     logo: mark("logo", "-transparent"),
@@ -503,7 +510,7 @@ function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | unde
   const all = [...Object.values(files), ...apps.map((a) => a.file)].filter(present) as string[];
   const hash = createHash("sha1").update(
     JSON.stringify({
-      v: 3, // 3: flat artwork shown whole on light tiles
+      v: 4, // 3: flat artwork shown whole on light tiles, 4: only real mockups get photo tiles
       spec: [spec.name, spec.idea, spec.audience, spec.axes, spec.styleUniverse.ids, spec.palette.colors, spec.typography, spec.applications, spec.approvals],
       files: all.map((f) => [f, createHash("sha1").update(readFileSync(join(/*turbopackIgnore: true*/ kitDir, f))).digest("hex")]),
     }),
@@ -540,8 +547,8 @@ export async function renderBrandbookFile(kitDir: string, opts: { outliner?: Out
       : await picture(inputs.files.icon)
     : undefined;
   const applications = (
-    await Promise.all(inputs.apps.map(async (a) => ({ name: a.name, detail: a.detail, picture: await picture(a.file) })))
-  ).filter((a): a is { name: string; detail: string | undefined; picture: NonNullable<typeof a.picture> } => !!a.picture);
+    await Promise.all(inputs.apps.map(async (a) => ({ name: a.name, detail: a.detail, photo: a.photo, picture: await picture(a.file) })))
+  ).filter((a): a is { name: string; detail: string | undefined; photo: boolean; picture: NonNullable<typeof a.picture> } => !!a.picture);
   const has = (d: string) => existsSync(join(kitDir, d));
   const contents = [
     ["brandbook/", "Bu kılavuz (PDF)"],
@@ -797,7 +804,7 @@ export async function setExistingLogo(
 export async function ensureExistingLogo(kitDir: string, spec: BrandSpec): Promise<string[]> {
   if (!hasExistingLogo(spec) || !existsSync(join(kitDir, EXISTING_SVG))) return [];
   const svg = await readFile(join(kitDir, EXISTING_SVG), "utf8");
-  const stamp = createHash("sha1").update(JSON.stringify([1, svg, spec.palette.colors])).digest("hex").slice(0, 16);
+  const stamp = createHash("sha1").update(JSON.stringify([2, svg, spec.palette.colors])).digest("hex").slice(0, 16);
   const files = markFiles("logo");
   const stampFile = join(kitDir, EXISTING_STAMP);
   const fresh =

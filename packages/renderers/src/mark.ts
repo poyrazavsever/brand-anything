@@ -96,6 +96,28 @@ export function placeMark(
   return { node: { kind: "group", x: x - mark.x * s, y: y - mark.y * s, scale: s, children: mark.nodes }, x, y, w, h };
 }
 
+/**
+ * The symbol of a horizontal lockup (symbol left, name right), or undefined
+ * when there is no clear one. Deliberately strict: a gap splits the shapes, the
+ * left part is about square and clearly taller than everything right of it, so
+ * the first letter of a wordmark never passes for a symbol.
+ */
+export function symbolOf(mark: Mark): Mark | undefined {
+  const parts = mark.nodes.map((n) => ({ n, b: trimMark({ ...mark, nodes: [n] }) })).sort((p, q) => p.b.x - q.b.x);
+  let right = -Infinity;
+  for (let i = 0; i < parts.length; i++) {
+    if (i && parts[i].b.x > right) {
+      // Paint order matters, so keep the original order of the nodes.
+      const pick = (ps: typeof parts) => trimMark({ ...mark, nodes: mark.nodes.filter((n) => ps.some((p) => p.n === n)) });
+      const [left, rest] = [pick(parts.slice(0, i)), pick(parts.slice(i))];
+      const ratio = left.w / left.h;
+      return ratio > 0.6 && ratio < 1.5 && left.h > rest.h * 1.3 && rest.w > left.w ? left : undefined;
+    }
+    right = Math.max(right, parts[i].b.x + parts[i].b.w);
+  }
+  return undefined;
+}
+
 /** Tight bounds of the mark's drawn content, so placement ignores empty margins. */
 export function trimMark(mark: Mark): Mark {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];

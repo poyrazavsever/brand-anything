@@ -18,7 +18,7 @@ export interface BrandbookAssets extends BrandAssets {
   /** The app icon: the vector version when there is one, else the picture. */
   icon?: Mark | Picture;
   /** Applications in kit order: the mockup, or the flat design when there is no mockup yet. */
-  applications: { name: string; detail?: string; picture: Picture }[];
+  applications: { name: string; detail?: string; picture: Picture; photo?: boolean }[]; // photo: a generated mockup, not the flat artwork
   /** What the kit folder holds, for the closing page. */
   contents: { path: string; label: string }[];
 }
@@ -302,9 +302,8 @@ class Book {
     const per = 4;
     const gap = 7;
     const tw = (W - 2 * M - gap * (per - 1)) / per;
-    const isPhoto = (p: Picture) => Math.abs(p.width / p.height - 3 / 4) < 0.02;
-    const photos = this.a.applications.filter((a) => isPhoto(a.picture));
-    const flats = this.a.applications.filter((a) => !isPhoto(a.picture));
+    const photos = this.a.applications.filter((a) => a.photo);
+    const flats = this.a.applications.filter((a) => !a.photo);
     let first = true;
     const pages = (apps: typeof photos, rows: number, th: number, photo: boolean) => {
       for (let p = 0; p < apps.length; p += per * rows) {

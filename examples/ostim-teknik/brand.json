@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "OSTİM Teknik Üniversitesi",
+  "idea": "Ankara'da, OSTİM Organize Sanayi Bölgesi'nin içinde kurulu bir vakıf üniversitesi. “Sanayinin üniversitesi”: öğrenci mesleği üretimin yanında öğrenir.",
+  "productType": "service",
+  "audience": "Mesleği uygulayarak öğrenmek isteyen üniversite adayları ve öğrenciler; OSTİM'deki sanayi kuruluşları.",
+  "competitors": "",
+  "axes": {
+    "restrainedExpressive": 25,
+    "geometricOrganic": 10,
+    "familiarExperimental": 30,
+    "seriousPlayful": 20,
+    "luxuryAccessible": 65
+  },
+  "styleUniverse": {
+    "ids": [
+      "su-corporate-clean",
+      "su-swiss"
+    ],
+    "note": ""
+  },
+  "palette": {
+    "pickId": "from-logo",
+    "colors": [
+      {
+        "name": "Beyaz",
+        "hex": "#FFFFFF",
+        "role": "background"
+      },
+      {
+        "name": "Koyu gri",
+        "hex": "#2B2B2D",
+        "role": "text"
+      },
+      {
+        "name": "OSTİM Bordo",
+        "hex": "#891635",
+        "role": "primary"
+      },
+      {
+        "name": "Logo grisi",
+        "hex": "#5D5D5F",
+        "role": "accent"
+      }
+    ]
+  },
+  "typography": {
+    "pickId": "custom",
+    "display": {
+      "family": "Montserrat",
+      "source": "google:Montserrat",
+      "weight": 700
+    },
+    "body": {
+      "family": "Montserrat",
+      "source": "google:Montserrat",
+      "weight": 400
+    }
+  },
+  "logoType": {
+    "ids": [],
+    "note": ""
+  },
+  "existingLogo": {
+    "file": "logo.svg",
+    "spellsName": true
+  },
+  "mascot": {
+    "ids": [
+      "ms-none"
+    ],
+    "note": ""
+  },
+  "appIcon": {
+    "ids": [
+      "ai-flat"
+    ],
+    "note": ""
+  },
+  "applications": [
+    "showcase-3d",
+    "business-card",
+    "letterhead",
+    "envelope-dl",
+    "notebook",
+    "id-badge",
+    "hoodie",
+    "mug",
+    "tote-bag",
+    "sticker",
+    "poster-a3",
+    "rollup",
+    "wayfinding",
+    "storefront",
+    "vehicle",
+    "favicon",
+    "og-image",
+    "social-post",
+    "social-story",
+    "slide-deck",
+    "email-signature",
+    "ui-kit"
+  ],
+  "contact": {
+    "person": "",
+    "role": "",
+    "email": "",
+    "phone": "",
+    "web": "ostimteknik.edu.tr",
+    "address": ""
+  },
+  "approvals": {}
+}

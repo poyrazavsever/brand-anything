@@ -7,7 +7,7 @@
  */
 import { APPLICATIONS, initials, type BrandSpec } from "@brand-anything/core";
 import type { Node, Page } from "./ir";
-import { placeMark, type Mark } from "./mark";
+import { placeMark, symbolOf, type Mark } from "./mark";
 import { pagesToPdf } from "./pdf";
 import { pageToPng } from "./raster";
 import { pageToSvg } from "./svg";
@@ -38,14 +38,14 @@ const page = (name: string, w: number, h: number, nodes: Node[]): Page => ({ nam
 const png = (p: Page) => new Uint8Array(pageToPng(p, Math.max(p.w, p.h)));
 const svg = (p: Page) => pageToSvg(p, "px");
 
-/** A square mark for icons: the mascot, the logo when it is a symbol or squarish, or the initials when it is a wide wordmark. */
+/** A square mark for icons: the mascot, the logo when it is a symbol or squarish, the symbol of a wide lockup, or the initials of a wordmark. */
 function iconArt(ctx: Ctx, size: number, opts: { round?: number; pad?: number; transparent?: boolean } = {}): Node[] {
   // The generated app icon is the icon everywhere, full-bleed and square as it was drawn (no clipping here).
   if (ctx.appIcon && !opts.transparent) return [placeMark(ctx.appIcon, { x: 0, y: 0, w: size, h: size }).node];
   const pad = size * (opts.pad ?? 0.16);
   // A mark without the name in it still reads small when it is a little wide.
   const squarish = ctx.logo.w / ctx.logo.h < (ctx.nameInLogo ? 1.6 : 2.2);
-  const art = ctx.mascot ?? (squarish ? ctx.logo : undefined);
+  const art = ctx.mascot ?? (squarish ? ctx.logo : symbolOf(ctx.logo));
   // Full-color art sits on the paper color; initials on the primary color.
   const ground = art ? ctx.c.bg : ctx.c.primary;
   const nodes: Node[] = opts.transparent ? [] : [rect({ x: 0, y: 0, w: size, h: size }, ground, opts.round ? size * opts.round : undefined)];

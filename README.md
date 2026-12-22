@@ -169,6 +169,24 @@ pnpm ba brandbook kits/somun               # the brand book
 
 The board above is the one step that spends credits: `pnpm ba run kits/somun` renders it, the app icon and a mockup per item from the finished artwork (≈ 37 Higgsfield credits; `--dry-run` shows the price first).
 
+### A brand that already has a logo
+
+[`examples/ostim-teknik`](examples/ostim-teknik) starts from an existing identity: OSTİM Teknik Üniversitesi, a foundation university in Ankara. No logo is generated; the kit is built around the one they have.
+
+<img alt="OSTİM Teknik Üniversitesi logo" src="examples/ostim-teknik/logo.svg" width="360" />
+
+```bash
+pnpm ba init examples/ostim-teknik/brand.json     # → kits/ostim-teknik-universitesi/
+pnpm ba print kits/ostim-teknik-universitesi      # print and digital files
+pnpm ba brandbook kits/ostim-teknik-universitesi  # the brand book
+```
+
+<img alt="OSTİM Teknik Üniversitesi identity board: logo on light, burgundy and dark grounds, palette, type and business cards" src="examples/ostim-teknik/showcase.jpg" width="720" />
+
+Everything here is drawn by code, without credits. The burgundy and the grey come from the logo, the reverse version turns white because burgundy would vanish on a dark ground, and the favicon is the symbol cut out of the lockup.
+
+> An unofficial demonstration, not affiliated with or endorsed by the university. The name and logo belong to OSTİM Teknik Üniversitesi. `logo.svg` is redrawn from a 300 px image (the lettering in Montserrat), so use the university's own files for real work.
+
 ## Project structure
 
 ```
