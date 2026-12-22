@@ -73,7 +73,7 @@ Other providers run the same plan over their HTTP APIs. Put your key in the envi
 
 | Provider | Key | Models used |
 |---|---|---|
-| Higgsfield (default) | `higgsfield auth login` | Recraft V4.1, GPT Image 2, Seedream 5 Pro |
+| Higgsfield (default) | `higgsfield auth login` | Recraft V4.1, GPT Image 2.6, Seedream 5 Pro |
 | fal | `FAL_KEY` | `fal-ai/recraft/v4.1/text-to-vector`, `openai/gpt-image-2` (+ `/edit`), `bytedance/seedream/v5/pro` (text-to-image / edit) |
 | Replicate | `REPLICATE_API_TOKEN` | `recraft-ai/recraft-v4.1-svg`, `openai/gpt-image-2`, `bytedance/seedream-5-pro` |
 

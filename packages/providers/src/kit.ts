@@ -74,7 +74,7 @@ import {
   traceRaster,
   type ColorWeight,
   unframeIcon } from "@brand-anything/vectorize";
-import { artworkHashes, jobHash, runPlan, writeFileAtomic, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
+import { artworkHashes, isCurrent, runPlan, writeFileAtomic, type JobRecord, type KitState, type RunOptions, type RunSummary } from "./runner";
 import type { Provider } from "./types";
 
 export function kitSlug(name: string): string {
@@ -262,7 +262,7 @@ function views(plan: GenerationJob[], state: KitState | undefined, artwork: (job
     // Same inputs, in the same order, as the runner hashes.
     const files = [...(job.artwork ? artwork(job) : []), ...(job.inputs ?? []).map((f) => join(/*turbopackIgnore: true*/ kitDir, f))];
     const refs = [...(job.dependsOn ?? []).map((d) => state?.jobs[d]?.remoteId ?? ""), ...artworkHashes(files)];
-    return { job, record, upToDate: record?.status === "completed" && record.hash === jobHash(job, refs) };
+    return { job, record, upToDate: record?.status === "completed" && isCurrent(record.hash, job, refs) };
   });
 }
 

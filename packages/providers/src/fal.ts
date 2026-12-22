@@ -25,6 +25,8 @@ export const FAL_MODELS: Record<JobModel, { maxRefs: number; endpoint: (refs: nu
   recraft_v4_1: { maxRefs: 0, endpoint: () => "fal-ai/recraft/v4.1/text-to-vector", usd: () => 0.08 },
   // Token-priced on fal; about $0.22 for a high-quality square image (fal's guide; not a quote).
   gpt_image_2: { maxRefs: 16, endpoint: (n) => (n ? "openai/gpt-image-2/edit" : "openai/gpt-image-2"), usd: () => 0.22 },
+  // Only Higgsfield's 2.6 has been checked; here the job still runs on GPT Image 2.
+  gpt_image_2_6: { maxRefs: 16, endpoint: (n) => (n ? "openai/gpt-image-2/edit" : "openai/gpt-image-2"), usd: () => 0.22 },
   // $0.0675 per image up to 1536², plus $0.0045 per input image after the first (tentative on fal).
   seedream_v5_pro: {
     maxRefs: 10,
@@ -45,6 +47,7 @@ export function falInput(job: GenerationJob, images: string[]): Record<string, u
       if (typeof p.background_color === "string") input.background_color = rgb(p.background_color);
       break; // model_type and resolution: the endpoint is vector and sized by image_size
     case "gpt_image_2":
+    case "gpt_image_2_6":
       if (p.quality) input.quality = p.quality;
       if (p.background) input.background = p.background;
       input.output_format = "png";

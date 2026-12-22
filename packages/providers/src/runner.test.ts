@@ -120,3 +120,17 @@ test("a run never overwrites another provider's records", () =>
     await assert.rejects(runPlan([job("logo-1")], other, { outDir: dir, download }), /"fake" ile üretilmiş/);
     await assert.rejects(runPlan([job("logo-1")], other, { outDir: dir, dryRun: true }), /"fake" ile üretilmiş/);
   }));
+
+test("images made with a job's earlier model or settings are kept, not paid for again", () =>
+  withDir(async (dir) => {
+    const old = [job("logo-1"), job("mockup-mug", ["logo-1"])];
+    await runPlan(old, new FakeProvider(), { outDir: dir, download });
+    const now = old.map((j) => ({ ...j, params: { resolution: "1k" }, was: [{ model: j.model, params: j.params }] }));
+    const p = new FakeProvider();
+    assert.deepEqual((await runPlan(now, p, { outDir: dir, dryRun: true })).estimate?.perJob, {});
+    assert.deepEqual((await runPlan(now, p, { outDir: dir, download })).cached.sort(), ["logo-1", "mockup-mug"]);
+    assert.equal(p.submitted.length, 0);
+    // A changed prompt is still a change.
+    await runPlan([{ ...now[0], prompt: "new" }], p, { outDir: dir, download });
+    assert.equal(p.submitted.length, 1);
+  }));

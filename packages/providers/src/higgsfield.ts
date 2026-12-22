@@ -19,6 +19,11 @@ export const HIGGSFIELD_MODELS: Record<JobModel, { aspectRatios: string[]; image
     imageReferences: 16,
     params: ["aspect_ratio", "background", "is_inpaint", "mask", "prompt", "quality", "resolution"],
   },
+  gpt_image_2_6: {
+    aspectRatios: ["auto", "1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "27:16", "16:27", "9:8", "8:9", "4:5", "5:4"],
+    imageReferences: 16, // the CLI states no limit; same as GPT Image 2
+    params: ["aspect_ratio", "background", "batch_size", "output_format", "prompt", "quality", "resolution", "size"],
+  },
   seedream_v5_pro: {
     aspectRatios: ["1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9"],
     imageReferences: 10,

@@ -94,6 +94,11 @@ export async function writeFileAtomic(file: string, data: string | Uint8Array): 
   }
 }
 
+/** Made from the job's current inputs, or with settings it used before (`job.was`): finished work is never paid for again. */
+export function isCurrent(hash: string | undefined, job: GenerationJob, refs: string[]): boolean {
+  return !!hash && [job, ...(job.was ?? []).map((w) => ({ ...job, ...w }))].some((j) => hash === jobHash(j, refs));
+}
+
 export function jobHash(job: GenerationJob, refs: string[]): string {
   return createHash("sha256")
     .update(JSON.stringify([job.model, job.prompt, job.params, refs]))
@@ -164,7 +169,7 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
       const prev = prior?.jobs[job.id];
       const refs = [...(job.dependsOn ?? []).map((d) => prior?.jobs[d]?.remoteId ?? ""), ...artworkHashes(artworkOf(job))];
       const depReruns = (job.dependsOn ?? []).some((d) => reruns.has(d));
-      const fresh = prev?.status === "completed" && prev.hash === jobHash(job, refs) && !depReruns;
+      const fresh = prev?.status === "completed" && isCurrent(prev.hash, job, refs) && !depReruns;
       const forced = opts.force && (!opts.only || opts.only.includes(job.id));
       if (fresh && !forced) {
         summary.cached.push(job.id);
@@ -220,9 +225,11 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
     p = (async () => {
       const refs = await Promise.all((job.dependsOn ?? []).map((d) => run(byId.get(d)!)));
       const art = artworkOf(job);
-      const hash = jobHash(job, [...refs.map((r) => r ?? ""), ...artworkHashes(art)]);
+      const inputs = [...refs.map((r) => r ?? ""), ...artworkHashes(art)];
+      const hash = jobHash(job, inputs);
       const prev = state.jobs[job.id];
-      const upToDate = prev?.status === "completed" && prev.hash === hash && prev.file && existsSync(join(opts.outDir, prev.file));
+      const same = isCurrent(prev?.hash, job, inputs);
+      const upToDate = prev?.status === "completed" && same && prev.file && existsSync(join(opts.outDir, prev.file));
 
       if (!wanted.has(job.id)) return upToDate ? prev!.remoteId : undefined;
       if (refs.some((r) => !r)) {
@@ -245,7 +252,7 @@ export async function runPlan(plan: GenerationJob[], provider: Provider, opts: R
           // A job sent earlier with the same inputs (run interrupted, download failed…)
           // may have finished on the provider: pick it up instead of paying again.
           let finished = undefined as Awaited<ReturnType<Provider["wait"]>> | undefined;
-          if (prev?.remoteId && prev.hash === hash && prev.status !== "completed" && !opts.force) {
+          if (prev?.remoteId && same && prev.status !== "completed" && !opts.force) {
             log(`${job.id}: önceki iş kontrol ediliyor (${prev.remoteId})`);
             finished = await provider.wait(prev.remoteId).catch(() => undefined);
             if (finished?.status !== "completed") finished = undefined;

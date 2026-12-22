@@ -3,7 +3,7 @@ import { REFERENCES } from "./references";
 import { APPLICATIONS } from "./catalog";
 import { ON_PRODUCT, designId, designsOf, isPlainDesign, resolveDesign } from "./products";
 
-export type JobModel = "recraft_v4_1" | "gpt_image_2" | "seedream_v5_pro";
+export type JobModel = "recraft_v4_1" | "gpt_image_2" | "gpt_image_2_6" | "seedream_v5_pro";
 
 export type JobStage = "logo" | "mascot" | "app-icon" | "mockup" | "reference";
 
@@ -24,6 +24,8 @@ export interface GenerationJob {
   model: JobModel;
   prompt: string;
   params: Record<string, unknown>;
+  /** Models and settings this job ran with before: images made with them still count as up to date. */
+  was?: { model: JobModel; params: Record<string, unknown> }[];
   /**
    * Jobs that must finish first. Their outputs are passed to this job as
    * image references when the model accepts them.
@@ -307,6 +309,13 @@ function designLines(app: string, prompt: string, d: ProductEdit, paper: string)
   ];
 }
 
+/** Mascots and app icons: GPT Image 2.6 costs 2 credits on Higgsfield, GPT Image 2 cost 7. */
+const CHARACTER = {
+  model: "gpt_image_2_6",
+  params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
+  was: [{ model: "gpt_image_2", params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" } }],
+} satisfies Pick<GenerationJob, "model" | "params" | "was">;
+
 export function planJobs(spec: BrandSpec): GenerationJob[] {
   const hex = spec.palette.colors.map((c) => c.hex);
   const bg = spec.palette.colors.find((c) => c.role === "background")?.hex ?? "#F7F7F5";
@@ -322,13 +331,15 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
   // ── Phase 1: candidates ─────────────────────────────────────────────
   for (const c of logoCandidates(spec)) {
     const ref = REFERENCES.find((r) => r.id === c.typeId);
+    const vector = { model_type: "vector", colors: hex.slice(0, 3), background_color: bg, aspect_ratio: "1:1" };
     jobs.push({
       id: c.id,
       stage: "logo",
       phase: "candidates",
       model: "recraft_v4_1",
       prompt: sentences(logoPrompt(c.typeId, ref?.prompt ?? "symbol", spec, context), DIRECTIONS[c.variant % DIRECTIONS.length]),
-      params: { model_type: "vector", colors: hex.slice(0, 3), background_color: bg, aspect_ratio: "1:1", resolution: "2k" },
+      params: { ...vector, resolution: "1k" }, // vectors scale: 1k costs a quarter of 2k
+      was: [{ model: "recraft_v4_1", params: { ...vector, resolution: "2k" } }],
     });
   }
 
@@ -339,7 +350,7 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
         id: `mascot-${i + 1}`,
         stage: "mascot",
         phase: "candidates",
-        model: "gpt_image_2",
+        ...CHARACTER,
         prompt: sentences(
           `Original mascot character, archetype: ${describe([mascot])}`,
           context,
@@ -348,7 +359,6 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
           DIRECTIONS[i % DIRECTIONS.length],
           "No text",
         ),
-        params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
       });
     }
   }
@@ -364,7 +374,7 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
     id: "app-icon",
     stage: "app-icon",
     phase: "kit",
-    model: "gpt_image_2",
+    ...CHARACTER,
     prompt: sentences(
       `Premium app icon artwork, full-bleed square that fills the whole frame edge to edge, square corners, no outer background, frame, border or tile around it, style: ${iconStyle}`,
       context,
@@ -375,7 +385,6 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
       spec.appIcon.note,
       "No text, no letters",
     ),
-    params: { aspect_ratio: "1:1", quality: "high", resolution: "2k" },
     ...(approved.mascot ? { dependsOn: [approved.mascot] } : logoRef),
   });
 

@@ -17,6 +17,8 @@ export const REPLICATE_MODELS: Record<JobModel, { model: string; maxRefs: number
   recraft_v4_1: { model: "recraft-ai/recraft-v4.1-svg", maxRefs: 0, usd: 0.08 },
   // Price not stated on Replicate; about $0.22 for a high-quality square image elsewhere (not a quote).
   gpt_image_2: { model: "openai/gpt-image-2", maxRefs: 10, usd: 0.22 },
+  // Only Higgsfield's 2.6 has been checked; here the job still runs on GPT Image 2.
+  gpt_image_2_6: { model: "openai/gpt-image-2", maxRefs: 10, usd: 0.22 },
   // $0.09 per image at 2K (model page).
   seedream_v5_pro: { model: "bytedance/seedream-5-pro", maxRefs: 10, usd: 0.09 },
 };
@@ -59,7 +61,7 @@ export function replicateInput(job: GenerationJob, images: string[], schema: Inp
   };
   const p = job.params;
   set("aspect_ratio", p.aspect_ratio);
-  if (job.model === "gpt_image_2") set("quality", p.quality);
+  if (job.model === "gpt_image_2" || job.model === "gpt_image_2_6") set("quality", p.quality);
   if (job.model === "recraft_v4_1") {
     if (has("colors") && schema.properties.colors.type === "array") input.colors = p.colors;
     if (typeof p.background_color === "string") set("background_color", p.background_color);

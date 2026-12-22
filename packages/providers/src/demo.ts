@@ -5,7 +5,7 @@ import { decodePng, encodePng } from "@brand-anything/vectorize";
 import type { Provider, ProviderRequest, RemoteJob } from "./types";
 
 /** Credit prices as Higgsfield quotes them, so demo estimates look real. */
-const PRICE: Record<GenerationJob["model"], number> = { recraft_v4_1: 10, gpt_image_2: 7, seedream_v5_pro: 2.5 };
+const PRICE: Record<GenerationJob["model"], number> = { recraft_v4_1: 2.5, gpt_image_2: 7, gpt_image_2_6: 2, seedream_v5_pro: 2.5 };
 
 const esc = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
