@@ -29,6 +29,8 @@ packages/providers/  Provider interface, Higgsfield CLI adapter, demo provider, 
 packages/renderers/  print templates (mm, bleed), digital templates (px), brand book, SVG normalizer, text outlining, rasterizer, SVG/PDF/ICO/zip writers
 packages/vectorize/  PNG tracing, palette snapping, logo colors, logo/mascot variants (no dependencies)
 skills/              agent skill
+docs/                GUIDE.md (how everything works, all commands), PLAN.md, README pictures
+examples/            two finished brands with their mockup galleries (README.md)
 kits/                generated kits (git-ignored); kits-demo/ for the demo provider
 ```
 

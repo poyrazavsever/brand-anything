@@ -4,7 +4,7 @@
  * Third-party images (Collect UI, Dribbble, Behance…) are never redistributed —
  * a card only stores tags, a CSS-renderable "swatch" preview and, optionally,
  * an outbound `inspiration` link. Bundled preview images must be original work
- * generated for this repo (see /references/README.md).
+ * generated for this repo.
  */
 
 export type ReferenceCategory =
