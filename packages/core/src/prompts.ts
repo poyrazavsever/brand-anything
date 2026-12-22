@@ -283,6 +283,15 @@ const ARTWORK_PAGES: Record<string, string> = {
   "window-sticker": "a round sticker on a shop window",
 };
 
+/** Extra care for one product, only for changed designs: the default layouts keep their prompt. */
+const DESIGN_NOTES: Record<string, string> = {
+  "laptop-sleeve": "Print only what the first artwork image shows, once, large and centered, in exactly its colors; add no other logo, lettering or label",
+  sweatshirt: "Front and back prints keep the exact colors of the artwork",
+  keychain: "Show exactly two finished keychains, each on its own metal ring, one from the front and one from the back; no loose discs",
+};
+/** A wrap with one mark per side: turned so that one of them faces the camera. */
+const WRAPPED = new Set("mug espresso-cup enamel-mug tumbler thermos bottle coffee-cup candle can tin".split(" "));
+
 /** What a changed design adds to a mockup prompt; nothing for the default layout, so existing mockups stay valid. */
 function designLines(app: string, prompt: string, d: ProductEdit, paper: string): (string | false)[] {
   if (isPlainDesign(d)) return [];
@@ -293,6 +302,8 @@ function designLines(app: string, prompt: string, d: ProductEdit, paper: string)
     cloth && !!d.pattern && `${d.bare ? "The supplied artwork" : "The last artwork image"} is a seamless pattern tile: the whole ${prompt} is made in that pattern, repeated evenly over every visible panel at a natural scale, following the folds and seams`,
     cloth && !!d.pattern && d.bare && "No separate logo print on top of the pattern",
     !cloth && !!d.pattern && "Reproduce the pattern exactly: same motifs, spacing, scale and colors",
+    WRAPPED.has(app) && !!d.pattern && !d.bare && "Turn the product so that one logo faces the camera, complete and centered; the other one is on the hidden side",
+    DESIGN_NOTES[app],
   ];
 }
 

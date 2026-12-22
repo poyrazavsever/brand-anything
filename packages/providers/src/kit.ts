@@ -53,6 +53,7 @@ import {
   pageToSvg,
   placeMark,
   pageToPng,
+  type Page,
   pagesToPdf,
   pictureFrom,
   renderBrandbook,
@@ -197,9 +198,16 @@ const fileHashes = (kitDir: string, files: string[]) =>
     return existsSync(p) ? createHash("sha1").update(readFileSync(p)).digest("hex") : "";
   });
 
+/** Image models refuse extremely long references: a narrow strip gets white room around it (images only, the PDF stays exact). */
+function roomForStrip(page: Page): Page {
+  const h = page.w / 8;
+  if (page.w / page.h <= 12) return page;
+  return { ...page, h, bleed: 0, nodes: [{ kind: "rect", x: 0, y: 0, w: page.w, h, fill: "#FFFFFF" }, { kind: "group", x: 0, y: (h - page.h) / 2, scale: 1, clip: `M0 0L${page.w} 0L${page.w} ${page.h}L0 ${page.h}Z`, children: page.nodes }] };
+}
+
 function printHash(kitDir: string, spec: BrandSpec): string {
   const input = {
-    v: 7, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves, 5: product designs, 6: one mark on a pattern, 7: socks without lettering
+    v: 8, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves, 5: product designs, 6: one mark on a pattern, 7: socks without lettering, 8: room around strips
     marks: fileHashes(kitDir, ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "logo/approved/logo-mono.svg", "mascot/approved/mascot-transparent.svg"]),
     name: spec.name,
     idea: spec.idea,
@@ -429,7 +437,7 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   for (const doc of docs) {
     // Only changed documents are drawn again: editing one product stays quick.
     const { app, index } = parseDesignId(doc.id)!;
-    const images = doc.pages.map((p) => onProductColor(ctx, app, designsOf(spec, app)[index], p));
+    const images = (doc.pages.map((p) => onProductColor(ctx, app, designsOf(spec, app)[index], p))).map(roomForStrip);
     const hash = createHash("sha1").update(JSON.stringify([2, spec.name, doc, images])).digest("hex").slice(0, 16);
     const prev = before.get(doc.id);
     if (prev?.hash === hash && [prev.pdf, ...prev.svgs, ...prev.pngs].every((f) => existsSync(join(kitDir, f)))) {
