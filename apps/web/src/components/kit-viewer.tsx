@@ -11,6 +11,7 @@ import { StaggerGrid, Toast, itemVariants, pop } from "./motion-kit";
 import { DigitalGrid, type Status } from "./generate";
 import { Lightbox, type Shot } from "./lightbox";
 import { Products } from "./products";
+import { ButtonLink } from "./ui";
 
 /**
  * The finished kit as a page to look at and share on this machine: the
@@ -103,11 +104,10 @@ function SectionNav({ titles }: { titles: string[] }) {
   );
 }
 
-function Heading({ n, title, hint }: { n: string; title: string; hint?: string }) {
+function Heading({ title, hint }: { title: string; hint?: string }) {
   return (
     <div id={anchor(title)} data-section={title} className="mb-6 flex scroll-mt-8 flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
       <h2 className="font-display text-[26px] font-medium tracking-[-0.035em]">
-        <span className="mr-3 align-middle font-mono text-xs text-graphite">{n}</span>
         {title}
       </h2>
       {hint && <p className="text-sm text-graphite">{hint}</p>}
@@ -115,10 +115,10 @@ function Heading({ n, title, hint }: { n: string; title: string; hint?: string }
   );
 }
 
-const Download = ({ href, children = "↓" }: { href: string; children?: React.ReactNode }) => (
-  <a href={href} download className="rounded-full px-3 py-1 text-sm font-semibold text-graphite ring-1 ring-line transition hover:bg-ink hover:text-paper">
+const Download = ({ href, children }: { href: string; children: React.ReactNode }) => (
+  <ButtonLink size="sm" look="ghost" icon="download" href={href} download>
     {children}
-  </a>
+  </ButtonLink>
 );
 
 function Gallery({ shots, aspect = "aspect-[4/5]" }: { shots: Shot[]; aspect?: string }) {
@@ -142,7 +142,7 @@ function Gallery({ shots, aspect = "aspect-[4/5]" }: { shots: Shot[]; aspect?: s
             </button>
             <figcaption className="mt-2 flex items-center justify-between gap-2 px-1">
               <span className="truncate text-sm font-semibold">{s.alt}</span>
-              {s.download && <Download href={s.download} />}
+              {s.download && <Download href={s.download}>PNG</Download>}
             </figcaption>
           </motion.figure>
         ))}
@@ -168,7 +168,7 @@ function MarkGrid({ files, url, dark }: { files: string[]; url: (f: string) => s
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm font-semibold">{v.label}</span>
-              <Download href={url(f)}>SVG ↓</Download>
+              <Download href={url(f)}>SVG</Download>
             </div>
           </motion.div>
         );
@@ -254,9 +254,6 @@ export function KitViewer() {
     navigator.clipboard?.writeText(hex).then(() => setToast(`${hex} kopyalandı`), () => setToast(hex));
   };
 
-  let n = 0;
-  const num = () => String(++n).padStart(2, "0");
-
   // Same conditions as the sections below, in order.
   const titles = [
     "Genel bakış",
@@ -283,13 +280,9 @@ export function KitViewer() {
             {spec.name}
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-2 text-[13px] font-medium">
-            <a href={`/studio?kit=${slug}`} className="hidden rounded-full px-3.5 py-1.5 ring-1 ring-line hover:bg-paper sm:block">
-              Stüdyoda aç
-            </a>
+            <ButtonLink size="sm" href={`/studio?kit=${slug}`} className="max-sm:!hidden">Stüdyoda aç</ButtonLink>
             {logo && (
-              <a href={`/api/kits/${slug}/export`} className="rounded-full bg-ink px-3.5 py-1.5 text-paper hover:bg-[#333]">
-                Kiti indir
-              </a>
+              <ButtonLink size="sm" look="primary" icon="download" href={`/api/kits/${slug}/export`} download>Kiti indir</ButtonLink>
             )}
           </div>
         </>
@@ -309,8 +302,7 @@ export function KitViewer() {
         >
           <div className="relative z-10 grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
             <div>
-              <p className="text-xs font-semibold font-mono uppercase tracking-[0.06em] opacity-60">Marka kiti</p>
-              <h1 className="mt-4 text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl" style={{ fontFamily: display ? `"${display}", var(--font-geist)` : undefined }}>
+              <h1 className="text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl" style={{ fontFamily: display ? `"${display}", var(--font-geist)` : undefined }}>
                 {spec.name}
               </h1>
               {spec.idea && (
@@ -363,7 +355,7 @@ export function KitViewer() {
       <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 md:px-6">
         {rendering && <p className="shimmer rounded-2xl border border-line px-5 py-3 text-sm text-graphite">Baskı dosyaları ve kılavuz hazırlanıyor… (yerel, kredi harcamaz)</p>}
         <Reveal>
-          <Heading n={num()} title="Renkler" hint="Bir renge tıkla, HEX kodu kopyalansın." />
+          <Heading title="Renkler" hint="Bir renge tıkla, HEX kodu kopyalansın." />
           <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-5">
             {colors.map((c, i) => {
               const [r, g, b] = rgbOf(c.hex);
@@ -376,13 +368,13 @@ export function KitViewer() {
                   whileTap={{ scale: 0.96 }}
                   transition={pop}
                   onClick={() => copy(c.hex)}
-                  className="flex aspect-[3/4] flex-col justify-between rounded-2xl p-5 text-left ring-1 ring-line"
+                  className="flex aspect-[3/4] flex-col justify-end rounded-2xl p-5 text-left ring-1 ring-line"
                   style={{ background: c.hex, color: inkOn(c.hex) }}
                 >
-                  <span className="text-xs font-semibold font-mono uppercase tracking-[0.06em] opacity-70">{ROLE[c.role]}</span>
                   <span>
                     <span className="block font-display text-xl font-medium tracking-[-0.03em]">{c.name}</span>
-                    <span className="mt-1 block font-mono text-sm">{c.hex.toUpperCase()}</span>
+                    <span className="block text-[13px] opacity-75">{ROLE[c.role]}</span>
+                    <span className="mt-3 block font-mono text-sm">{c.hex.toUpperCase()}</span>
                     <span className="block font-mono text-xs opacity-70">
                       RGB {r} {g} {b}
                     </span>
@@ -395,7 +387,7 @@ export function KitViewer() {
 
         {(display || body) && (
           <Reveal>
-            <Heading n={num()} title="Tipografi" />
+            <Heading title="Tipografi" />
             <div className="grid gap-4 md:grid-cols-2">
               {[
                 { role: "Başlık", font: spec.typography.display, sample: spec.name },
@@ -404,16 +396,16 @@ export function KitViewer() {
                 .filter((t) => t.font)
                 .map((t, i) => (
                   <div key={t.role} className="rounded-2xl border border-line bg-white p-8" style={{ fontFamily: `"${t.font!.family}", system-ui` }}>
-                    <p className="font-sans text-xs font-semibold font-mono uppercase tracking-[0.06em] text-stock">
-                      {t.role} · {t.font!.family}
-                    </p>
-                    <p className="mt-6 leading-none" style={{ fontSize: i === 0 ? 120 : 88, fontWeight: t.font!.weight, color: primary }}>
+                    <p className="leading-none" style={{ fontSize: i === 0 ? 120 : 88, fontWeight: t.font!.weight, color: primary }}>
                       Aa
                     </p>
                     <p className="mt-6 text-xl" style={{ fontWeight: i === 0 ? t.font!.weight : 400 }}>
                       {t.sample}
                     </p>
                     <p className="mt-3 break-all text-sm text-graphite">ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ · abcçdefgğhıijklmnoöprsştuüvyz · 0123456789</p>
+                    <p className="mt-6 border-t border-line pt-4 text-[14px]" style={{ fontFamily: "var(--font-sans)" }}>
+                      <span className="font-medium">{t.font!.family}</span> <span className="text-graphite">{t.role.toLocaleLowerCase("tr")} yazı tipi</span>
+                    </p>
                   </div>
                 ))}
             </div>
@@ -422,21 +414,21 @@ export function KitViewer() {
 
         {kit.logoSet.length > 0 && (
           <Reveal>
-            <Heading n={num()} title="Logo seti" hint="Paletle birebir, vektör." />
+            <Heading title="Logo seti" hint="Paletle birebir, vektör." />
             <MarkGrid files={kit.logoSet} url={url} dark={ink === "#FFFFFF" ? "#111111" : ink} />
           </Reveal>
         )}
 
         {kit.mascotSet.length > 0 && (
           <Reveal>
-            <Heading n={num()} title="Maskot" />
+            <Heading title="Maskot" />
             <MarkGrid files={kit.mascotSet} url={url} dark={ink === "#FFFFFF" ? "#111111" : ink} />
           </Reveal>
         )}
 
         {icon && (
           <Reveal>
-            <Heading n={num()} title="Uygulama ikonu" />
+            <Heading title="Uygulama ikonu" />
             <div className="flex flex-wrap items-end gap-6 rounded-2xl border border-line bg-white p-8">
               {[160, 96, 56, 32].map((s, i) => (
                 <motion.img
@@ -452,8 +444,8 @@ export function KitViewer() {
                 />
               ))}
               <div className="ml-auto flex gap-2">
-                <Download href={shotOf(icon, "").download!}>PNG ↓</Download>
-                {kit.iconVector && <Download href={`/api/kits/${slug}/files/${kit.iconVector}`}>SVG ↓</Download>}
+                <Download href={shotOf(icon, "").download!}>PNG</Download>
+                {kit.iconVector && <Download href={`/api/kits/${slug}/files/${kit.iconVector}`}>SVG</Download>}
               </div>
             </div>
           </Reveal>
@@ -462,14 +454,14 @@ export function KitViewer() {
         {kit.print.ready && kit.jobs.some((j) => j.job.stage === "mockup") && (
           // Not a Reveal: its transform would catch the editor's fixed layers.
           <section>
-            <Heading n={num()} title="Ürünler" hint="Desenini, rengini, logosunu değiştir; aynı ürüne birden çok tasarım ekle." />
+            <Heading title="Ürünler" hint="Desenini, rengini, logosunu değiştir; aynı ürüne birden çok tasarım ekle." />
             <Products kit={kit} onKit={setKit} />
           </section>
         )}
 
         {print.length > 0 && (
           <Reveal>
-            <Heading n={num()} title="Baskı dosyaları" hint="Taşmalı, kesim işaretli, yazılar eğriye çevrili." />
+            <Heading title="Baskı dosyaları" hint="Taşmalı, kesim işaretli, yazılar eğriye çevrili." />
             <StaggerGrid className="grid gap-4 md:grid-cols-2">
               {print.map((p) => (
                 <motion.div key={p.id} variants={itemVariants} className="flex gap-5 rounded-2xl border border-line bg-white p-5">
@@ -483,10 +475,10 @@ export function KitViewer() {
                     <p className="font-display text-xl font-medium tracking-[-0.03em]">{p.name}</p>
                     <p className="text-sm text-graphite">{p.size}</p>
                     <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                      <Download href={`/api/kits/${slug}/files/${p.pdf}`}>PDF ↓</Download>
+                      <Download href={`/api/kits/${slug}/files/${p.pdf}`}>PDF</Download>
                       {p.svgs.map((s, i) => (
                         <Download key={s} href={`/api/kits/${slug}/files/${s}`}>
-                          SVG{p.svgs.length > 1 ? ` ${i + 1}` : ""} ↓
+                          SVG{p.svgs.length > 1 ? ` ${i + 1}` : ""}
                         </Download>
                       ))}
                     </div>
@@ -499,16 +491,16 @@ export function KitViewer() {
 
         {kit.digital.outputs.length > 0 && (
           <Reveal>
-            <Heading n={num()} title="Dijital" hint="Favicon, ikonlar, sosyal medya, sunum, UI kit. Hepsi zip'te." />
+            <Heading title="Dijital" hint="Favicon, ikonlar, sosyal medya, sunum, UI kit. Hepsi zip'te." />
             <DigitalGrid outputs={kit.digital.outputs} slug={slug} version={kit.digital.version} />
           </Reveal>
         )}
 
         {book.pdf && bookShots.length > 0 && (
           <Reveal>
-            <Heading n={num()} title="Marka kılavuzu" hint={`${bookShots.length} sayfa · A4`} />
+            <Heading title="Marka kılavuzu" hint={`${bookShots.length} sayfa · A4`} />
             <div className="mb-5">
-              <Download href={`/api/kits/${slug}/files/${book.pdf}`}>Kılavuzu indir (PDF) ↓</Download>
+              <Download href={`/api/kits/${slug}/files/${book.pdf}`}>Kılavuzu indir (PDF)</Download>
             </div>
             <Gallery shots={bookShots} aspect="aspect-[210/297]" />
           </Reveal>
@@ -544,9 +536,7 @@ export function KitList() {
           <div className="mt-8 flex items-center gap-3 rounded-full border border-line bg-white py-1.5 pl-5 pr-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-stock focus-within:shadow-[0_0_0_4px_rgb(0_0_0/0.04)]">
             <Icon name="search" className="text-graphite" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Kit ara" aria-label="Kit ara" className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-graphite/60" />
-            <a href="/studio?new=1" className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-paper hover:bg-[#333]">
-              Yeni kit
-            </a>
+            <ButtonLink look="primary" icon="plus" href="/studio?new=1">Yeni kit</ButtonLink>
           </div>
         </div>
         {error && <p className="text-center text-graphite">Kitler okunamadı: {error}</p>}

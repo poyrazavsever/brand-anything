@@ -22,8 +22,8 @@ Code; keep the two identical (a test checks).
 ```
 apps/web/            Next.js 16 studio. Read apps/web/AGENTS.md: this Next.js has breaking changes.
   src/lib/kits.ts    server side: kit folder, localhost guard, background runs
-  src/app/api/kits/  REST: POST /api/kits, GET /api/kits/:slug, POST …/estimate | run | approve, GET …/files/*
-  src/components/    landing (/, /en; copy in src/lib/landing-copy.ts), shell (the studio's sidebar + panel), wizard (one question per step, see core steps.ts), generate (candidates → approval → kit), products (kit page: product gallery and design editor)
+  src/app/api/kits/  REST: POST /api/kits, GET /api/kits/:slug, POST …/estimate | run | approve | provider, GET …/files/*
+  src/components/    ui (buttons, chips, tabs, menus, provider marks: use these, no eyebrow label above a title), landing (/, /en; copy in src/lib/landing-copy.ts), shell (the studio's sidebar + panel), wizard (one question per step, see core steps.ts), generate (candidates → approval → kit), products (kit page: product gallery and design editor)
 packages/core/       brand.json schema, question graph, catalogs, planJobs (candidates + kit phases)
 packages/providers/  Provider interface, Higgsfield CLI adapter, demo provider, runner, kit service, CLI (bin.ts)
 packages/renderers/  print templates (mm, bleed), digital templates (px), brand book, SVG normalizer, text outlining, rasterizer, SVG/PDF/ICO/zip writers

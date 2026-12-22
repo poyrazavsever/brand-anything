@@ -25,6 +25,7 @@ import type { JobView, PrintFile } from "@brand-anything/providers";
 import { ConfirmDialog, api, type Estimate, type Pending, type Status } from "./generate";
 import { Lightbox, type Shot } from "./lightbox";
 import { StaggerGrid, itemVariants, pop } from "./motion-kit";
+import { Button, ButtonLink, IconButton, ProviderMark, Segmented, chipClass as chip } from "./ui";
 
 /**
  * The kit's products: a gallery of generated mockups, and an editor where each
@@ -119,26 +120,26 @@ export function Products({ kit, onKit }: { kit: Status; onKit: (s: Status) => vo
   const cancel = useCallback(() => setConfirm(undefined), []);
   const close = useCallback(() => setEditing(undefined), []);
   const failed = !running ? kit.run.error ?? kit.run.result?.failed[0]?.error : undefined;
-  const chip = (on: boolean) => `rounded-full px-4 py-2 text-sm font-semibold transition ${on ? "bg-ink text-paper" : "ring-1 ring-line hover:bg-white"}`;
 
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setGroup(undefined)} className={chip(!group)}>
-          Hepsi {items.length}
-        </button>
-        {groups.map((g) => (
-          <button key={g} type="button" onClick={() => setGroup(g)} className={chip(group === g)}>
-            {GROUP_LABELS[g as keyof typeof GROUP_LABELS]} {items.filter((i) => i.group === g).length}
-          </button>
-        ))}
+        <Segmented
+          label="Ürün grubu"
+          value={group ?? "all"}
+          onChange={(g) => setGroup(g === "all" ? undefined : g)}
+          options={[{ id: "all", label: "Hepsi", count: items.length }, ...groups.map((g) => ({ id: g as string, label: GROUP_LABELS[g as keyof typeof GROUP_LABELS], count: items.filter((i) => i.group === g).length }))]}
+        />
         {running ? (
-          <span className="shimmer ml-auto rounded-full border border-line px-4 py-2 text-sm">Mockup üretiliyor… {kit.run.log.at(-1)}</span>
+          <span role="status" className="ml-auto flex items-center gap-2 text-[13px] text-graphite">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-signal" /> Mockup üretiliyor
+          </span>
         ) : (
           missing.length > 0 && (
-            <button type="button" disabled={busy} onClick={() => ask(`${missing.length} mockup üretilsin mi?`, missing.map((i) => i.id))} className="ml-auto rounded-full bg-signal px-5 py-2 text-sm font-semibold text-ink disabled:opacity-40">
+            <Button look="primary" className="ml-auto !pl-1.5" disabled={busy} onClick={() => ask(`${missing.length} mockup üretilsin mi?`, missing.map((i) => i.id))}>
+              <ProviderMark id={kit.provider} size={24} />
               {busy ? "Fiyat hesaplanıyor…" : `Eksik ${missing.length} mockup'ı üret`}
-            </button>
+            </Button>
           )
         )}
       </div>
@@ -148,7 +149,7 @@ export function Products({ kit, onKit }: { kit: Status; onKit: (s: Status) => vo
         {shown.map((i) => {
           const pic = photo(i);
           const flat = i.file?.pngs.find((f) => f.endsWith("-fabric.png")) ?? i.file?.pngs[0];
-          const state = i.job?.record?.status === "submitted" && running ? "Üretiliyor…" : i.job?.record?.status === "failed" && !pic ? "Üretilemedi" : !pic ? "Tasarım hazır · mockup yok" : !i.job!.upToDate ? "Tasarım değişti · mockup eski" : undefined;
+          const state = i.job?.record?.status === "submitted" && running ? "Üretiliyor…" : i.job?.record?.status === "failed" && !pic ? "Üretilemedi" : !pic ? "Mockup yok" : !i.job!.upToDate ? "Tasarım değişti" : undefined;
           return (
             <motion.figure key={i.id} variants={itemVariants} className="group">
               <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-white">
@@ -164,14 +165,12 @@ export function Products({ kit, onKit }: { kit: Status; onKit: (s: Status) => vo
                     )
                   )}
                 </button>
-                {state && <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold shadow-sm">{state}</span>}
+                {state && <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-medium shadow-sm">{state}</span>}
               </div>
-              <figcaption className="mt-2 flex items-center justify-between gap-2 px-1">
-                <span className="truncate text-sm font-semibold">{i.name}</span>
+              <figcaption className="mt-2 flex h-8 items-center justify-between gap-2 px-1">
+                <span className="truncate text-[14px] font-medium">{i.name}</span>
                 {i.file && !NO_DESIGNS.has(i.app) && (
-                  <button type="button" onClick={() => setEditing(i.id)} className="shrink-0 rounded-full px-3 py-1 text-sm font-semibold text-graphite ring-1 ring-line transition hover:bg-ink hover:text-paper">
-                    Düzenle
-                  </button>
+                  <Button size="sm" look="ghost" icon="edit" onClick={() => setEditing(i.id)}>Düzenle</Button>
                 )}
               </figcaption>
             </motion.figure>
@@ -185,7 +184,7 @@ export function Products({ kit, onKit }: { kit: Status; onKit: (s: Status) => vo
           <Editor key={editing} kit={kit} start={items.find((i) => i.id === editing) ?? items[0]} items={items} busy={busy} onKit={onKit} onClose={close} onGenerate={ask} blocked={!!confirm} />
         )}
       </AnimatePresence>
-      <ConfirmDialog pending={confirm} demo={kit.provider === "demo"} provider={kit.providerLabel} unit={kit.unit} busy={busy} onConfirm={start} onCancel={cancel} />
+      <ConfirmDialog pending={confirm} demo={kit.provider === "demo"} provider={kit.provider} providerLabel={kit.providerLabel} unit={kit.unit} busy={busy} onConfirm={start} onCancel={cancel} />
     </>
   );
 }
@@ -299,8 +298,7 @@ function Editor({
     set(ideas[(now + 1) % ideas.length]);
   };
 
-  const label = "text-xs font-semibold font-mono uppercase tracking-[0.06em] text-graphite";
-  const chip = (on: boolean) => `rounded-full px-3 py-1.5 text-sm font-semibold transition ${on ? "bg-ink text-paper" : "ring-1 ring-line hover:bg-paper"}`;
+  const label = "text-[14px] font-medium";
   const slider = (title: string, k: "scale" | "x" | "y" | "density", min: number, max: number) => (
     <label className="block">
       <span className="flex justify-between text-sm">
@@ -335,17 +333,14 @@ function Editor({
               + Yeni tasarım
             </button>
           )}
-          <button type="button" onClick={onClose} className="ml-auto rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-line hover:bg-paper">
-            Kapat ✕
-          </button>
+          <span className="ml-auto"><IconButton icon="close" label="Kapat" onClick={onClose} /></span>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div className="flex min-h-0 flex-1 flex-col bg-paper p-5">
             {photo && (
-              <div className="mb-3 flex gap-2">
-                <button type="button" onClick={() => setView("design")} className={chip(view === "design")}>Tasarım</button>
-                <button type="button" onClick={() => setView("mockup")} className={chip(view === "mockup")}>Mockup</button>
+              <div className="mb-3">
+                <Segmented label="Görünüm" value={view} onChange={setView} options={[{ id: "design", label: "Tasarım" }, { id: "mockup", label: "Mockup" }]} />
               </div>
             )}
             {view === "mockup" && photo ? (
@@ -368,9 +363,7 @@ function Editor({
             <div>
               <div className="flex items-center justify-between">
                 <p className={label}>Desen</p>
-                <button type="button" onClick={nextIdea} className="text-sm font-semibold underline">
-                  Başka fikir
-                </button>
+                <Button look="ghost" size="sm" icon="refresh" onClick={nextIdea}>Başka fikir</Button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => set({ pattern: undefined, bare: false })} className={chip(!edit.pattern)}>Desensiz</button>
@@ -394,7 +387,7 @@ function Editor({
               <p className={label}>Ürün rengi</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {[...new Set(["#FFFFFF", ...spec.palette.colors.map((c) => c.hex.toUpperCase())])].map((hex) => (
-                  <button key={hex} type="button" aria-label={hex} title={hex} onClick={() => set({ color: hex })} className={`h-9 w-9 rounded-full ring-1 ring-line transition ${(edit.color ?? roleColor(spec, app)).toUpperCase() === hex ? "outline-3 outline-offset-2 outline-[var(--signal)]" : ""}`} style={{ background: hex }} />
+                  <button key={hex} type="button" aria-label={hex} title={hex} onClick={() => set({ color: hex })} className={`h-9 w-9 rounded-full ring-1 ring-line transition ${(edit.color ?? roleColor(spec, app)).toUpperCase() === hex ? "outline-2 outline-offset-2 outline-[var(--ink)]" : ""}`} style={{ background: hex }} />
                 ))}
                 <input type="color" aria-label="Başka renk" value={edit.color ?? roleColor(spec, app)} onChange={(e) => set({ color: e.target.value.toUpperCase() })} className="h-9 w-12 cursor-pointer rounded-lg border border-line bg-white p-1" />
               </div>
@@ -415,18 +408,18 @@ function Editor({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-4 text-sm font-semibold">
-              <button type="button" onClick={() => set({ ...PLAIN_DESIGN, color: undefined, mark: undefined, pattern: undefined, tone: undefined })} className="underline">Varsayılana dön</button>
+            <div className="-mx-3 flex flex-wrap gap-1">
+              <Button look="ghost" size="sm" onClick={() => set({ ...PLAIN_DESIGN, color: undefined, mark: undefined, pattern: undefined, tone: undefined })}>Varsayılana dön</Button>
               {designs.length > 1 && (
-                <button type="button" disabled={saving || running} onClick={() => (sure ? remove() : setSure(true))} className="underline disabled:opacity-40">
+                <Button look="ghost" size="sm" disabled={saving || running} onClick={() => (sure ? remove() : setSure(true))}>
                   {sure ? "Emin misin? Sil" : "Bu tasarımı sil"}
-                </button>
+                </Button>
               )}
             </div>
             {!dirty && item?.file && (
-              <div className="flex flex-wrap gap-3 text-sm font-semibold">
-                <a href={`/api/kits/${slug}/files/${item.file.pdf}`} download className="underline">Baskı PDF ↓</a>
-                {photo && <a href={`/api/kits/${slug}/files/${photo}`} download className="underline">Mockup ↓</a>}
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink size="sm" icon="download" href={`/api/kits/${slug}/files/${item.file.pdf}`} download>Baskı PDF</ButtonLink>
+                {photo && <ButtonLink size="sm" icon="download" href={`/api/kits/${slug}/files/${photo}`} download>Mockup</ButtonLink>}
               </div>
             )}
           </div>
@@ -436,17 +429,16 @@ function Editor({
           <p className="mr-auto text-sm text-graphite">
             {error ?? (running ? `Mockup üretiliyor… ${kit.run.log.at(-1) ?? ""}` : dirty ? "Kaydetmek ücretsiz; baskı dosyaları hemen yenilenir." : photo && item?.job?.upToDate ? "Mockup bu tasarımla güncel." : "Mockup'ı sağlayıcı üretir; önce fiyatı gösterilir.")}
           </p>
-          <button type="button" disabled={!dirty || saving || running} onClick={save} className="rounded-full px-5 py-2.5 font-semibold ring-1 ring-ink disabled:opacity-30">
-            {saving ? "Kaydediliyor…" : "Kaydet"}
-          </button>
-          <button
-            type="button"
+          <Button disabled={!dirty || saving || running} onClick={save}>{saving ? "Kaydediliyor…" : "Kaydet"}</Button>
+          <Button
+            look="primary"
+            className="!pl-1.5"
             disabled={dirty || saving || running || busy || !item?.job}
-            onClick={() => onGenerate(`${name} mockup'ı`, [designId(app, at)], !!item?.job?.upToDate)}
-            className="rounded-full bg-signal px-5 py-2.5 font-semibold text-ink disabled:opacity-30"
+            onClick={() => onGenerate(`${name} mockup'ı ${item?.job?.upToDate ? "yeniden üretilsin mi?" : "üretilsin mi?"}`, [designId(app, at)], !!item?.job?.upToDate)}
           >
+            <ProviderMark id={kit.provider} size={24} />
             {busy ? "Bir saniye…" : photo ? "Mockup'ı yeniden üret" : "Mockup üret"}
-          </button>
+          </Button>
         </footer>
       </motion.div>
     </motion.div>,

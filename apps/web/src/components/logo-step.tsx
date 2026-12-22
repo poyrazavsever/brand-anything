@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { BrandColor, BrandSpec } from "@brand-anything/core";
 import { AnimatePresence, motion } from "motion/react";
 import { SelectCard, StaggerGrid, itemVariants, pop } from "./motion-kit";
+import { Button } from "./ui";
 
 /** The brand's existing logo as the studio keeps it (localStorage) until a kit is made. */
 export interface StoredLogo {
@@ -178,7 +179,7 @@ export function LogoSourceStep({
                 setDrag(false);
                 upload(e.dataTransfer.files[0]);
               }}
-              className={`relative grid min-h-64 place-items-center overflow-hidden rounded-2xl border-2 border-dashed transition-colors ${drag ? "border-signal bg-signal/5" : "border-line"}`}
+              className={`relative grid min-h-64 place-items-center overflow-hidden rounded-2xl border-2 border-dashed transition-colors ${drag ? "border-ink bg-paper" : "border-line"}`}
             >
               {has ? (
                 <LogoPreview logo={logo!} className="absolute inset-0 rounded-none" />
@@ -192,19 +193,14 @@ export function LogoSourceStep({
             </div>
 
             <div className="flex flex-col gap-4">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => input.current?.click()}
-                className="self-start rounded-full bg-ink px-5 py-2.5 font-semibold text-paper disabled:opacity-40"
-              >
+              <Button look={has ? "outline" : "primary"} className="self-start" disabled={busy} onClick={() => input.current?.click()}>
                 {busy ? "Okunuyor…" : has ? "Başka dosya seç" : "Dosya seç"}
-              </button>
+              </Button>
               {error && <p className="rounded-2xl bg-signal/15 px-4 py-3 text-sm">{error}</p>}
               {has && (
                 <>
                   <div>
-                    <p className="text-xs font-mono uppercase tracking-[0.06em] text-graphite">{logo!.name}</p>
+                    <p className="truncate text-[14px] font-medium">{logo!.name}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {logo!.colors.slice(0, 8).map((c) => (
                         <span key={c.hex} className="flex items-center gap-1.5 rounded-full bg-paper py-1 pl-1 pr-2.5 font-mono text-xs">
@@ -231,16 +227,17 @@ export function LogoSourceStep({
                       {w}
                     </p>
                   ))}
-                  <button
-                    type="button"
+                  <Button
+                    look="ghost"
+                    size="sm"
+                    className="-ml-3 self-start"
                     onClick={() => {
                       setLogo(undefined);
                       update({ existingLogo: undefined, ...(spec.palette.pickId === "from-logo" ? { palette: { colors: [] } } : {}) });
                     }}
-                    className="self-start text-sm font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline"
                   >
                     Logoyu kaldır
-                  </button>
+                  </Button>
                 </>
               )}
             </div>

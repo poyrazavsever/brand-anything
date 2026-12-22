@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { pop } from "./motion-kit";
+import { Button, ButtonLink } from "./ui";
 
 export interface Shot {
   src: string;
@@ -35,13 +36,9 @@ export function Lightbox({ shots, index, onIndex }: { shots: Shot[]; index?: num
             </p>
             <div className="flex gap-2">
               {shot.download && (
-                <a href={shot.download} download className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-graphite hover:bg-paper hover:text-ink">
-                  İndir
-                </a>
+                <ButtonLink icon="download" href={shot.download} download>İndir</ButtonLink>
               )}
-              <button type="button" onClick={() => onIndex(undefined)} className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-graphite hover:bg-paper hover:text-ink">
-                Kapat ✕
-              </button>
+              <Button icon="close" onClick={() => onIndex(undefined)}>Kapat</Button>
             </div>
           </div>
           <button type="button" aria-label="Kapat" className="relative mt-4 min-h-0 flex-1" onClick={() => onIndex(undefined)}>

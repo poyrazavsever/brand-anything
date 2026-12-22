@@ -6,14 +6,17 @@ import {
   HiggsfieldProvider,
   PROVIDER_LABELS,
   PROVIDER_UNITS,
+  PROVIDERS,
   ReplicateProvider,
   createProvider,
   kitStatus,
   providerName,
+  readState,
   renderLocal,
   runKit,
   type KitRunResult,
   type Provider,
+  type ProviderName,
 } from "@brand-anything/providers";
 
 /**
@@ -23,7 +26,7 @@ import {
  */
 
 /**
- * BRAND_PROVIDER picks the image provider: higgsfield (default), fal,
+ * BRAND_PROVIDER picks the image provider kits start with: higgsfield (default), fal,
  * replicate or demo. Keys stay in the environment (FAL_KEY,
  * REPLICATE_API_TOKEN). Demo: placeholder images, no credits, in its own
  * folder so it never touches real kits.
@@ -68,14 +71,45 @@ export interface RunInfo {
 }
 
 // Survives dev-server hot reloads.
-const g = globalThis as unknown as { __baRuns?: Map<string, RunInfo>; __baProvider?: Provider };
+const g = globalThis as unknown as { __baRuns?: Map<string, RunInfo>; __baProviders?: Partial<Record<ProviderName, Provider>>; __baChoices?: Map<string, ProviderName> };
 const runs = (g.__baRuns ??= new Map());
-// One instance per server, renewed when a code reload brings a new class (dev).
-const provider = () => {
-  const Kind = { higgsfield: HiggsfieldProvider, fal: FalProvider, replicate: ReplicateProvider, demo: DemoProvider }[PROVIDER];
-  if (!(g.__baProvider instanceof Kind)) g.__baProvider = createProvider(PROVIDER);
-  return g.__baProvider;
+const instances = (g.__baProviders ??= {});
+/** Providers picked in the studio, by kit; forgotten once the kit has images (its jobs.json then names it) or the server restarts. */
+const choices = (g.__baChoices ??= new Map());
+
+// One instance per provider and server, renewed when a code reload brings a new class (dev).
+const instanceOf = (name: ProviderName) => {
+  const Kind = { higgsfield: HiggsfieldProvider, fal: FalProvider, replicate: ReplicateProvider, demo: DemoProvider }[name];
+  if (!(instances[name] instanceof Kind)) instances[name] = createProvider(name);
+  return instances[name]!;
 };
+
+/** The provider a kit runs on. Its first images settle it: one kit is never made by two providers. */
+async function providerOf(slug: string): Promise<{ name: ProviderName; locked: boolean }> {
+  if (DEMO) return { name: "demo", locked: true };
+  const state = await readState(kitDir(slug));
+  const used = state && Object.keys(state.jobs).length ? PROVIDERS.find((p) => p === state.provider && p !== "demo") : undefined;
+  return used ? { name: used, locked: true } : { name: choices.get(slug) ?? PROVIDER, locked: false };
+}
+
+/** What the studio can offer. A key is only checked for being set; it never leaves the server. */
+function providerList() {
+  const env = process.env;
+  return [
+    { id: "higgsfield" as const, ready: true, note: "CLI girişinle, krediyle" },
+    { id: "fal" as const, ready: !!env.FAL_KEY, note: env.FAL_KEY ? "Kendi anahtarınla, dolarla" : "FAL_KEY tanımlı değil" },
+    { id: "replicate" as const, ready: !!env.REPLICATE_API_TOKEN, note: env.REPLICATE_API_TOKEN ? "Kendi anahtarınla, dolarla" : "REPLICATE_API_TOKEN tanımlı değil" },
+  ].map((p) => ({ ...p, label: PROVIDER_LABELS[p.id] }));
+}
+
+export async function chooseProvider(slug: string, name: string) {
+  const option = providerList().find((p) => p.id === name);
+  if (!option) throw new Error("Bilinmeyen sağlayıcı.");
+  if (!option.ready) throw new Error(`${option.label} için ${option.note}. Anahtarı ekleyip stüdyoyu yeniden başlat.`);
+  if (runInfo(slug).running) throw new Error("Üretim sürerken sağlayıcı değiştirilemez.");
+  if ((await providerOf(slug)).locked) throw new Error("Bu kitin görselleri başka bir sağlayıcıyla üretilmeye başlandı; değiştirilemez.");
+  choices.set(slug, option.id);
+}
 
 export function runInfo(slug: string): RunInfo {
   return runs.get(slug) ?? { running: false, log: [] };
@@ -83,7 +117,9 @@ export function runInfo(slug: string): RunInfo {
 
 export async function status(slug: string) {
   const s = await kitStatus(kitDir(slug), slug);
-  return s && { ...s, run: runInfo(slug), provider: PROVIDER, providerLabel: PROVIDER_LABELS[PROVIDER], unit: PROVIDER_UNITS[PROVIDER] };
+  if (!s) return s;
+  const { name, locked } = await providerOf(slug);
+  return { ...s, run: runInfo(slug), provider: name, providerLabel: PROVIDER_LABELS[name], providerLocked: locked, providers: DEMO ? [] : providerList(), unit: PROVIDER_UNITS[name] };
 }
 
 /** One line of the kit list. */
@@ -130,16 +166,18 @@ export async function listKits(): Promise<KitSummary[]> {
 }
 
 export async function estimate(slug: string, opts: { only?: string[]; force?: boolean } = {}) {
-  const r = await runKit(kitDir(slug), provider(), { dryRun: true, ...opts });
+  const r = await runKit(kitDir(slug), instanceOf((await providerOf(slug)).name), { dryRun: true, ...opts });
   return { total: r.estimate?.total ?? 0, perJob: r.estimate?.perJob ?? {}, cached: r.cached };
 }
 
 /** Starts a run in the background; the UI polls `status`. */
-export function startRun(slug: string, opts: { only?: string[]; force?: boolean }): RunInfo {
+export async function startRun(slug: string, opts: { only?: string[]; force?: boolean }): Promise<RunInfo> {
+  const { name } = await providerOf(slug);
+  // No await between this check and runs.set: two clicks can't start two runs.
   if (runInfo(slug).running) throw new Error("Bu kit için zaten bir üretim çalışıyor.");
   const info: RunInfo = { running: true, startedAt: new Date().toISOString(), log: [] };
   runs.set(slug, info);
-  runKit(kitDir(slug), provider(), { ...opts, renderPrint: true, log: (l) => info.log.push(l) })
+  runKit(kitDir(slug), instanceOf(name), { ...opts, renderPrint: true, log: (l) => info.log.push(l) })
     .then((result) => (info.result = result))
     .catch((e) => (info.error = e instanceof Error ? e.message : String(e)))
     .finally(() => {

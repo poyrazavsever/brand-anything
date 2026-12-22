@@ -27,9 +27,17 @@ const PATHS = {
   book: "M8 4C6.500 3 4.500 2.800 2.500 3v9.500c2-.2 4 0 5.500 1 1.500-1 3.500-1.200 5.500-1V3C11.500 2.800 9.500 3 8 4zM8 4v9.500",
   home: "M2.500 7.500 8 3l5.500 4.500V13h-11z",
   search: "M7 11.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM10.500 10.500l3 3",
+  download: "M8 2.5v7.5M4.800 7 8 10.200 11.200 7M3 13h10",
+  open: "M6.500 3.500H3.500v9h9V9.500M9 3h4v4M13 3 7.500 8.500",
+  refresh: "M12.800 6.200A5.200 5.200 0 1 0 13.200 8.500M13 3v3.300H9.700",
+  close: "m4 4 8 8M12 4l-8 8",
+  alert: "M8 5v3.500M8 11v.01M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z",
+  edit: "m10.500 3 2.500 2.500L6 12.500l-3 .5.500-3z",
   lock: "M4 7.500h8V13H4zM5.500 7.500V5.500a2.500 2.500 0 0 1 5 0v2",
 };
-export function Icon({ name, size = 15, className = "" }: { name: keyof typeof PATHS; size?: number; className?: string }) {
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 15, className = "" }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`} aria-hidden>
       <path d={PATHS[name]} />
@@ -37,7 +45,7 @@ export function Icon({ name, size = 15, className = "" }: { name: keyof typeof P
   );
 }
 
-export function RoundButton({ icon, label, onClick, disabled }: { icon: keyof typeof PATHS; label: string; onClick: () => void; disabled?: boolean }) {
+export function RoundButton({ icon, label, onClick, disabled }: { icon: IconName; label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-ink ring-1 ring-line transition hover:bg-paper disabled:opacity-35">
       <Icon name={icon} />

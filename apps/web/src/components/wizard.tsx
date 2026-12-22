@@ -34,6 +34,7 @@ import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants,
 import { Preview, brandLook } from "./previews";
 import { RefCard } from "./ref-card";
 import { Icon, NavItem, NavLabel, RoundButton, StudioShell, scrollPanel } from "./shell";
+import { Button } from "./ui";
 
 const STORAGE_KEY = "brand-anything:spec";
 /** The draft that was open when "Yeni kit" was clicked, so it can be taken back. */
@@ -254,38 +255,28 @@ export function Wizard() {
               {def.title}
             </p>
             {prev && step === 0 && (
-              <button type="button" onClick={restorePrevious} className="ml-auto max-w-[45%] truncate rounded-full px-3 py-1.5 text-[13px] text-graphite ring-1 ring-line hover:bg-paper hover:text-ink">
-                Önceki taslağa dön: {prev}
-              </button>
+              <Button size="sm" onClick={restorePrevious} className="ml-auto max-w-[45%] !shrink">
+                <span className="truncate">Önceki taslağa dön: {prev}</span>
+              </Button>
             )}
             <span className={`${prev && step === 0 ? "" : "ml-auto"} shrink-0 pl-2 pr-1.5 font-mono text-[12px] text-graphite`}>
               {at + 1} / {shown.length}
             </span>
           </>
         }
-        footer={
+        footer={isLast ? undefined : (
           <div className="flex items-center justify-between gap-3 px-4 py-3">
-            <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className="shrink-0 rounded-full px-4 py-2 text-sm font-medium text-graphite hover:text-ink disabled:opacity-30">
-              Geri
-            </button>
+            <Button look="ghost" onClick={() => go(step - 1)} disabled={step === 0}>Geri</Button>
             <SelectionTray items={tray} onRemove={removeFromTray} />
-            {!isLast && (
-              <motion.button
-                type="button"
-                onClick={next}
-                disabled={!canNext}
-                whileTap={{ scale: 0.97 }}
-                className="shrink-0 rounded-full bg-ink px-5 py-2 text-sm font-medium text-paper transition-colors hover:bg-[#333] disabled:opacity-25"
-              >
-                {def.kind === "review"
-                  ? "Üretime geç"
-                  : emptyOptional || ((def.kind === "references" || def.kind === "logo-source") && tray.length === 0)
-                    ? "Geç"
-                    : "Devam"}
-              </motion.button>
-            )}
+            <Button look="primary" className="!px-5" onClick={next} disabled={!canNext}>
+              {def.kind === "review"
+                ? "Üretime geç"
+                : emptyOptional || ((def.kind === "references" || def.kind === "logo-source") && tray.length === 0)
+                  ? "Geç"
+                  : "Devam"}
+            </Button>
           </div>
-        }
+        )}
       >
       <div className={`mx-auto w-full max-w-6xl px-5 pb-16 md:px-10 ${centered ? "flex min-h-full flex-col justify-center py-10" : "pt-8"}`}>
         {/* the chosen display font, for previews drawn with the user's brand */}
@@ -313,18 +304,18 @@ export function Wizard() {
                   : "mx-auto w-full max-w-[600px] text-center"
             }
           >
-            {!def.hideQuestion && (
+            {!def.hideQuestion && def.kind !== "generate" && (
               <motion.h1 variants={partVariants} className={`font-display font-medium leading-tight tracking-[-0.035em] ${def.kind === "text" ? "text-[26px]" : "max-w-3xl text-[28px] md:text-[32px]"}`}>
                 {text.question}
               </motion.h1>
             )}
-            {text.hint && (
+            {text.hint && def.kind !== "generate" && (
               <motion.p variants={partVariants} className={`max-w-2xl text-[15px] leading-relaxed text-graphite ${def.hideQuestion ? "" : "mt-2"} ${def.kind === "text" ? "mx-auto" : ""}`}>
                 {text.hint}
               </motion.p>
             )}
 
-            <motion.div variants={partVariants} className={def.hideQuestion && !text.hint ? "" : "mt-8"}>
+            <motion.div variants={partVariants} className={(def.hideQuestion && !text.hint) || def.kind === "generate" ? "" : "mt-8"}>
               {def.kind === "text" && <TextStep key={def.id} def={def} spec={spec} update={update} onSubmit={next} />}
               {def.kind === "product-type" && (
                 <ProductTypeStep
@@ -452,7 +443,7 @@ function ContactStep({ spec, update }: StepProps) {
       <form className="grid grid-cols-2 gap-x-4 gap-y-3" onSubmit={(e) => e.preventDefault()} autoComplete="on">
         {CONTACT_FIELDS.map((f, i) => (
           <label key={f.key} className={`grid gap-1.5 ${f.wide ? "col-span-2" : "col-span-2 sm:col-span-1"}`}>
-            <span className="text-xs font-semibold font-mono uppercase tracking-[0.06em] text-graphite">{f.label}</span>
+            <span className="text-[13px] font-medium">{f.label}</span>
             <input
               ref={i === 0 ? ref : undefined}
               type={f.type}
@@ -468,8 +459,7 @@ function ContactStep({ spec, update }: StepProps) {
       </form>
 
       <div className="lg:sticky lg:top-8">
-        <p className="mb-3 text-xs font-mono uppercase tracking-[0.06em] text-graphite">Kartvizit arka yüzü · canlı önizleme</p>
-        <motion.div
+                <motion.div
           layout
           className="relative aspect-[85/55] w-full overflow-hidden rounded-2xl shadow-[0_24px_50px_-24px_rgb(17_17_17/0.55)]"
           style={{ background: brand.fg, color: brand.bg, fontFamily: body }}
@@ -678,7 +668,7 @@ function ReferencesStep({ def, spec, pick, onChange }: { def: StepDef; spec: Bra
                 type="button"
                 onClick={() => setTag(t)}
                 aria-pressed={tag === t}
-                className={`relative rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-line ${tag === t ? "text-paper" : "bg-white hover:bg-paper"}`}
+                className={`relative rounded-full px-3.5 py-1.5 text-[13px] font-medium ring-1 ring-inset ring-line ${tag === t ? "text-paper" : "bg-white hover:bg-paper"}`}
               >
                 {tag === t && <motion.span layoutId={`tag-${def.id}`} className="absolute inset-0 rounded-full bg-ink" transition={pop} />}
                 <span className="relative">{t ? TAG_LABELS[t] : "Tümü"}</span>
@@ -788,11 +778,11 @@ function TypeStep({ spec, update }: StepProps) {
             className="overflow-hidden p-6"
             style={{ background: bg, color: fg }}
           >
-            <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.06em]">
-              <span lang="en" className="opacity-60">
+            <p className="flex items-center gap-2 text-[13px]">
+              <span lang="en" className="opacity-70">
                 {t.name} · {t.display.family} + {t.body.family}
               </span>
-              {i < 3 && ranked[i].score > 0 && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-ink">önerilen</span>}
+              {i < 3 && ranked[i].score > 0 && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-medium text-ink">Önerilen</span>}
             </p>
             <p className="mt-4 text-5xl leading-none" style={{ fontFamily: `'${t.display.family}'`, fontWeight: t.display.weight }}>
               {spec.name || "Brand Anything"}
@@ -883,7 +873,8 @@ function ApplicationsStep({ spec, update }: StepProps) {
 
 /** A bento card on the review board, with an edit link back to its step. */
 function BoardCard({ title, edit, onEdit, className = "", style, children }: {
-  title: string;
+  /** Left out when the content is its own title. */
+  title?: string;
   edit?: string;
   onEdit: (stepId: string) => void;
   className?: string;
@@ -896,16 +887,10 @@ function BoardCard({ title, edit, onEdit, className = "", style, children }: {
       className={`group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-white p-5 ${className}`}
       style={style}
     >
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] font-mono uppercase tracking-[0.06em] opacity-60">{title}</p>
+      <div className={title ? "flex items-center justify-between gap-3" : "absolute right-5 top-5 z-10"}>
+        {title && <p className="text-[14px] font-medium">{title}</p>}
         {edit && (
-          <button
-            type="button"
-            onClick={() => onEdit(edit)}
-            className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline opacity-70 ring-1 ring-line transition hover:opacity-100 group-hover:opacity-100"
-          >
-            Düzenle
-          </button>
+          <Button size="sm" onClick={() => onEdit(edit)}>Düzenle</Button>
         )}
       </div>
       {children}
@@ -941,10 +926,10 @@ function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo
   return (
     <StaggerGrid className="grid gap-4 md:grid-cols-6">
       {/* hero: the brand in its own colours and type */}
-      <BoardCard title="Marka" edit="name" onEdit={onEdit} className="md:col-span-4 md:row-span-2" style={{ background: brand.bg, color: brand.fg, borderColor: "transparent" }}>
+      <BoardCard edit="name" onEdit={onEdit} className="md:col-span-4 md:row-span-2" style={{ background: brand.bg, color: brand.fg }}>
         <div className="flex min-h-56 flex-1 flex-col justify-between gap-6 md:min-h-64">
           <div>
-            <p className="mt-4 text-5xl leading-[0.95] md:text-6xl" style={{ fontFamily: brand.font, fontWeight: spec.typography.display?.weight ?? 800 }}>
+            <p className="pr-24 text-5xl leading-[0.95] md:text-6xl" style={{ fontFamily: brand.font, fontWeight: spec.typography.display?.weight ?? 800 }}>
               {brand.name}
             </p>
             {spec.idea && (
@@ -956,7 +941,7 @@ function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo
           <div className="flex items-end justify-between gap-4">
             <div className="flex flex-wrap gap-2 text-sm" style={{ fontFamily: body }}>
               {product && <span className="rounded-full px-3 py-1" style={{ background: brand.primary, color: brand.bg }}>{product.label}</span>}
-              {spec.audience && <span className="rounded-full px-3 py-1 ring-1" style={{ borderColor: brand.fg }}>{spec.audience}</span>}
+              {spec.audience && <span className="rounded-2xl px-3 py-1 ring-1" style={{ borderColor: brand.fg }}>{spec.audience}</span>}
             </div>
             {spec.productType && <ProductTypeArt id={spec.productType} className="w-28 shrink-0 md:w-36" />}
           </div>
@@ -1046,8 +1031,7 @@ function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo
         )}
       </BoardCard>
 
-      <BoardCard title="Kit" edit="applications" onEdit={onEdit} className="md:col-span-4">
-        <p className="mt-3 font-display text-3xl font-medium tracking-[-0.03em]">{spec.applications.length} uygulama</p>
+      <BoardCard title={`${spec.applications.length} uygulama`} edit="applications" onEdit={onEdit} className="md:col-span-4">
         <button type="button" onClick={() => onEdit("contact")} className="mt-1 block max-w-full truncate text-left text-sm text-graphite hover:text-ink">
           İletişim: {[spec.contact.person, spec.contact.email, spec.contact.web].filter(Boolean).join(" · ") || "eklenmedi"}
         </button>
@@ -1082,7 +1066,7 @@ function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo
             </>
           )}
         </p>
-        <button type="button" onClick={download} className="mt-4 text-sm font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline underline-offset-4 hover:underline">
+        <button type="button" onClick={download} className="mt-4 self-start text-[13px] font-medium text-stock transition-colors hover:text-paper">
           brand.json indir
         </button>
       </BoardCard>

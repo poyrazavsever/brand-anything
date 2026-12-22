@@ -15,14 +15,14 @@ const tr = {
   copy: "Kopyala",
   copied: "Kopyalandı",
   cards: {
-    brief: { eyebrow: "Marka özeti", title: "Projeden okundu" },
+    brief: { title: "Projeden okundu" },
     briefRows: [
       ["Palet", "Keten, terrakota, zeytin"],
       ["Yazı", "Fraunces + DM Sans"],
       ["Kitle", "Mahalleli, 25-55 yaş"],
     ],
-    ask: { eyebrow: "Logo adayı hazır", title: "Kiti oluştur", you: "Sen", say: "Fırınım için marka kiti yap", gets: "Logo", button: "Onayla ve üret" },
-    shots: { eyebrow: "Yeni", title: "Son mockup'lar", done: "Hazır", busy: "Üretiliyor" },
+    ask: { title: "Kiti oluştur", you: "Sen", say: "Fırınım için marka kiti yap", gets: "Logo", button: "Onayla ve üret" },
+    shots: { title: "Son mockup'lar", done: "Hazır", busy: "Üretiliyor" },
     items: ["Bez çanta", "Kahve bardağı", "Önlük"],
   },
   three: {
@@ -35,7 +35,6 @@ const tr = {
     ],
   },
   kit: {
-    eyebrow: "Kit",
     a: "Bir özetten",
     b: "bütün markaya.",
     side: "Tek bir özet dosyası her şeyi besler. Rengi değiştir, ona bağlı dosyalar yenilensin; gerisi olduğu gibi kalsın.",
@@ -48,7 +47,6 @@ const tr = {
     ],
   },
   gallery: {
-    eyebrow: "Örnekler",
     a: "İki marka,",
     b: "aynı skill.",
     somun: "Hayali bir fırın. Logosuyla birlikte sıfırdan tasarlandı.",
@@ -56,7 +54,6 @@ const tr = {
     all: "Bütün mockup'lar",
   },
   agent: {
-    eyebrow: "Ajanınla",
     a: "Kur, iste,",
     b: "onayla.",
     steps: [
@@ -97,14 +94,14 @@ const en: typeof tr = {
   copy: "Copy",
   copied: "Copied",
   cards: {
-    brief: { eyebrow: "Brand brief", title: "Read from the project" },
+    brief: { title: "Read from the project" },
     briefRows: [
       ["Palette", "Linen, terracotta, olive"],
       ["Type", "Fraunces + DM Sans"],
       ["For", "Neighbours, 25 to 55"],
     ],
-    ask: { eyebrow: "Logo candidate ready", title: "Build the kit", you: "You", say: "Make a brand kit for my bakery", gets: "Logo", button: "Approve and build" },
-    shots: { eyebrow: "New", title: "Latest mockups", done: "Ready", busy: "Rendering" },
+    ask: { title: "Build the kit", you: "You", say: "Make a brand kit for my bakery", gets: "Logo", button: "Approve and build" },
+    shots: { title: "Latest mockups", done: "Ready", busy: "Rendering" },
     items: ["Tote bag", "Coffee cup", "Apron"],
   },
   three: {
@@ -117,7 +114,6 @@ const en: typeof tr = {
     ],
   },
   kit: {
-    eyebrow: "The kit",
     a: "From one brief",
     b: "to the whole brand.",
     side: "One brief file feeds everything. Change a color and the files that use it are redone; the rest stays as it is.",
@@ -130,7 +126,6 @@ const en: typeof tr = {
     ],
   },
   gallery: {
-    eyebrow: "Examples",
     a: "Two brands,",
     b: "one skill.",
     somun: "A made-up bakery, designed from scratch, logo included.",
@@ -138,7 +133,6 @@ const en: typeof tr = {
     all: "See every mockup",
   },
   agent: {
-    eyebrow: "With your agent",
     a: "Install, ask,",
     b: "approve.",
     steps: [

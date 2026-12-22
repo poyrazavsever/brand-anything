@@ -9,7 +9,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/kits/[slug]/run
   const body = (await req.json().catch(() => ({}))) as { only?: unknown; force?: unknown };
   const only = Array.isArray(body.only) ? body.only.filter((x): x is string => typeof x === "string") : undefined;
   try {
-    return Response.json(startRun(slug, { only, force: body.force === true }), { status: 202 });
+    return Response.json(await startRun(slug, { only, force: body.force === true }), { status: 202 });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 409 });
   }

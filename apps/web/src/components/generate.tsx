@@ -8,18 +8,22 @@ import { APPLICATIONS, designId, designsOf, parseDesignId, type ApprovalSlot, ty
 import type { JobView, KitStatus } from "@brand-anything/providers";
 import { StaggerGrid, itemVariants, pop } from "./motion-kit";
 import { Icon } from "./shell";
+import { Button, ButtonLink, IconButton, Menu, ProviderMark, Segmented, chipClass, menuRow } from "./ui";
 
 type RunInfo = { running: boolean; log: string[]; error?: string; finishedAt?: string; result?: { revoked: ApprovalSlot[]; failed: { id: string; error: string }[] } };
 export type Status = KitStatus & {
   run: RunInfo;
   provider: "higgsfield" | "fal" | "replicate" | "demo";
   providerLabel: string;
+  /** The kit already has images from this provider, so it stays. */
+  providerLocked: boolean;
+  providers: { id: "higgsfield" | "fal" | "replicate"; label: string; ready: boolean; note: string }[];
   unit: { label: string; approximate?: boolean };
 };
 
-/** An estimate in the provider's unit: "42" credits, or "≈ $0.42". */
-function money(n: number, unit: Status["unit"]): string {
-  if (unit.label !== "USD") return String(n);
+/** An estimate in the provider's unit: "34,5 kredi", or "≈ $0.42". */
+export function money(n: number, unit: Status["unit"]): string {
+  if (unit.label !== "USD") return `${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${unit.label}`;
   return `${unit.approximate ? "≈ " : ""}$${n.toFixed(2)}`;
 }
 export type Estimate = { total: number; perJob: Record<string, number>; cached: string[] };
@@ -34,12 +38,16 @@ export async function api<T>(url: string, body?: unknown): Promise<T> {
 
 const SLOT_LABEL: Record<ApprovalSlot, string> = { logo: "logo", mascot: "maskot" };
 
+type Tab = "identity" | "products" | "digital" | "book";
+
 export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLogo }) {
   const [status, setStatus] = useState<Status>();
   const [priced, setPriced] = useState<{ key: string; estimate?: Estimate }>();
   const [error, setError] = useState<string>();
   const [confirm, setConfirm] = useState<Pending>();
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>();
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const slug = status?.slug;
   const running = !!status?.run.running;
 
@@ -67,7 +75,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
   }, [running, refresh]);
 
   // Price what a run would do now. Recomputed whenever the plan or its state changes.
-  const planKey = status && !running ? status.jobs.map((j) => `${j.job.id}:${j.upToDate}`).join(",") : "";
+  const planKey = status && !running ? status.provider + status.jobs.map((j) => `${j.job.id}:${j.upToDate}`).join(",") : "";
   useEffect(() => {
     if (!slug || !planKey) return;
     let live = true;
@@ -155,289 +163,318 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
     );
 
   const pending = status.pending;
-  const phaseLabel = pending.length ? "Adayları üret" : "Kiti üret";
   const credits = estimate && estimate !== "loading" ? estimate.total : undefined;
   const jobsToRun = estimate && estimate !== "loading" ? Object.keys(estimate.perJob).length : undefined;
-  const nothingToDo = credits === 0;
   const approvedId = (slot: ApprovalSlot) => status.spec.approvals[slot];
   const done = (j: JobView) => j.record?.status === "completed" && j.upToDate;
   const candidates = [...logos, ...mascots];
   const existing = !!status.spec.existingLogo;
-  const stages = [
-    existing && !mascots.length
-      ? { title: "Logo", hint: "Mevcut logon", done: status.logoSet.length > 0 }
-      : { title: "Adaylar", hint: existing ? "Maskot seçenekleri" : "Logo ve maskot seçenekleri", done: candidates.length > 0 && candidates.every(done) },
-    { title: "Seçim", hint: existing && !mascots.length ? "Gerek yok: logon hazır" : "Beğendiklerini seç", done: pending.length === 0 },
-    { title: "Kit", hint: "İkon ve mockup'lar", done: kitJobs.length > 0 && kitJobs.every(done) },
-  ];
-  const current = stages.findIndex((s) => !s.done);
   const demo = status.provider === "demo";
-  const tileProps = {
-    slug: status.slug,
-    running,
-    busy,
-    onRegenerate: (j: JobView) => setConfirm({ label: `${jobLabel(j.job.id)} yeniden üretilsin`, jobs: 1, body: { only: [j.job.id], force: true } }),
-  };
+  const choosing = pending.length > 0 && candidates.some((l) => l.upToDate && l.record?.status === "completed");
+  const complete = !pending.length && kitJobs.length > 0 && kitJobs.every(done);
+  const stages = [
+    { title: existing && !mascots.length ? "Logon hazır" : "Adaylar", done: existing && !mascots.length ? status.logoSet.length > 0 : candidates.length > 0 && candidates.every(done) },
+    ...(existing && !mascots.length ? [] : [{ title: "Seçim", done: !pending.length }]),
+    { title: `Kit ${kitJobs.filter(done).length}/${kitJobs.length || mockupCount + 1}`, done: complete },
+  ];
+  const now = stages.findIndex((s) => !s.done);
 
-  const headline = running
-    ? "Üretiliyor…"
-    : pending.length
-      ? candidates.some((l) => l.upToDate && l.record?.status === "completed")
-        ? `Sırada: ${pending.map((s) => SLOT_LABEL[s]).join(" ve ")} seçimi`
-        : existing
-          ? "Maskot adaylarını üretelim"
-          : "Logo adaylarını üretelim"
-      : stages[2].done
-        ? "Kitin hazır"
-        : existing && !mascots.length
-          ? "Logon hazır: kiti üretelim"
-          : "Seçimler tamam: kiti üretelim";
+  const names = pending.map((s) => SLOT_LABEL[s]).join(" ve ");
+  const Names = names && names[0].toLocaleUpperCase("tr") + names.slice(1);
+  const headline = running ? "Üretiliyor" : choosing ? `${Names} seç` : pending.length ? `${Names} adaylarını üret` : complete ? "Kitin hazır" : "Kitini tamamla";
+  const sub = running
+    ? "Sayfayı kapatabilirsin, üretim arka planda sürer."
+    : choosing
+      ? "Beğendiğini seç; ikon ve mockup'lar onun üzerine kurulur."
+      : pending.length
+        ? "Önce adaylar üretilir, birini seçersin, sonra kit tamamlanır."
+        : complete
+          ? "Her şey güncel. Kiti açıp gezebilir ya da indirebilirsin."
+          : "Eksik görselleri üret. Baskı dosyaları ve kılavuz zaten ücretsiz hazırlanıyor.";
+
+  /** Asks the price first; nothing is generated before the dialog is confirmed. */
+  const regenerate = (j: JobView) =>
+    act(async () => {
+      const body = { only: [j.job.id], force: j.upToDate };
+      const e = await api<Estimate>(`/api/kits/${status.slug}/estimate`, body);
+      setConfirm({ label: `${jobLabel(j.job.id)} ${j.record?.status === "completed" ? "yeniden üretilsin mi?" : "üretilsin mi?"}`, credits: e.total, jobs: Object.keys(e.perJob).length, body });
+    });
+  const choose = (provider: string) => act(async () => setStatus(await api<Status>(`/api/kits/${status.slug}/provider`, { provider })));
+  const tileProps = { slug: status.slug, running, busy, onRegenerate: regenerate };
+
+  const designs = status.print.printable.flatMap((app) => designsOf(status.spec, app).map((_, i) => designId(app, i)));
+  const mockupOf = (id: string) => kitJobs.find((j) => j.job.artwork === id);
+  const missing = designs.filter((id) => mockupOf(id) && !done(mockupOf(id)!));
+  const icons = kitJobs.filter((j) => !j.job.artwork);
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "identity", label: pending.length && !existing ? "Adaylar" : "Logo ve ikon" },
+    ...(!pending.length && designs.length ? [{ id: "products" as const, label: "Ürünler", count: designs.length }] : []),
+    ...(!pending.length && status.digital.ready && status.digital.selected.length ? [{ id: "digital" as const, label: "Dijital", count: status.digital.selected.length }] : []),
+    ...(!pending.length && status.brandbook.ready ? [{ id: "book" as const, label: "Kılavuz" }] : []),
+  ];
+  const shownTab = tabs.some((t) => t.id === tab) ? tab! : !pending.length && designs.length ? "products" : "identity";
+  const failed = running ? undefined : (status.run.error ?? status.run.result?.failed[0]?.error);
 
   return (
-    <div className="grid gap-10">
-      {/* ── Stage tracker ──────────────────────────────────────────── */}
-      <ol className="grid grid-cols-3 gap-3">
-        {stages.map((s, i) => {
-          const state = s.done ? "done" : i === current ? "now" : "later";
-          return (
-            <li key={s.title} className="flex items-center gap-3">
-              <motion.span
-                animate={{ scale: state === "now" ? 1.08 : 1 }}
-                transition={pop}
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold transition-colors ${
-                  state === "done" ? "bg-done text-white" : state === "now" ? "bg-signal text-ink" : "bg-line text-graphite"
-                }`}
-              >
-                {state === "done" ? "✓" : i + 1}
-              </motion.span>
-              <span className="min-w-0">
-                <span className={`block font-semibold ${state === "later" ? "text-graphite/60" : state === "done" ? "text-done" : ""}`}>{s.title}</span>
-                <span className="block truncate text-xs text-graphite">{s.hint}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {/* ── Action card ────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-paper md:p-8">
-        <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div className="min-w-0">
-            <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-stock">
-              {demo ? `kits-demo/${status.slug} · demo: kredi harcanmaz, görseller yer tutucu` : `kits/${status.slug} · ${status.providerLabel}`}
-            </p>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.p
-                key={headline}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -14 }}
-                transition={pop}
-                className="mt-2 font-display text-3xl font-medium tracking-[-0.03em] md:text-4xl"
-              >
-                {headline}
-              </motion.p>
-            </AnimatePresence>
-            <p className="mt-2 text-sm text-stock">
-              {estimate === "loading"
-                ? "Maliyet hesaplanıyor…"
-                : credits === undefined
-                  ? "Maliyet alınamadı."
-                  : nothingToDo
-                    ? "Plandaki her şey güncel; yeni harcama gerekmiyor."
-                    : `${jobsToRun} iş üretilecek${demo ? "; demo modunda kredi harcanmaz" : ""}.`}
-            </p>
-          </div>
-          <div className="flex items-center gap-5">
-            {credits !== undefined && !nothingToDo && (
-              <p className="text-right">
-                <span className="block font-display text-5xl font-medium tracking-[-0.03em] leading-none">{money(credits, status.unit)}</span>
-                <span className="text-xs font-mono uppercase tracking-[0.06em] text-stock">{status.unit.label === "USD" ? `${status.providerLabel} · liste fiyatı` : "kredi"}</span>
-              </p>
-            )}
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.96 }}
-              disabled={running || busy || credits === undefined || nothingToDo}
-              onClick={() => setConfirm({ label: phaseLabel, credits, jobs: jobsToRun, body: {} })}
-              className="rounded-full bg-signal px-6 py-3 font-medium text-ink disabled:opacity-30"
-            >
-              {running ? "Üretiliyor…" : `${phaseLabel} →`}
-            </motion.button>
-            {!pending.length && (
-              <a
-                href={`/kits/${status.slug}`}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full px-5 py-3 font-medium text-paper ring-1 ring-white/30 transition hover:bg-white/10"
-              >
-                Kiti görüntüle ↗
-              </a>
-            )}
-            {!pending.length && (
-              <a
-                href={`/api/kits/${status.slug}/export`}
-                download
-                className="rounded-full px-5 py-3 font-medium text-paper ring-1 ring-white/30 transition hover:bg-white/10"
-              >
-                Kiti indir (.zip)
-              </a>
-            )}
-          </div>
+    <div>
+      {/* ── What happens now ───────────────────────────────────────── */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-[28px] font-medium leading-tight tracking-[-0.035em] md:text-[32px]">{headline}</h1>
+          <p className="mt-2 text-[15px] text-graphite">{sub}</p>
         </div>
-        <AnimatePresence>
-          {error && (
-            <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="relative mt-5 overflow-hidden rounded-2xl bg-signal/20 px-4 py-3 text-sm">
-              {error}
-              {/CLI|auth|login/i.test(error) && " — terminalde `higgsfield auth login` çalıştırdın mı?"}
-            </motion.p>
-          )}
-        </AnimatePresence>
-        {status.run.result?.revoked.length ? (
-          <p className="relative mt-5 rounded-2xl bg-white/10 px-4 py-3 text-sm">
-            Seçtiğin {status.run.result.revoked.map((s) => SLOT_LABEL[s]).join(", ")} yeniden üretildi; lütfen tekrar seç.
-          </p>
-        ) : null}
-        {(running || status.run.log.length > 0) && (
-          <details className="relative mt-5 text-sm" open={running}>
-            <summary className="cursor-pointer text-stock">Üretim günlüğü</summary>
-            <pre className="mt-2 max-h-48 overflow-auto rounded-2xl bg-white/5 p-4 font-mono text-xs text-paper">{status.run.log.slice(-40).join("\n") || "Başlıyor…"}</pre>
+        {!pending.length && (
+          <div className="flex gap-2">
+            <ButtonLink icon="download" href={`/api/kits/${status.slug}/export`} download>İndir</ButtonLink>
+            <ButtonLink icon="open" href={`/kits/${status.slug}`} look={complete ? "primary" : "outline"}>Kiti aç</ButtonLink>
+          </div>
+        )}
+      </div>
+
+      <RunBar
+        status={status}
+        running={running}
+        busy={busy}
+        demo={demo}
+        estimate={estimate}
+        label={pending.length ? "Adayları üret" : "Üret"}
+        onProvider={choose}
+        onRun={() => setConfirm({ label: pending.length ? "Adaylar üretilsin mi?" : "Kit üretilsin mi?", credits, jobs: jobsToRun, body: {} })}
+      />
+
+      {(error || failed) && (
+        <p role="alert" className="mt-3 flex items-start gap-2.5 rounded-2xl bg-signal/10 px-4 py-3 text-[13.5px] leading-relaxed">
+          <Icon name="alert" className="mt-[3px]" />
+          <span>
+            {error ?? failed}
+            {status.provider === "higgsfield" && /CLI|auth|login/i.test(error ?? failed ?? "") && (
+              <> Terminalde <code className="font-mono text-[12.5px]">higgsfield auth login</code> çalıştırıp yeniden dene.</>
+            )}
+          </span>
+        </p>
+      )}
+      {status.run.result?.revoked.length ? (
+        <p className="mt-3 rounded-2xl bg-paper px-4 py-3 text-[13.5px] ring-1 ring-inset ring-line">
+          Seçtiğin {status.run.result.revoked.map((s) => SLOT_LABEL[s]).join(", ")} yeniden üretildi, tekrar seçmen gerekiyor.
+        </p>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-1 text-[13px]">
+        <ol className="flex flex-wrap items-center gap-2 text-graphite">
+          {stages.map((s, i) => (
+            <li key={i} className={`flex items-center gap-1.5 ${i === now ? "text-ink" : ""}`}>
+              {i > 0 && <span className="mr-0.5 h-px w-5 bg-line" />}
+              {s.done ? <Icon name="check" size={13} className="text-done" /> : <span className={`h-1.5 w-1.5 rounded-full ${i === now ? "bg-signal" : "bg-stock"}`} />}
+              {s.title}
+            </li>
+          ))}
+        </ol>
+        {status.run.log.length > 0 && (
+          <details className="group max-w-full text-graphite open:w-full">
+            <summary className="cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">Üretim günlüğü</span>
+              <span className="hidden group-open:inline">Günlüğü gizle</span>
+            </summary>
+            <pre className="mt-2 max-h-48 overflow-auto rounded-2xl bg-paper p-4 font-mono text-xs leading-relaxed text-ink ring-1 ring-inset ring-line">{status.run.log.slice(-40).join("\n")}</pre>
           </details>
         )}
       </div>
 
-      {/* ── Candidates ─────────────────────────────────────────────── */}
-      {existing ? (
-        <Section title="Logon" hint="Yüklediğin logo; renkleri olduğu gibi korunur. Değiştirmek için Mevcut logo adımına dön.">
-          {status.logoSet.length ? (
-            <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.existingLogo?.hash} note="kendi renkleriyle SVG" />
-          ) : (
-            <p className="rounded-2xl border border-line bg-white p-6 text-graphite">
-              {status.spec.existingLogo?.file ? "Logo seti hazırlanıyor…" : "Logo dosyası bu tarayıcıda yok; Mevcut logo adımında yeniden yükle."}
-            </p>
-          )}
-        </Section>
-      ) : (
-        <Section
-          title="Logo adayları"
-          hint={approvedId("logo") ? "Seçtin. Değiştirmek için başka birine dokun." : "Beğendiğine dokun; ikon ve mockup'lar onun üzerine kurulur."}
-        >
-          <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3">
-            {logos.map((j) => (
-              <Tile key={j.job.id} view={j} {...tileProps} approved={approvedId("logo") === j.job.id} onApprove={() => approveJob(j.job.id)} />
-            ))}
-          </StaggerGrid>
-        </Section>
-      )}
+      {/* ── The kit, by kind ───────────────────────────────────────── */}
+      <div className={`mt-12 flex flex-wrap items-center justify-between gap-3 ${tabs.length > 1 ? "mb-6" : ""}`}>
+        {tabs.length > 1 && <Segmented label="Kitin bölümleri" value={shownTab} options={tabs} onChange={setTab} />}
+        {shownTab === "products" && missing.length > 0 && missing.length < designs.length && (
+          <button type="button" aria-pressed={onlyMissing} onClick={() => setOnlyMissing((o) => !o)} className={chipClass(onlyMissing)}>
+            Mockup&apos;ı eksik {missing.length}
+          </button>
+        )}
+      </div>
 
-      {mascots.length > 0 && (
-        <Section title="Maskot adayları" hint={approvedId("mascot") ? "Seçtin." : "Karakterini seç; uygulama ikonunda o kullanılır."}>
-          <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3">
-            {mascots.map((j) => (
-              <Tile key={j.job.id} view={j} {...tileProps} approved={approvedId("mascot") === j.job.id} onApprove={() => approveJob(j.job.id)} />
-            ))}
-          </StaggerGrid>
-        </Section>
-      )}
-
-      {/* ── Kit ────────────────────────────────────────────────────── */}
-      <Section
-        title="Kit"
-        hint={pending.length ? undefined : existing ? "Uygulama ikonu ve mockup'lar logonla üretilir." : "Seçtiğin logo, palete birebir oturtulmuş varyantlarıyla; ikon ve mockup'lar onun üzerine."}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          {pending.length ? (
-            <motion.div
-              key="locked"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.03, filter: "blur(6px)" }}
-              className="flex items-center gap-5 rounded-2xl border-2 border-dashed border-stock p-8 text-graphite"
-            >
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-2xl" aria-hidden>
-                <Icon name="lock" size={22} />
-              </span>
-              <span>
-                {pending.map((s) => SLOT_LABEL[s]).join(" ve ")} seçilince burada uygulama ikonu ve {mockupCount} mockup üretilecek.
-              </span>
-            </motion.div>
+      {shownTab === "identity" && (
+        <div className="grid gap-12">
+          {existing ? (
+            <Section title="Logon" hint="Yüklediğin logo, kendi renkleriyle.">
+              {status.logoSet.length ? (
+                <MarkSet title="Logo" files={status.logoSet} slug={status.slug} version={status.spec.existingLogo?.hash} />
+              ) : (
+                <p className="text-[14px] text-graphite">{status.spec.existingLogo?.file ? "Logo seti hazırlanıyor…" : "Logo dosyası bu tarayıcıda yok. Mevcut logo adımında yeniden yükle."}</p>
+              )}
+            </Section>
           ) : (
-            <motion.div key="open" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={pop}>
-              {!existing && <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.approvals.logo} />}
-              <MarkSet title="Maskot seti" files={status.mascotSet} slug={status.slug} version={status.spec.approvals.mascot} />
-              <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
-                {kitJobs
-                  .filter((j) => !j.job.artwork)
-                  .map((j) => (
-                    <Tile key={j.job.id} view={j} {...tileProps} />
+            <>
+              {status.logoSet.length > 0 && (
+                <Section title="Logo seti" hint="Seçtiğin logo, palete birebir oturtuldu.">
+                  <MarkSet title="Logo" files={status.logoSet} slug={status.slug} version={status.spec.approvals.logo} />
+                </Section>
+              )}
+              <Section title="Logo adayları" hint={approvedId("logo") ? "Fikrini değiştirirsen başka birini seç." : undefined}>
+                <StaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3">
+                  {logos.map((j) => (
+                    <Tile key={j.job.id} view={j} {...tileProps} approved={approvedId("logo") === j.job.id} onApprove={() => approveJob(j.job.id)} />
                   ))}
+                </StaggerGrid>
+              </Section>
+            </>
+          )}
+          {status.mascotSet.length > 0 && (
+            <Section title="Maskot seti">
+              <MarkSet title="Maskot" files={status.mascotSet} slug={status.slug} version={status.spec.approvals.mascot} />
+            </Section>
+          )}
+          {mascots.length > 0 && (
+            <Section title="Maskot adayları" hint={approvedId("mascot") ? "Fikrini değiştirirsen başka birini seç." : "Uygulama ikonunda da bu karakter kullanılır."}>
+              <StaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3">
+                {mascots.map((j) => (
+                  <Tile key={j.job.id} view={j} {...tileProps} approved={approvedId("mascot") === j.job.id} onApprove={() => approveJob(j.job.id)} />
+                ))}
               </StaggerGrid>
-            </motion.div>
+            </Section>
           )}
-        </AnimatePresence>
-      </Section>
-
-
-      {status.iconVector && (
-        <a href={`/api/kits/${status.slug}/files/${status.iconVector}`} download className="-mt-6 text-sm font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline">
-          Uygulama ikonu, vektör (SVG) ↓
-        </a>
-      )}
-
-      {!pending.length && status.print.printable.length > 0 && (
-        <Section
-          title="Baskı ve mockup"
-          hint={
-            printing && printNeeded
-              ? "Baskı dosyaları hazırlanıyor… (yerel, kredi harcamaz)"
-              : "Her biri gerçek ölçüde PDF (taşma payı + kesim işaretleri), SVG ve PNG; mockup'lar bu tasarımın basılmış hâli."
-          }
-        >
-          {printError ? (
-            <p className="rounded-2xl bg-signal/10 px-4 py-3 text-sm">Baskı dosyaları hazırlanamadı: {printError}</p>
+          {pending.length > 0 ? (
+            <p className="flex items-center gap-2.5 text-[14px] text-graphite">
+              <Icon name="lock" />
+              {Names} seçilince uygulama ikonu ve {mockupCount} mockup açılır.
+            </p>
           ) : (
-            <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
-              {status.print.printable.flatMap((app) => designsOf(status.spec, app).map((_, i) => designId(app, i))).map((id) => {
-                const file = status.print.files.find((f) => f.id === id) ?? { id, name: parseDesignId(id)?.name ?? id, size: "", pdf: "", svgs: [], pngs: [] };
-                return (
-                  <PrintCard
-                    key={id}
-                    file={file}
-                    mockup={kitJobs.find((j) => j.job.artwork === id)}
-                    waiting={(printing && printNeeded) || !status.print.upToDate}
-                    {...tileProps}
-                  />
-                );
-              })}
-            </StaggerGrid>
+            icons.length > 0 && (
+              <Section title={icons.length > 1 ? "İkon ve sunum" : "İkon"}>
+                <StaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4">
+                  {icons.map((j) => (
+                    <Tile key={j.job.id} view={j} {...tileProps} vector={j.job.id === "app-icon" ? status.iconVector : undefined} />
+                  ))}
+                </StaggerGrid>
+              </Section>
+            )
           )}
-        </Section>
+        </div>
       )}
 
-      {!pending.length && status.digital.ready && status.digital.selected.length > 0 && (
-        <Section
-          title="Dijital"
-          hint={printing && printNeeded ? "Ekran dosyaları hazırlanıyor… (yerel, kredi harcamaz)" : "Favicon, ikon seti, sosyal medya, sunum ve UI kit: logondan, paletinden ve fontlarından kodla çizildi."}
+      {shownTab === "products" &&
+        (printError ? (
+          <p className="rounded-2xl bg-signal/10 px-4 py-3 text-sm">Baskı dosyaları hazırlanamadı: {printError}</p>
+        ) : (
+          <StaggerGrid key={String(onlyMissing)} className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 lg:grid-cols-4">
+            {(onlyMissing && missing.length ? missing : designs).map((id) => (
+              <PrintCard
+                key={id}
+                file={status.print.files.find((f) => f.id === id) ?? { id, name: parseDesignId(id)?.name ?? id, size: "", pdf: "", svgs: [], pngs: [] }}
+                mockup={mockupOf(id)}
+                waiting={(printing && printNeeded) || !status.print.upToDate}
+                {...tileProps}
+              />
+            ))}
+          </StaggerGrid>
+        ))}
+      {shownTab === "digital" && <DigitalGrid outputs={status.digital.outputs} slug={status.slug} waiting={printing && printNeeded} version={status.digital.version} />}
+      {shownTab === "book" && <Brandbook book={status.brandbook} slug={status.slug} waiting={printing && bookNeeded} />}
+
+      <ConfirmDialog pending={confirm} demo={demo} provider={status.provider} providerLabel={status.providerLabel} unit={status.unit} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
+    </div>
+  );
+}
+
+/** "1 ikon, 11 mockup" */
+function kinds(ids: string[]) {
+  const n = { logo: 0, maskot: 0, ikon: 0, mockup: 0 };
+  for (const id of ids) n[id.startsWith("logo-") ? "logo" : id.startsWith("mascot-") ? "maskot" : id === "app-icon" ? "ikon" : "mockup"]++;
+  return Object.entries(n)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${v} ${k}`)
+    .join(", ");
+}
+
+/** One line that says who makes the images, how many, for how much, and starts them. */
+function RunBar({
+  status,
+  running,
+  busy,
+  demo,
+  estimate,
+  label,
+  onProvider,
+  onRun,
+}: {
+  status: Status;
+  running: boolean;
+  busy: boolean;
+  demo: boolean;
+  estimate: Estimate | "loading" | undefined;
+  label: string;
+  onProvider: (id: string) => void;
+  onRun: () => void;
+}) {
+  const ids = estimate && estimate !== "loading" ? Object.keys(estimate.perJob) : [];
+  const total = estimate && estimate !== "loading" ? estimate.total : undefined;
+  const ready = status.jobs.filter((j) => j.upToDate && j.record?.status === "completed").length;
+  const active = status.jobs.filter((j) => j.record?.status === "submitted").map((j) => jobLabel(j.job.id));
+  const switchable = !status.providerLocked && !running && status.providers.length > 1;
+  const who = (
+    <>
+      <ProviderMark id={status.provider} size={36} />
+      <span className="min-w-0 text-left leading-tight">
+        <span className="block text-[14px] font-medium">{status.providerLabel}</span>
+        <span className="block text-[12.5px] text-graphite">{demo ? "Yer tutucu görseller" : "Görsel üretimi"}</span>
+      </span>
+    </>
+  );
+  return (
+    <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[20px] bg-white p-2.5 shadow-[0_0_0_1px_var(--line),0_12px_32px_-24px_rgb(0_0_0/0.35)] sm:flex-nowrap">
+      {switchable ? (
+        <Menu
+          className="w-[290px]"
+          trigger={(open, toggle) => (
+            <button type="button" onClick={toggle} aria-expanded={open} disabled={busy} className="flex items-center gap-3 rounded-[13px] py-1 pl-1 pr-3 transition-colors hover:bg-paper">
+              {who}
+              <Icon name="chevron" size={13} className="ml-1 text-graphite" />
+            </button>
+          )}
         >
-          <DigitalGrid outputs={status.digital.outputs} slug={status.slug} waiting={printing && printNeeded} version={status.digital.version} />
-        </Section>
+          {status.providers.map((p) => (
+            <button key={p.id} type="button" disabled={!p.ready} onClick={() => onProvider(p.id)} className={`${menuRow} disabled:pointer-events-none`}>
+              <span className={p.ready ? "" : "opacity-40 grayscale"}><ProviderMark id={p.id} size={30} /></span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className={`block font-medium ${p.ready ? "" : "text-graphite"}`}>{p.label}</span>
+                <span className="block text-[12px] text-graphite">{p.note}</span>
+              </span>
+              {p.id === status.provider && <Icon name="check" />}
+            </button>
+          ))}
+        </Menu>
+      ) : (
+        <div className="flex items-center gap-3 py-1 pl-1" title={status.providerLocked && !demo ? "Kitin görselleri bu sağlayıcıyla üretildi; kit boyunca aynı kalır." : undefined}>
+          {who}
+        </div>
       )}
+      <span className="hidden h-8 w-px shrink-0 bg-line sm:block" />
 
-      {!pending.length && status.brandbook.ready && (
-        <Section
-          title="Marka kılavuzu"
-          hint={
-            printing && bookNeeded
-              ? "Hazırlanıyor… (yerel, kredi harcamaz)"
-              : "Logo, renkler, tipografi, maskot, ikon ve uygulamalar tek PDF'te; kit doldukça kendini günceller."
-          }
-        >
-          <Brandbook book={status.brandbook} slug={status.slug} waiting={printing && bookNeeded} />
-        </Section>
+      {running ? (
+        <div className="min-w-0 flex-1 basis-full px-1 pb-1 sm:basis-auto sm:px-0 sm:pb-0 sm:pr-3" role="status">
+          <div className="flex items-baseline justify-between gap-3 text-[14px]">
+            <span className="truncate font-medium">{active.length ? active.slice(0, 2).join(", ") + (active.length > 2 ? ` ve ${active.length - 2} görsel daha` : "") : "Başlıyor…"}</span>
+            <span className="shrink-0 tabular-nums text-[13px] text-graphite">{ready} / {status.jobs.length}</span>
+          </div>
+          <span className="mt-2 block h-1 overflow-hidden rounded-full bg-line">
+            <motion.span className="block h-full rounded-full bg-signal" initial={false} animate={{ width: `${(ready / Math.max(1, status.jobs.length)) * 100}%` }} transition={pop} />
+          </span>
+        </div>
+      ) : (
+        <>
+          <p className="min-w-0 flex-1 leading-tight max-sm:order-2 max-sm:basis-1/2 max-sm:pl-1.5">
+            <span className="block truncate text-[14px] font-medium">
+              {estimate === "loading" ? "Fiyat hesaplanıyor…" : total === undefined ? "Fiyat alınamadı" : ids.length ? kinds(ids) : status.pending.length ? "Seçimini bekliyor" : "Üretilecek bir şey yok"}
+            </span>
+            <span className="block truncate text-[12.5px] text-graphite">
+              {ids.length ? (demo ? "Demo modunda ücretsiz" : status.unit.label === "USD" ? "Tahmini liste fiyatı" : "Onaylamadan harcanmaz") : total === undefined ? "" : status.pending.length ? "Fiyatı seçimden sonra görürsün" : "Bütün görseller güncel"}
+            </span>
+          </p>
+          {total !== undefined && ids.length > 0 && !demo && <span className="shrink-0 text-[17px] font-medium tabular-nums tracking-[-0.02em] max-sm:order-1 max-sm:ml-auto max-sm:pr-2">{money(total, status.unit)}</span>}
+          {(estimate === "loading" || ids.length > 0) && (
+            <Button look="primary" className="mr-1 !h-10 !px-6 max-sm:order-3" disabled={busy || !ids.length} onClick={onRun}>
+              {label}
+            </Button>
+          )}
+        </>
       )}
-
-      <ConfirmDialog pending={confirm} demo={demo} provider={status.providerLabel} unit={status.unit} busy={busy} onConfirm={() => confirm && start(confirm)} onCancel={cancel} />
     </div>
   );
 }
@@ -470,111 +507,62 @@ function PrintCard({
   const [view, setView] = useState<"mockup" | "design">();
   const shown = view ?? (fresh ? "mockup" : "design");
   const design = file.pngs[0] ?? file.svgs[0];
-  const label = (f: string, ext: string) => (file.svgs.length > 1 ? `${ext} ${f.split("-").pop()!.replace(/\.\w+$/, "")} ↓` : `${ext} ↓`);
-  const mockupState =
-    record?.status === "submitted"
-      ? "Mockup üretiliyor…"
+  const part = (f: string, ext: string) => (file.svgs.length > 1 ? `${ext}, ${f.split("-").pop()!.replace(/\.\w+$/, "")}` : ext);
+  const downloads = [
+    ...(photo ? [{ f: photo, label: "Mockup" }] : []),
+    ...(file.pdf ? [{ f: file.pdf, label: "Baskı PDF" }] : []),
+    ...file.svgs.map((f) => ({ f, label: part(f, "SVG") })),
+    ...file.pngs.map((f) => ({ f, label: part(f, "PNG") })),
+  ];
+  const state =
+    record?.status === "submitted" && running
+      ? "Üretiliyor"
       : record?.status === "failed"
-        ? "Mockup üretilemedi"
+        ? "Üretilemedi"
         : photo && !fresh
-          ? "Mockup eski: tasarım değişti"
-          : !photo
-            ? running
-              ? "Mockup sırada"
-              : "Mockup henüz üretilmedi"
-            : undefined;
+          ? "Tasarım değişti"
+          : undefined;
 
   return (
-    <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="relative aspect-square">
-        <AnimatePresence mode="wait" initial={false}>
-          {waiting ? (
-            <motion.span key="wait" exit={{ opacity: 0 }} className="shimmer absolute inset-0 grid place-items-center text-sm text-graphite">
-              Hazırlanıyor…
-            </motion.span>
-          ) : shown === "mockup" && photo ? (
-            <motion.img
-              key={`m${record!.updatedAt}`}
-              src={`${url(photo)}?v=${encodeURIComponent(record!.updatedAt)}`}
-              alt={`${file.name} mockup`}
-              initial={{ opacity: 0, scale: 1.04 }}
-              animate={{ opacity: fresh ? 1 : 0.45, scale: 1, filter: fresh ? "grayscale(0)" : "grayscale(1)" }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          ) : (
-            <motion.div
-              key="design"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 grid place-items-center bg-[repeating-conic-gradient(#efebe3_0_25%,#f8f6f1_0_50%)] bg-[length:16px_16px] p-6"
-            >
-              {design && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`${url(design)}?v=${encodeURIComponent(file.size + file.pdf)}`} alt={file.name} className="h-full w-full object-contain drop-shadow-[0_8px_14px_rgb(17_17_17/0.25)]" />
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        {!waiting && (
-          <div className="absolute left-3 top-3 flex rounded-full bg-white/90 p-0.5 text-xs font-semibold shadow-sm backdrop-blur">
+    <motion.div variants={itemVariants} className="group">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-paper">
+        {waiting ? (
+          <span className="shimmer absolute inset-0 grid place-items-center text-[13px] text-graphite">Hazırlanıyor…</span>
+        ) : shown === "mockup" && photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`${url(photo)}?v=${encodeURIComponent(record!.updatedAt)}`} alt={`${file.name} mockup'ı`} loading="lazy" className={`absolute inset-0 h-full w-full object-cover ${fresh ? "" : "opacity-50 grayscale"}`} />
+        ) : (
+          design && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`${url(design)}?v=${encodeURIComponent(file.size + file.pdf)}`} alt={`${file.name} tasarımı`} loading="lazy" className="absolute inset-0 h-full w-full object-contain p-8 drop-shadow-[0_6px_14px_rgb(0_0_0/0.16)]" />
+          )
+        )}
+        <span className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-black/[0.07]" />
+        {state && <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-medium shadow-sm">{state}</span>}
+        {!waiting && photo && (
+          <div className="absolute bottom-2.5 left-2.5 flex rounded-full bg-white/95 p-0.5 text-[12px] font-medium opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
             {(["mockup", "design"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setView(v)}
-                disabled={v === "mockup" && !photo}
-                className={`relative rounded-full px-2.5 py-1 transition disabled:opacity-40 ${shown === v ? "text-paper" : "text-ink"}`}
-              >
-                {shown === v && <motion.span layoutId={`pv-${file.id}`} className="absolute inset-0 rounded-full bg-ink" transition={pop} />}
-                <span className="relative">{v === "mockup" ? "Mockup" : "Tasarım"}</span>
+              <button key={v} type="button" aria-pressed={shown === v} onClick={() => setView(v)} className={`rounded-full px-2.5 py-1 ${shown === v ? "bg-ink text-paper" : "text-graphite hover:text-ink"}`}>
+                {v === "mockup" ? "Mockup" : "Tasarım"}
               </button>
             ))}
           </div>
         )}
-        {!waiting && shown === "mockup" && mockupState && photo && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs">{mockupState}</span>
-        )}
       </div>
-      <div className="px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-semibold">{file.name}</p>
-          {mockup && photo && (
-            <button
-              type="button"
-              title="Mockup'ı yeniden üret"
-              disabled={running || busy}
-              onClick={() => onRegenerate(mockup)}
-              className="shrink-0 rounded-full px-2.5 py-1 text-sm text-graphite hover:bg-paper disabled:opacity-30"
-            >
-              ↻
-            </button>
-          )}
+      <div className="mt-2 flex items-center gap-1">
+        <div className="min-w-0 flex-1 leading-snug">
+          <p className="truncate text-[14px] font-medium">{file.name}</p>
+          <p className="truncate text-[12.5px] text-graphite" title={file.size}>{file.size.split(" · ")[0] || "Ölçü hazırlanıyor"}</p>
         </div>
-        <p className="truncate text-xs text-graphite">{file.size || "—"}</p>
-        {!photo && !waiting && mockupState && <p className="truncate text-xs text-graphite/70">{mockupState}</p>}
-        {!waiting && file.pdf && (
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline">
-            <a href={url(file.pdf)} download>
-              PDF ↓
-            </a>
-            {file.svgs.map((f) => (
-              <a key={f} href={url(f)} download>
-                {label(f, "SVG")}
+        {mockup && !waiting && <IconButton icon={photo ? "refresh" : "plus"} label={photo ? "Mockup'ı yeniden üret" : "Mockup üret"} disabled={running || busy} onClick={() => onRegenerate(mockup)} />}
+        {!waiting && downloads.length > 0 && (
+          <Menu align="right" className="w-44" trigger={(open, toggle) => <IconButton icon="download" label="Dosyaları indir" aria-expanded={open} onClick={toggle} />}>
+            {downloads.map((d) => (
+              <a key={d.f} href={url(d.f)} download className={menuRow}>
+                {d.label}
               </a>
             ))}
-            {file.pngs.map((f) => (
-              <a key={f} href={url(f)} download>
-                {label(f, "PNG")}
-              </a>
-            ))}
-            {photo && (
-              <a href={url(photo)} download>
-                Mockup ↓
-              </a>
-            )}
-          </div>
+          </Menu>
         )}
       </div>
     </motion.div>
@@ -612,7 +600,7 @@ function Brandbook({ book, slug, waiting }: { book: Status["brandbook"]; slug: s
               key={p}
               type="button"
               onClick={() => setOpen(i)}
-              className={`overflow-hidden rounded-lg border bg-white transition ${i === shown ? "border-ink ring-2 ring-signal" : "border-line hover:border-graphite"}`}
+              className={`overflow-hidden rounded-lg border bg-white transition ${i === shown ? "border-ink ring-1 ring-ink" : "border-line hover:border-graphite"}`}
               aria-label={`Sayfa ${i + 1}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -622,12 +610,8 @@ function Brandbook({ book, slug, waiting }: { book: Status["brandbook"]; slug: s
         </div>
         {book.pdf && (
           <div className="mt-auto flex flex-wrap gap-3">
-            <a href={url(book.pdf)} download className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper">
-              PDF&apos;i indir ↓
-            </a>
-            <a href={url(book.pdf)} target="_blank" rel="noreferrer" className="rounded-full px-5 py-3 text-sm font-semibold ring-1 ring-line hover:bg-white">
-              Yeni sekmede aç
-            </a>
+            <ButtonLink look="primary" icon="download" href={url(book.pdf)} download>PDF&apos;i indir</ButtonLink>
+            <ButtonLink icon="open" href={url(book.pdf)} target="_blank" rel="noreferrer">Yeni sekmede aç</ButtonLink>
           </div>
         )}
       </div>
@@ -639,36 +623,27 @@ const VARIANT_LABEL: Record<string, string> = {
   "": "Ana",
   "-transparent": "Şeffaf",
   "-mono": "Tek renk",
-  "-reverse": "Ters (koyu zemin)",
+  "-reverse": "Koyu zemin",
 };
 const variantLabel = (f: string) => VARIANT_LABEL[f.split("/").pop()!.replace(/^(logo|mascot)|\.svg$/g, "")] ?? f.split("/").pop();
 
-/** The palette-exact variants of an approved mark, on a checkerboard so transparency shows. */
-function MarkSet({ title, files, slug, version, note = "palete birebir SVG" }: { title: string; files: string[]; slug: string; version?: string; note?: string }) {
-  if (!files.length) return null;
+/** The variants of an approved mark; transparent ones sit on a checkerboard. */
+function MarkSet({ title, files, slug, version }: { title: string; files: string[]; slug: string; version?: string }) {
   return (
-    <div className="mb-8">
-      <p className="mb-3 text-xs font-mono uppercase tracking-[0.06em] text-graphite">{title} · {note}</p>
-      <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {files.map((f) => (
-          <motion.figure
-            key={f}
-            variants={itemVariants}
-            whileHover={{ y: -4 }}
-            className="overflow-hidden rounded-2xl border border-line bg-[repeating-conic-gradient(#e9e5dc_0_25%,#fff_0_50%)] bg-[length:20px_20px]"
-          >
+    <StaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4">
+      {files.map((f) => (
+        <motion.figure key={f} variants={itemVariants}>
+          <div className={`grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl p-5 ring-1 ring-inset ring-black/[0.07] ${/-(transparent|mono)\./.test(f) ? "checker" : "bg-white"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="aspect-square w-full object-contain" />
-            <figcaption className="flex items-center justify-between bg-white px-3 py-2 text-xs">
-              <span>{variantLabel(f)}</span>
-              <a href={`/api/kits/${slug}/files/${f}`} download className="font-semibold text-graphite underline-offset-4 hover:text-ink hover:underline">
-                SVG ↓
-              </a>
-            </figcaption>
-          </motion.figure>
-        ))}
-      </StaggerGrid>
-    </div>
+            <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="max-h-full max-w-full rounded-md object-contain" />
+          </div>
+          <figcaption className="mt-2 flex items-center justify-between text-[14px] font-medium">
+            {variantLabel(f)}
+            <ButtonLink look="ghost" size="sm" icon="download" href={`/api/kits/${slug}/files/${f}`} download>SVG</ButtonLink>
+          </figcaption>
+        </motion.figure>
+      ))}
+    </StaggerGrid>
   );
 }
 
@@ -677,6 +652,7 @@ export function ConfirmDialog({
   pending,
   demo,
   provider,
+  providerLabel,
   unit,
   busy,
   onConfirm,
@@ -685,12 +661,12 @@ export function ConfirmDialog({
   pending?: Pending;
   demo: boolean;
   provider: string;
+  providerLabel: string;
   unit: Status["unit"];
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const spend = unit.label === "USD" ? `${provider} hesabından ödenecek (liste fiyatı; kesin tutar ${provider} panelinde)` : `${provider} kredisi harcanacak`;
   useEffect(() => {
     if (!pending) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
@@ -707,43 +683,31 @@ export function ConfirmDialog({
             role="dialog"
             aria-modal="true"
             aria-label={pending.label}
-            initial={{ opacity: 0, scale: 0.85, y: 30 }}
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            transition={pop}
-            className="relative w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl"
+            exit={{ opacity: 0, scale: 0.98, y: 8 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="relative w-full max-w-[420px] rounded-3xl bg-white p-6 shadow-2xl"
           >
-            <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-graphite">Onay</p>
-            <p className="mt-2 font-display text-3xl font-medium tracking-[-0.03em]">{pending.label}</p>
-            <div className="mt-5 flex items-baseline gap-2 rounded-2xl bg-paper px-5 py-4">
-              {demo ? (
-                <span className="text-sm">Demo modu: kredi harcanmaz, yer tutucu görseller üretilir.</span>
-              ) : pending.credits !== undefined ? (
-                <>
-                  <span className="font-display text-4xl font-medium tracking-[-0.03em]">{money(pending.credits, unit)}</span>
-                  <span className="text-sm text-graphite">
-                    {spend}
-                    {pending.jobs ? ` · ${pending.jobs} iş` : ""}
-                  </span>
-                </>
-              ) : (
-                <span className="text-sm">{spend}.</span>
-              )}
+            <p className="font-display text-[22px] font-medium leading-snug tracking-[-0.03em]">{pending.label}</p>
+            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-paper p-3 pr-4 ring-1 ring-inset ring-line">
+              <ProviderMark id={provider} size={36} />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block text-[14px] font-medium">{providerLabel}</span>
+                <span className="block text-[12.5px] text-graphite">{pending.jobs ? `${pending.jobs} görsel` : "Görsel üretimi"}</span>
+              </span>
+              <span className="text-[17px] font-medium tabular-nums tracking-[-0.02em]">{demo ? "Ücretsiz" : pending.credits !== undefined ? money(pending.credits, unit) : ""}</span>
             </div>
+            <p className="mt-3 text-[13px] leading-relaxed text-graphite">
+              {demo
+                ? "Demo modu yer tutucu görseller üretir."
+                : unit.label === "USD"
+                  ? `Tutar ${providerLabel} hesabından düşer. Bu bir liste fiyatı tahmini; kesin tutarı ${providerLabel} panelinde görürsün.`
+                  : `Kredi ${providerLabel} hesabından düşer.`}
+            </p>
             <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={onCancel} className="rounded-full px-5 py-2.5 font-medium text-graphite hover:bg-paper">
-                Vazgeç
-              </button>
-              <motion.button
-                type="button"
-                autoFocus
-                whileTap={{ scale: 0.95 }}
-                onClick={onConfirm}
-                disabled={busy}
-                className="rounded-full bg-signal px-6 py-2.5 font-semibold text-ink disabled:opacity-40"
-              >
-                Onayla ve üret
-              </motion.button>
+              <Button look="ghost" onClick={onCancel}>Vazgeç</Button>
+              <Button look="primary" autoFocus disabled={busy} onClick={onConfirm}>Onayla ve üret</Button>
             </div>
           </motion.div>
         </motion.div>
@@ -756,9 +720,9 @@ export function ConfirmDialog({
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-2xl font-medium tracking-[-0.03em]">{title}</h2>
-        {hint && <p className="text-sm text-graphite">{hint}</p>}
+      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-[17px] font-medium tracking-[-0.02em]">{title}</h2>
+        {hint && <p className="text-[13.5px] text-graphite">{hint}</p>}
       </div>
       {children}
     </section>
@@ -779,6 +743,7 @@ function Tile({
   running,
   busy,
   approved,
+  vector,
   onApprove,
   onRegenerate,
 }: {
@@ -787,6 +752,8 @@ function Tile({
   running: boolean;
   busy: boolean;
   approved?: boolean;
+  /** SVG copy of the image, when there is one. */
+  vector?: string;
   onApprove?: () => void;
   onRegenerate: (v: JobView) => void;
 }) {
@@ -796,11 +763,11 @@ function Tile({
   const waiting = !hasImage && running && !failed;
   const canPick = !!onApprove && !!hasImage && upToDate && !approved && !running && !busy;
   const state = inFlight
-    ? "Üretiliyor…"
+    ? "Üretiliyor"
     : failed
       ? "Hata"
       : hasImage && !upToDate
-        ? "Eski: girdiler değişti"
+        ? "Özet değişti"
         : hasImage
           ? undefined
           : running
@@ -808,92 +775,58 @@ function Tile({
             : "Henüz üretilmedi";
 
   return (
-    <motion.div variants={itemVariants} className="relative">
-      <motion.div
-        whileHover={canPick ? { y: -4 } : undefined}
-        className={`overflow-hidden rounded-2xl border bg-white transition-[border-color,box-shadow] ${
-          approved ? "border-ink shadow-[0_0_0_3px_var(--signal),0_18px_40px_-18px_rgb(17_17_17/0.45)]" : "border-line"
-        }`}
+    <motion.div variants={itemVariants}>
+      <button
+        type="button"
+        disabled={!canPick}
+        onClick={onApprove}
+        className={`relative block aspect-square w-full overflow-hidden rounded-2xl bg-paper transition-shadow disabled:cursor-default ${approved ? "shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--ink)]" : canPick ? "hover:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--stock)]" : ""}`}
+        aria-label={canPick ? `${jobLabel(job.id)} seç` : jobLabel(job.id)}
       >
-        <button
-          type="button"
-          disabled={!canPick}
-          onClick={onApprove}
-          className="relative block aspect-square w-full bg-paper disabled:cursor-default"
-          aria-label={canPick ? `${jobLabel(job.id)} seç` : jobLabel(job.id)}
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            {hasImage ? (
-              <motion.img
-                key={record!.updatedAt}
-                src={`/api/kits/${slug}/files/${record!.file}?v=${encodeURIComponent(record!.updatedAt)}`}
-                alt={jobLabel(job.id)}
-                initial={{ opacity: 0, scale: 1.06, filter: "blur(10px) grayscale(0)" }}
-                animate={{ opacity: upToDate ? 1 : 0.4, scale: 1, filter: upToDate ? "blur(0px) grayscale(0)" : "blur(0px) grayscale(1)" }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-            ) : (
-              <motion.span
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className={`absolute inset-0 grid place-items-center text-sm text-graphite ${waiting ? "shimmer" : ""}`}
-              >
-                {state}
-              </motion.span>
+        <AnimatePresence mode="wait" initial={false}>
+          {hasImage ? (
+            <motion.img
+              key={record!.updatedAt}
+              src={`/api/kits/${slug}/files/${record!.file}?v=${encodeURIComponent(record!.updatedAt)}`}
+              alt={jobLabel(job.id)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: upToDate ? 1 : 0.45 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.4 }}
+              className={`absolute inset-0 h-full w-full object-cover ${upToDate ? "" : "grayscale"}`}
+            />
+          ) : (
+            <motion.span key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`absolute inset-0 grid place-items-center text-[13px] text-graphite ${waiting ? "shimmer" : ""}`}>
+              {state}
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <span className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-black/[0.07]" />
+        {hasImage && (state || approved) && (
+          <span className={`absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium shadow-sm ${state ? "bg-white/95" : "bg-ink text-paper"}`}>
+            {state ?? (
+              <>
+                <Icon name="check" size={12} /> Seçildi
+              </>
             )}
-          </AnimatePresence>
-          {hasImage && state && <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs">{state}</span>}
-        </button>
-        <div className="flex items-center justify-between gap-2 px-4 py-3">
-          <span className="truncate text-sm font-semibold">{jobLabel(job.id)}</span>
-          <div className="flex shrink-0 gap-1">
-            {hasImage && job.phase === "kit" && (
-              <a
-                href={`/api/kits/${slug}/files/${record!.file}`}
-                download
-                title="İndir"
-                className="rounded-full px-2.5 py-1 text-sm text-graphite hover:bg-paper"
-              >
-                ↓
-              </a>
-            )}
-            {hasImage && (
-              <button
-                type="button"
-                title="Yeniden üret"
-                disabled={running || busy}
-                onClick={() => onRegenerate({ job, record, upToDate })}
-                className="rounded-full px-2.5 py-1 text-sm text-graphite hover:bg-paper disabled:opacity-30"
-              >
-                ↻
-              </button>
-            )}
-            {canPick && (
-              <button type="button" onClick={onApprove} className="rounded-full bg-ink px-3 py-1 text-sm font-semibold text-paper">
-                Seç
-              </button>
-            )}
-          </div>
-        </div>
-        {failed && <p className="border-t border-line px-4 py-2 text-xs text-graphite">{record!.error}</p>}
-      </motion.div>
-      <AnimatePresence>
-        {approved && (
-          <motion.span
-            initial={{ scale: 0, rotate: -60 }}
-            animate={{ scale: 1, rotate: 0 }}
-            exit={{ scale: 0, rotate: 60 }}
-            transition={pop}
-            className="pointer-events-none absolute -right-2 -top-2 z-10 grid h-9 min-w-9 place-items-center rounded-full bg-signal px-2 text-sm font-bold text-ink shadow-md ring-4 ring-paper"
-          >
-            ✓
-          </motion.span>
+          </span>
         )}
-      </AnimatePresence>
+      </button>
+      <div className="mt-2 flex h-8 items-center gap-1">
+        <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{jobLabel(job.id)}</span>
+        {(hasImage || job.phase === "kit" || failed) && (
+          <IconButton icon={hasImage || failed ? "refresh" : "plus"} label={hasImage || failed ? "Yeniden üret" : "Üret"} disabled={running || busy} onClick={() => onRegenerate({ job, record, upToDate })} />
+        )}
+        {hasImage && job.phase === "kit" && !vector && <ButtonLink look="ghost" size="sm" icon="download" href={`/api/kits/${slug}/files/${record!.file}`} download>PNG</ButtonLink>}
+        {hasImage && vector && (
+          <Menu align="right" className="w-32" trigger={(open, toggle) => <IconButton icon="download" label="Dosyaları indir" aria-expanded={open} onClick={toggle} />}>
+            <a href={`/api/kits/${slug}/files/${record!.file}`} download className={menuRow}>PNG</a>
+            <a href={`/api/kits/${slug}/files/${vector}`} download className={menuRow}>SVG</a>
+          </Menu>
+        )}
+        {canPick && <Button look="primary" size="sm" onClick={onApprove}>Seç</Button>}
+      </div>
+      {failed && <p className="mt-1 text-[12.5px] leading-snug text-graphite">{record!.error}</p>}
     </motion.div>
   );
 }
@@ -905,25 +838,27 @@ export function DigitalGrid({ outputs, slug, waiting, version }: { outputs: KitS
   // Main files first: the vector, the document and the tokens; icons sizes are many, so only the key ones.
   const key = (files: string[]) => files.filter((f) => /\.(pdf|ico|css|json|webmanifest|html)$|og-image\.png|AppIcon-1024|components\.png|\.svg$/.test(f)).slice(0, 6);
   return (
-    <div className={`grid gap-5 md:grid-cols-2 ${waiting ? "opacity-60" : ""}`}>
+    <div className={`grid gap-x-4 gap-y-8 md:grid-cols-2 ${waiting ? "opacity-60" : ""}`}>
       {outputs.map((o) => (
-        <div key={o.id} className="flex flex-col rounded-2xl border border-line bg-white p-5">
-          <div className="checker flex h-48 items-center justify-center gap-3 overflow-hidden rounded-2xl p-3">
+        <div key={o.id}>
+          <div className="flex h-56 items-center justify-center gap-4 overflow-hidden rounded-2xl bg-paper p-6 ring-1 ring-inset ring-black/[0.07]">
             {o.previews.slice(0, 3).map((p) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={p} src={`${file(p)}?v=${version ?? ""}`} alt={o.name} className="max-h-full min-w-0 rounded-md object-contain shadow-md" style={{ maxWidth: `${100 / Math.min(3, o.previews.length)}%` }} />
+              <img key={p} src={`${file(p)}?v=${version ?? ""}`} alt={o.name} className="max-h-full min-w-0 rounded-md object-contain shadow-[0_6px_18px_-6px_rgb(0_0_0/0.3)]" style={{ maxWidth: `${100 / Math.min(3, o.previews.length)}%` }} />
             ))}
           </div>
-          <p className="mt-4 font-display text-xl font-medium tracking-[-0.03em]">{o.name}</p>
-          <p className="text-sm text-graphite">
-            {o.size} · {o.files.length} dosya
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {key(o.files).map((f) => (
-              <a key={f} href={file(f)} download className="rounded-full bg-paper px-3 py-1.5 text-xs font-semibold ring-1 ring-line hover:bg-white">
-                {f.split("/").pop()} ↓
-              </a>
-            ))}
+          <div className="mt-2 flex items-center gap-3">
+            <div className="min-w-0 flex-1 leading-snug">
+              <p className="truncate text-[14px] font-medium">{o.name}</p>
+              <p className="truncate text-[12.5px] text-graphite">{o.size}, {o.files.length} dosya</p>
+            </div>
+            <Menu align="right" className="w-56" trigger={(open, toggle) => <Button size="sm" icon="download" aria-expanded={open} onClick={toggle}>İndir</Button>}>
+              {key(o.files).map((f) => (
+                <a key={f} href={file(f)} download className={`${menuRow} truncate`}>
+                  {f.split("/").pop()}
+                </a>
+              ))}
+            </Menu>
           </div>
         </div>
       ))}

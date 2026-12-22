@@ -156,9 +156,8 @@ function Hero({ t }: { t: Copy }) {
   );
 }
 
-const CardHead = ({ eyebrow, title }: { eyebrow: string; title: string }) => (
+const CardHead = ({ title }: { title: string }) => (
   <div className="px-3.5 pt-3 pb-3">
-    <p className="text-[11px] text-ink/60">{eyebrow}</p>
     <p className="text-[14px] font-medium tracking-[-0.01em]">{title}</p>
   </div>
 );
@@ -191,7 +190,7 @@ function AskCard({ t }: { t: Copy }) {
   const c = t.cards.ask;
   return (
     <div className={`${css.glass} rounded-[20px] p-1.5`}>
-      <CardHead eyebrow={c.eyebrow} title={c.title} />
+      <CardHead title={c.title} />
       <div className="relative space-y-1.5">
         <div className="rounded-[13px] bg-white px-4 py-3.5">
           <p className="text-[11px] text-graphite">{c.you}</p>
@@ -215,7 +214,7 @@ function ShotsCard({ t }: { t: Copy }) {
   const c = t.cards.shots;
   return (
     <div className={`${css.glass} w-[300px] rounded-[18px] p-1.5`}>
-      <CardHead eyebrow={c.eyebrow} title={c.title} />
+      <CardHead title={c.title} />
       <ul className={`${css.pane} rounded-[13px] px-3 py-1`}>
         {["tote-bag", "coffee-cup", "apron"].map((f, i) => (
           <li key={f} className="flex items-center gap-3 py-2">
@@ -285,7 +284,6 @@ function Kit({ t }: { t: Copy }) {
     <section className={`${WRAP} pt-32 md:pt-40`}>
       <Rise className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className={`${LABEL} mb-4`}>{k.eyebrow}</p>
           <TwoLine a={k.a} b={k.b} />
         </div>
         <p className="max-w-[25rem] text-[14.5px] leading-relaxed">{k.side}</p>
@@ -437,7 +435,6 @@ function Gallery({ t }: { t: Copy }) {
     <section id="examples" className={`${WRAP} scroll-mt-10 pt-32 md:pt-40`}>
       <Rise className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className={`${LABEL} mb-4`}>{t.gallery.eyebrow}</p>
           <TwoLine a={t.gallery.a} b={t.gallery.b} />
         </div>
         <div className="max-w-[25rem]">
@@ -476,7 +473,6 @@ function Agent({ t }: { t: Copy }) {
     <section className={`${WRAP} pt-32 md:pt-40`}>
       <div className="grid gap-12 md:grid-cols-2 md:gap-2.5">
         <Rise className="flex flex-col">
-          <p className={`${LABEL} mb-4`}>{a.eyebrow}</p>
           <TwoLine a={a.a} b={a.b} />
           <ol className="mt-12 max-w-[27rem] md:mt-auto">
             {a.steps.map(([title, body], i) => (

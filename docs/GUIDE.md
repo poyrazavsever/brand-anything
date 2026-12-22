@@ -77,6 +77,8 @@ Other providers run the same plan over their HTTP APIs. Put your key in the envi
 | fal | `FAL_KEY` | `fal-ai/recraft/v4.1/text-to-vector`, `openai/gpt-image-2` (+ `/edit`), `bytedance/seedream/v5/pro` (text-to-image / edit) |
 | Replicate | `REPLICATE_API_TOKEN` | `recraft-ai/recraft-v4.1-svg`, `openai/gpt-image-2`, `bytedance/seedream-5-pro` |
 
+In the studio, `BRAND_PROVIDER` is only the starting choice: the provider menu on the generate step switches a new kit to any provider whose key is set. Once a kit has its first image, it stays with that provider.
+
 fal and Replicate estimates are list prices in USD (≈), not a quote: the exact charge is on your provider's dashboard. Approved logos and earlier outputs are sent to them as images (data URIs).
 
 ## Generation: candidates → approval → kit
