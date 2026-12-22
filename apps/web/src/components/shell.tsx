@@ -79,14 +79,24 @@ export const kitHref = (k: KitSummary) => (k.phase === "kit" ? `/kits/${k.slug}`
 const ROW = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[13px] transition-colors";
 export const NavLabel = ({ children }: { children: React.ReactNode }) => <p className="px-2.5 pb-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-white/45">{children}</p>;
 
+/** Slides its content open and shut; shut, it can't be reached by keyboard either. */
+export function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
+    <div inert={!open} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0"}`}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
 /** One line of the sidebar. */
-export function NavItem({ active, muted, disabled, onClick, children }: { active?: boolean; muted?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+export function NavItem({ active, muted, disabled, expanded, onClick, children }: { active?: boolean; /** For a line that opens a group. */ expanded?: boolean; muted?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-current={active ? "true" : undefined}
+      aria-expanded={expanded}
       className={`${ROW} ${active ? "bg-white/[0.12] text-white" : muted ? "text-white/40" : "text-white/80"} enabled:hover:bg-white/[0.08] enabled:hover:text-white`}
     >
       {children}
@@ -131,9 +141,9 @@ export function StudioShell({
 
   return (
     <div className="fixed inset-0 flex bg-shell text-ink">
-      {drawer && <button type="button" aria-label="Menüyü kapat" onClick={() => setDrawer(false)} className="absolute inset-0 z-30 bg-black/50 min-[900px]:hidden" />}
+      <button type="button" aria-label="Menüyü kapat" onClick={() => setDrawer(false)} className={`absolute inset-0 z-30 bg-black/50 transition-[opacity,visibility] duration-300 motion-reduce:transition-none min-[900px]:hidden ${drawer ? "" : "invisible opacity-0"}`} />
       <aside
-        className={`absolute inset-y-0 left-0 z-40 flex w-[248px] shrink-0 flex-col bg-shell transition-[transform,visibility] duration-300 min-[900px]:static min-[900px]:translate-x-0 ${drawer ? "" : "invisible -translate-x-full"} ${hidden ? "min-[900px]:hidden" : "min-[900px]:visible"}`}
+        className={`absolute inset-y-0 left-0 z-40 flex w-[248px] shrink-0 flex-col bg-shell transition-[transform,margin,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none min-[900px]:static min-[900px]:translate-x-0 ${drawer ? "" : "invisible -translate-x-full"} ${hidden ? "min-[900px]:invisible min-[900px]:-ml-[248px]" : "min-[900px]:visible"}`}
       >
         <div className="flex h-14 shrink-0 items-center px-4">
           <Lockup size={24} dark />
@@ -162,7 +172,7 @@ export function StudioShell({
         </div>
       </aside>
 
-      <main className={`relative m-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-white ${hidden ? "" : "min-[900px]:ml-0"}`}>
+      <main className={`relative m-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-white transition-[margin] duration-300 ${hidden ? "" : "min-[900px]:ml-0"}`}>
         <div className="relative flex h-14 shrink-0 items-center gap-2 border-b border-line px-3.5">
           <RoundButton icon="panel" label="Menüyü aç ya da kapat" onClick={toggle} />
           {toolbar}

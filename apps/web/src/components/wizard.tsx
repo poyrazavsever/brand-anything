@@ -33,7 +33,7 @@ import { AxisArt, ProductTypeArt } from "./illustrations";
 import { NoteField, SelectCard, SelectionTray, StaggerGrid, Toast, itemVariants, pop, type TrayItem } from "./motion-kit";
 import { Preview, brandLook } from "./previews";
 import { RefCard } from "./ref-card";
-import { Icon, NavItem, NavLabel, RoundButton, StudioShell, scrollPanel } from "./shell";
+import { Collapse, Icon, NavItem, NavLabel, RoundButton, StudioShell, scrollPanel } from "./shell";
 import { Button } from "./ui";
 
 const STORAGE_KEY = "brand-anything:spec";
@@ -367,13 +367,13 @@ function StepNav({ step, furthest, spec, onJump }: { step: number; furthest: num
         return (
           <div key={sec.id}>
             <div data-toggle>
-              <NavItem onClick={() => setToggled((t) => ({ ...t, [`${sec.id}:${section}`]: !open }))}>
+              <NavItem expanded={open} onClick={() => setToggled((t) => ({ ...t, [`${sec.id}:${section}`]: !open }))}>
                 <Icon name={done ? "check" : "folder"} />
                 <span className="flex-1 truncate">{sec.title}</span>
-                <Icon name="chevron" size={12} className={`transition-transform ${open ? "" : "-rotate-90"}`} />
+                <Icon name="chevron" size={12} className={`transition-transform duration-300 ${open ? "" : "-rotate-90"}`} />
               </NavItem>
             </div>
-            {open && (
+            <Collapse open={open}>
               <div className="pl-[25px]">
                 {steps.map(({ s, i }) => (
                   <NavItem key={s.id} active={i === step} muted={i > furthest} disabled={i > furthest} onClick={() => onJump(i)}>
@@ -381,7 +381,7 @@ function StepNav({ step, furthest, spec, onJump }: { step: number; furthest: num
                   </NavItem>
                 ))}
               </div>
-            )}
+            </Collapse>
           </div>
         );
       })}
