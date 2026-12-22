@@ -196,7 +196,7 @@ const boxes: Outliner = {
 test("print files follow the approved logo, and the kit exports as one zip", () =>
   kit(async (dir) => {
     const p = new Fake();
-    await writeSpec(dir, spec({ applications: ["business-card", "mug", "envelope-dl"] }));
+    await writeSpec(dir, spec({ applications: ["business-card", "mug", "og-image"] }));
     await runKit(dir, p, { download });
     let status = (await kitStatus(dir, "x"))!;
     assert.deepEqual(status.print.printable, ["business-card", "mug"]);
@@ -266,7 +266,7 @@ test("the brand book follows the kit: stale when a mockup lands, re-rendered by 
     const s = (await kitStatus(dir, "x"))!;
     assert.ok(s.jobs.find((j) => j.job.id === "mockup-mug")!.upToDate);
     assert.ok(s.brandbook.upToDate, "re-rendered after the run");
-    assert.equal(s.brandbook.pages.length, 8, "the icon and applications pages joined");
+    assert.equal(s.brandbook.pages.length, 9, "the icon page, the mockup page and the flat artwork page (favicon) joined");
 
     const names = (await exportKit(dir, "pati-kahve")).toString("latin1");
     assert.ok(names.includes("pati-kahve/brandbook/brandbook.pdf"));

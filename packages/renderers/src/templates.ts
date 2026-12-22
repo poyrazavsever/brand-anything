@@ -7,6 +7,7 @@ import { APPLICATIONS, logoSpellsName, type BrandSpec } from "@brand-anything/co
 import { parseColor } from "@brand-anything/vectorize";
 import type { FontRef, Node, Page, PrintDoc } from "./ir";
 import { placeMark, trimMark, type Mark } from "./mark";
+import { MORE_TEMPLATES } from "./more-templates";
 import { wrap, type Outliner } from "./text";
 
 export interface BrandAssets {
@@ -15,6 +16,8 @@ export interface BrandAssets {
   logo: Mark;
   /** The same logo for dark grounds (reverse variant without its background). */
   logoOnDark: Mark;
+  /** The one-color logo (mono variant), if at hand. */
+  logoMono?: Mark;
   /** Approved mascot, transparent, if there is one. */
   mascot?: Mark;
   /** The generated app icon, vectorized (square, with its own ground), if there is one. */
@@ -26,6 +29,8 @@ export interface Ctx {
   o: Outliner;
   logo: Mark;
   logoOnDark: Mark;
+  /** The one-color logo in the given color. */
+  mono: (fill: string) => Mark;
   mascot?: Mark;
   appIcon?: Mark;
   /** The logo already spells the name (wordmark, combination…): don't set it again next to it. */
@@ -54,6 +59,22 @@ export function contrast(a: string, b: string): number {
 /** Ink or paper, whichever reads better on `ground`. */
 export const on = (ctx: Ctx, ground: string) => (contrast(ctx.c.ink, ground) >= contrast(ctx.c.bg, ground) ? ctx.c.ink : ctx.c.bg);
 
+const recolor = (nodes: Node[], fill: string): Node[] =>
+  nodes.map((n) => (n.kind === "group" ? { ...n, children: recolor(n.children, fill) } : n.kind === "image" ? n : { ...n, fill }));
+const fillsOf = (nodes: Node[]): string[] => nodes.flatMap((n) => (n.kind === "group" ? fillsOf(n.children) : n.kind === "image" ? [] : [n.fill]));
+
+/**
+ * The logo version that reads on `ground`: the light or dark one, or, on a
+ * brand color that swallows a part of it (a blue shape on the blue), the
+ * one-color logo.
+ */
+export function markOn(ctx: Ctx, ground: string): Mark {
+  if (ground === ctx.c.bg) return ctx.logo;
+  if (ground === ctx.c.ink) return ctx.logoOnDark;
+  const mark = on(ctx, ground) === ctx.c.ink ? ctx.logo : ctx.logoOnDark;
+  return fillsOf(mark.nodes).every((c) => contrast(c, ground) >= 1.4) ? mark : ctx.mono(on(ctx, ground));
+}
+
 export function text(ctx: Ctx, s: string, o: { font: FontRef; size: number; x: number; y: number; fill: string; anchor?: Anchor; tracking?: number }): Node {
   const w = ctx.o.measure(s, o.font, o.size, o.tracking);
   const x = o.anchor === "middle" ? o.x - w / 2 : o.anchor === "end" ? o.x - w : o.x;
@@ -63,7 +84,7 @@ export function text(ctx: Ctx, s: string, o: { font: FontRef; size: number; x: n
 /** Largest size ≤ max at which the text fits in `width`. */
 export const fit = (ctx: Ctx, s: string, font: FontRef, max: number, width: number) => Math.min(max, (max * width) / Math.max(1e-6, ctx.o.measure(s, font, max)));
 
-const bleedRect = (p: { w: number; h: number; bleed: number }, fill: string, y0 = -p.bleed, y1 = p.h + p.bleed): Node => ({
+export const bleedRect = (p: { w: number; h: number; bleed: number }, fill: string, y0 = -p.bleed, y1 = p.h + p.bleed): Node => ({
   kind: "rect",
   x: -p.bleed,
   y: y0,
@@ -72,9 +93,9 @@ const bleedRect = (p: { w: number; h: number; bleed: number }, fill: string, y0 
   fill,
 });
 
-const size = (id: string) => {
+export const size = (id: string) => {
   const a = APPLICATIONS.find((x) => x.id === id)!;
-  return { w: a.size!.w, h: a.size!.h, bleed: a.bleed ?? 0, name: a.name };
+  return { w: a.size!.w, h: a.size!.h, bleed: a.bleed ?? 0 };
 };
 
 // ── Templates ────────────────────────────────────────────────────────────
@@ -157,7 +178,7 @@ function poster(id: string) {
         nodes.push(text(ctx, line, { font: ctx.body, size: bodySize, x: 20 * u, y, fill: fg }));
       });
     if (ctx.contact.web) nodes.push(text(ctx, ctx.contact.web, { font: ctx.body, size: 6 * u, x: 20 * u, y: h - 16 * u, fill: fg }));
-    if (ctx.mascot) nodes.push(placeMark(contrast(ctx.c.ink, band) >= contrast(ctx.c.bg, band) ? ctx.logo : ctx.logoOnDark, { x: w - 70 * u, y: h - 34 * u, w: 50 * u, h: 22 * u }, { x: "end", y: "end" }).node);
+    if (ctx.mascot) nodes.push(placeMark(markOn(ctx, band), { x: w - 70 * u, y: h - 34 * u, w: 50 * u, h: 22 * u }, { x: "end", y: "end" }).node);
     return [{ name: "page", w, h, bleed, nodes }];
   };
 }
@@ -228,7 +249,6 @@ function showcase(ctx: Ctx): Page[] {
     nodes.push({ kind: "rect", ...t, x: t.x + 1.2, y: t.y + 2.4, fill: shadow, r: R }, { kind: "rect", ...t, fill, r: R });
     return t;
   };
-  const markOn = (fill: string) => (contrast(ink, fill) >= contrast(bg, fill) ? ctx.logo : ctx.logoOnDark);
 
   // Logo, large.
   const a = tile(0, 0, 2, 2, bg);
@@ -238,7 +258,7 @@ function showcase(ctx: Ctx): Page[] {
 
   // Mascot (or the mark) on the primary colour.
   const b = tile(2, 0, 1, 2, primary);
-  nodes.push(placeMark(ctx.mascot ?? markOn(primary), { x: b.x + 6, y: b.y + 10, w: b.w - 12, h: b.h - 20 }).node);
+  nodes.push(placeMark(ctx.mascot ?? markOn(ctx, primary), { x: b.x + 6, y: b.y + 10, w: b.w - 12, h: b.h - 20 }).node);
 
   // Palette chips.
   const c = tile(3, 0, 1, 1, bg);
@@ -288,6 +308,7 @@ export const TEMPLATES: Record<string, (ctx: Ctx) => Page[]> = {
   "tote-bag": toteBag,
   mug,
   "showcase-3d": showcase,
+  ...MORE_TEMPLATES,
 };
 
 /** Application ids that have a print template. */
@@ -306,18 +327,21 @@ export function makeCtx(assets: BrandAssets, o: Outliner): Ctx {
   const { spec } = assets;
   const role = (r: string) => spec.palette.colors.find((c) => c.role === r)?.hex.toUpperCase();
   const ink = role("text") ?? "#111111";
+  const bg = role("background") ?? "#FFFFFF";
   const primary = role("primary") ?? ink;
   const logo = trimMark(assets.logo);
+  const mono = trimMark(assets.logoMono ?? assets.logo);
   const ctx: Ctx = {
     spec,
     o,
     logo,
     logoOnDark: trimMark(assets.logoOnDark),
+    mono: (fill) => (assets.logoMono ? { ...mono, nodes: recolor(mono.nodes, fill) } : contrast(fill, bg) < contrast(fill, ink) ? trimMark(assets.logoOnDark) : logo),
     mascot: assets.mascot && trimMark(assets.mascot),
     appIcon: assets.appIcon,
     // An existing logo says itself whether it spells the name; for generated ones a wide mark counts as a wordmark.
     nameInLogo: spec.existingLogo ? spec.existingLogo.spellsName : logo.w / logo.h > 1.8 || logoSpellsName(spec),
-    c: { bg: role("background") ?? "#FFFFFF", ink, primary, accent: role("accent") ?? primary },
+    c: { bg, ink, primary, accent: role("accent") ?? primary },
     display: { family: spec.typography.display?.family ?? "Inter", weight: spec.typography.display?.weight ?? 700 },
     body: { family: spec.typography.body?.family ?? spec.typography.display?.family ?? "Inter", weight: spec.typography.body?.weight ?? 400 },
     contact: Object.fromEntries(Object.entries(spec.contact).map(([key, v]) => [key, v.trim()])) as BrandSpec["contact"],

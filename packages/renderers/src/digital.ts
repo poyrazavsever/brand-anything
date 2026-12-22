@@ -11,7 +11,7 @@ import { placeMark, type Mark } from "./mark";
 import { pagesToPdf } from "./pdf";
 import { pageToPng } from "./raster";
 import { pageToSvg } from "./svg";
-import { contrast, fit, makeCtx, mix, on, text, type BrandAssets, type Ctx } from "./templates";
+import { contrast, fit, makeCtx, markOn, mix, on, text, type BrandAssets, type Ctx } from "./templates";
 import { wrap, type Outliner } from "./text";
 
 export interface DigitalFile {
@@ -38,15 +38,13 @@ const page = (name: string, w: number, h: number, nodes: Node[]): Page => ({ nam
 const png = (p: Page) => new Uint8Array(pageToPng(p, Math.max(p.w, p.h)));
 const svg = (p: Page) => pageToSvg(p, "px");
 
-/** The logo version that reads on `ground`. */
-const markOn = (ctx: Ctx, ground: string): Mark => (contrast(ctx.c.ink, ground) >= contrast(ctx.c.bg, ground) ? ctx.logo : ctx.logoOnDark);
-
-/** A square mark for icons: the mascot, a squarish logo, or the initials when the logo is a wide wordmark. */
+/** A square mark for icons: the mascot, the logo when it is a symbol or squarish, or the initials when it is a wide wordmark. */
 function iconArt(ctx: Ctx, size: number, opts: { round?: number; pad?: number; transparent?: boolean } = {}): Node[] {
   // The generated app icon is the icon everywhere, full-bleed and square as it was drawn (no clipping here).
   if (ctx.appIcon && !opts.transparent) return [placeMark(ctx.appIcon, { x: 0, y: 0, w: size, h: size }).node];
   const pad = size * (opts.pad ?? 0.16);
-  const squarish = ctx.logo.w / ctx.logo.h < 1.6;
+  // A mark without the name in it still reads small when it is a little wide.
+  const squarish = ctx.logo.w / ctx.logo.h < (ctx.nameInLogo ? 1.6 : 2.2);
   const art = ctx.mascot ?? (squarish ? ctx.logo : undefined);
   // Full-color art sits on the paper color; initials on the primary color.
   const ground = art ? ctx.c.bg : ctx.c.primary;
@@ -209,7 +207,7 @@ function socialPosts(ctx: Ctx): DigitalDoc {
   // 3 · The brand card: the mark (or mascot) large on ink, palette strip below.
   const c: Node[] = [rect({ x: 0, y: 0, w: W, h: H }, ink)];
   c.push(placeMark(ctx.mascot ?? ctx.logoOnDark, { x: M * 1.5, y: M * 1.5, w: W - 3 * M, h: H * 0.58 }).node);
-  const colors = ctx.spec.palette.colors.slice(0, 5);
+  const colors = ctx.spec.palette.colors.filter((k) => k.hex.toUpperCase() !== ink).slice(0, 5); // the ground is the ink itself
   const sw = (W - 2 * M) / Math.max(1, colors.length);
   colors.forEach((k, i) => c.push(rect({ x: M + i * sw, y: H - M - 120, w: sw, h: 120 }, k.hex.toUpperCase())));
   if (ctx.mascot || !ctx.nameInLogo) c.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 72, W - 2 * M), x: M, y: H - M - 170, fill: on(ctx, ink) }));
@@ -247,6 +245,45 @@ function stories(ctx: Ctx): DigitalDoc {
     size: "1080 × 1920 px · 2 şablon",
     previews: pages.map((p) => `${p.name}.png`),
     files: pages.flatMap((p) => [{ path: `${p.name}.png`, data: png(p) }, { path: `${p.name}.svg`, data: svg(p) }]),
+  };
+}
+
+/** An email signature: HTML with live text (tables and inline styles, as mail clients need) and its logo. */
+function emailSignature(ctx: Ctx): DigitalDoc {
+  const [W, H] = [600, 160];
+  const { bg, primary } = ctx.c;
+  const fg = on(ctx, bg);
+  const k = ctx.contact;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const person = k.person || ctx.spec.name;
+  const sub = [k.role, k.person && ctx.spec.name].filter(Boolean).join(" · ");
+  const rest = [k.phone, k.email, k.web].filter(Boolean).join("  ·  ");
+
+  const n: Node[] = [rect({ x: 0, y: 0, w: W, h: H }, bg), placeMark(ctx.logo, { x: 16, y: 30, w: 140, h: 100 }).node, rect({ x: 176, y: 30, w: 3, h: 100 }, primary)];
+  n.push(text(ctx, person, { font: ctx.display, size: fit(ctx, person, ctx.display, 26, 390), x: 198, y: 62, fill: fg }));
+  if (sub) n.push(text(ctx, sub, { font: ctx.body, size: fit(ctx, sub, ctx.body, 16, 390), x: 198, y: 88, fill: fg }));
+  if (rest) n.push(text(ctx, rest, { font: ctx.body, size: fit(ctx, rest, ctx.body, 14, 390), x: 198, y: 120, fill: fg }));
+
+  // The logo at twice its display size, for sharp screens.
+  const k2 = 280 / ctx.logo.w;
+  const lw = 280, lh = Math.max(1, Math.round(ctx.logo.h * k2));
+  const logo = page("logo", lw, lh, [placeMark(ctx.logo, { x: 0, y: 0, w: lw, h: lh }).node]);
+  const link = (href: string, s: string) => `<a href="${esc(href)}" style="color:${fg};text-decoration:none">${esc(s)}</a>`;
+  const line = [k.phone && link(`tel:${k.phone.replace(/[^+\d]/g, "")}`, k.phone), k.email && link(`mailto:${k.email}`, k.email), k.web && link(/^https?:/.test(k.web) ? k.web : `https://${k.web}`, k.web)].filter(Boolean).join(" &nbsp;·&nbsp; ");
+  const font = `'${ctx.body.family}',Arial,sans-serif`;
+  const html = `<!-- logo.png dosyasını bir adrese yükleyip src'yi o adresle değiştir. -->
+<table cellpadding="0" cellspacing="0" border="0" style="font-family:${font};color:${fg}"><tr>
+<td style="padding-right:20px;vertical-align:middle"><img src="logo.png" width="140" height="${Math.round(lh / 2)}" alt="${esc(ctx.spec.name)}" style="display:block;border:0"></td>
+<td style="border-left:3px solid ${primary};padding-left:20px;vertical-align:middle">
+<div style="font-size:18px;font-weight:700;line-height:24px">${esc(person)}</div>
+${sub ? `<div style="font-size:14px;line-height:20px">${esc(sub)}</div>\n` : ""}${line ? `<div style="font-size:13px;line-height:20px;padding-top:6px">${line}</div>\n` : ""}</td></tr></table>
+`;
+  return {
+    id: "email-signature",
+    name: "E-posta imzası",
+    size: "600 × 160 px · HTML",
+    previews: ["email-signature.png"],
+    files: [{ path: "signature.html", data: html }, { path: "logo.png", data: png(logo) }, { path: "email-signature.png", data: png(page("signature", W, H, n)) }],
   };
 }
 
@@ -429,6 +466,7 @@ export const DIGITAL_TEMPLATES: Record<string, (ctx: Ctx) => DigitalDoc> = {
   favicon,
   "app-icon-set": appIconSet,
   "og-image": ogImage,
+  "email-signature": emailSignature,
   "social-post": socialPosts,
   "social-story": stories,
   "slide-deck": slideDeck,

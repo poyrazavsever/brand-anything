@@ -42,7 +42,7 @@ const spec: BrandSpec = {
   idea: "Kedilerin de hoş karşılandığı küçük bir mahalle kahvecisi; sabah erkenden açılır.",
   palette: { colors: palette },
   typography: { display: { family: "Nunito", source: "google:Nunito", weight: 900 }, body: { family: "Nunito Sans", source: "google:Nunito Sans", weight: 400 } },
-  applications: [...PRINTABLE, "envelope-dl"],
+  applications: [...PRINTABLE, "favicon"],
 };
 const symbol = markFromSvg(`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#1B1A17"/><circle cx="50" cy="50" r="10" fill="#FF4B3E"/></svg>`);
 const reverse = markFromSvg(`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#FFF7E8"/><circle cx="50" cy="50" r="10" fill="#FF4B3E"/></svg>`);
@@ -58,7 +58,7 @@ test("every selected application with a template is rendered at its real size", 
   assert.deepEqual(
     docs.map((d) => d.id),
     PRINTABLE,
-    "envelope has no template yet and is skipped",
+    "digital applications are not print files",
   );
   for (const doc of docs) {
     const app = APPLICATIONS.find((a) => a.id === doc.id)!;
@@ -67,7 +67,7 @@ test("every selected application with a template is rendered at its real size", 
       assert.equal(p.h, app.size!.h, `${doc.id} height`);
       assert.ok(p.nodes.length > 0, `${doc.id}/${p.name} draws something`);
       // Ink goes on paper in palette colours only; the showcase board is a screen image with tinted ground and shadows.
-      if (doc.id !== "showcase-3d") for (const c of fills(p.nodes)) assert.ok(palette.some((x) => x.hex === c), `${doc.id}: ${c} is a palette color`);
+      if (doc.id !== "showcase-3d" && p.name !== "dieline") for (const c of fills(p.nodes)) assert.ok(palette.some((x) => x.hex === c), `${doc.id}: ${c} is a palette color`);
     }
   }
   const card = docs.find((d) => d.id === "business-card")!;
@@ -213,6 +213,10 @@ test("the brand book has its sections, sized pages and embedded pictures", () =>
   assert.equal((pdf.toString("latin1").match(/\/Subtype \/Image/g) ?? []).length, 2, "one picture object (+ its alpha mask), shared by both pages");
   assert.match(pdf.toString("latin1"), /\/SMask \d+ 0 R/);
   assert.match(pageToSvg(doc.pages[7]), /<image [^>]*href="data:image\/png;base64,/);
+  const wideArt = pictureFrom(encodePng({ width: 5, height: 1, data: new Uint8Array(20).fill(255) }))!;
+  const many = renderBrandbook({ ...assets, applications: Array.from({ length: 9 }, (_, i) => ({ name: `Tabela ${i}`, picture: wideArt })), contents: [] }, boxes);
+  assert.equal(many.pages.length, 7, "eight flat artworks a page");
+  assert.ok(many.pages[5].nodes.every((n) => n.kind !== "image" || n.fit === "contain"), "flat artwork is never cropped");
   const without = renderBrandbook({ ...assets, applications: [], contents: [] }, boxes);
   assert.equal(without.pages.length, 5, "sections without material are left out");
 });
@@ -264,4 +268,39 @@ test("every digital application renders real files: icons at their sizes, ICO, d
   for (const d of docs) for (const p of d.previews) assert.ok(d.files.some((f) => f.path === p), `${d.id} preview ${p}`);
   const svg = docs.find((d) => d.id === "og-image")!.files.find((f) => f.path === "og-image.svg")!.data as string;
   assert.match(svg, /width="1200px" height="630px"/);
+});
+
+test("every physical application has a print template", () => {
+  assert.deepEqual(APPLICATIONS.filter((a) => a.group !== "digital" && !PRINTABLE.includes(a.id)).map((a) => a.id), []);
+});
+
+test("a logo color that vanishes on the primary ground switches the mark to one color", () => {
+  const logo = markFromSvg(`<svg viewBox="0 0 100 100"><rect width="40" height="100" fill="#FF4B3E"/><rect x="60" width="40" height="100" fill="#1B1A17"/></svg>`);
+  const logoOnDark = markFromSvg(`<svg viewBox="0 0 100 100"><rect width="40" height="100" fill="#FF4B3E"/><rect x="60" width="40" height="100" fill="#FFF7E8"/></svg>`);
+  const logoMono = markFromSvg(`<svg viewBox="0 0 100 100"><rect width="40" height="100" fill="#1B1A17"/><rect x="60" width="40" height="100" fill="#1B1A17"/></svg>`);
+  const [sign] = renderPrintDocs({ ...assets, logo, logoOnDark, logoMono }, boxes, ["storefront"])[0].pages;
+  const mark = sign.nodes.find((n) => n.kind === "group")!;
+  assert.ok(!fills([mark]).includes("#FF4B3E"), "no primary on primary");
+  assert.equal(new Set(fills([mark])).size, 1);
+});
+
+test("the carton: panels add up to the flat size and the guide stays inside the sheet", async () => {
+  const { CARTON } = await import("./index");
+  const [art, guide] = renderPrintDocs(assets, boxes, ["box"])[0].pages;
+  assert.equal(CARTON.glue + 2 * (CARTON.w + CARTON.d), art.w);
+  assert.equal(CARTON.h + 2 * (CARTON.d + CARTON.tuck), art.h);
+  for (const n of guide.nodes) {
+    assert.ok(n.kind === "rect");
+    assert.ok(n.x >= -1e-6 && n.y >= -1e-6 && n.x + n.w <= guide.w + 1e-6 && n.y + n.h <= guide.h + 1e-6, JSON.stringify(n));
+  }
+});
+
+test("the email signature is live text with escaped contact details", async () => {
+  const { DIGITAL_TEMPLATES, makeCtx } = await import("./index");
+  const doc = DIGITAL_TEMPLATES["email-signature"](makeCtx({ ...assets, spec: { ...spec, contact: { ...spec.contact, person: "A & B", phone: "+90 212", web: "pati.com" } } }, boxes));
+  const html = doc.files.find((f) => f.path === "signature.html")!.data as string;
+  assert.match(html, /A &amp; B/);
+  assert.match(html, /href="tel:\+90212"/);
+  assert.match(html, /href="https:\/\/pati.com"/);
+  assert.ok(!html.includes("mailto:"), "an empty field is left out");
 });

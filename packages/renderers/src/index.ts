@@ -10,3 +10,4 @@ export { pagesToPdf, pathOps } from "./pdf";
 export { zip, crc32, type ZipEntry } from "./zip";
 export { normalizeSvg, parseTransform, type NormalizedSvg } from "./normalize";
 export { DIGITAL, DIGITAL_TEMPLATES, designTokens, digitalGaps, icoFromPngs, renderDigitalDocs, type DigitalDoc, type DigitalFile } from "./digital";
+export { CARTON, MORE_TEMPLATES } from "./more-templates";

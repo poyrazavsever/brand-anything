@@ -178,7 +178,7 @@ const PRINT_MANIFEST = "print/manifest.json";
 /** Everything the print files depend on. */
 function printHash(spec: BrandSpec): string {
   const input = {
-    v: 2, // 2: page PNGs
+    v: 3, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog
     name: spec.name,
     idea: spec.idea,
     palette: spec.palette.colors,
@@ -209,7 +209,7 @@ function digitalHash(kitDir: string, spec: BrandSpec): string {
     const p = join(/*turbopackIgnore: true*/ kitDir, f);
     return existsSync(p) ? createHash("sha1").update(readFileSync(p)).digest("hex") : "";
   });
-  const input = [2, spec.name, spec.idea, spec.palette.colors, spec.typography, spec.applications.filter((a) => DIGITAL.includes(a)), spec.contact, spec.approvals, spec.existingLogo, files];
+  const input = [3, spec.name, spec.idea, spec.palette.colors, spec.typography, spec.applications.filter((a) => DIGITAL.includes(a)), spec.contact, spec.approvals, spec.existingLogo, files];
   return createHash("sha1").update(JSON.stringify(input)).digest("hex").slice(0, 16);
 }
 
@@ -432,6 +432,7 @@ async function markAssets(kitDir: string, spec: BrandSpec) {
     spec,
     logo: markFromSvg(await read("logo/approved/logo-transparent.svg")),
     logoOnDark: markFromSvg(stripBackground(await read("logo/approved/logo-reverse.svg"))),
+    logoMono: existsSync(join(kitDir, "logo/approved/logo-mono.svg")) ? markFromSvg(stripBackground(await read("logo/approved/logo-mono.svg"))) : undefined,
     mascot: spec.approvals.mascot && existsSync(join(kitDir, mascotFile)) ? markFromSvg(await read(mascotFile)) : undefined,
     appIcon: existsSync(join(kitDir, ICON_VECTOR)) ? markFromSvg(await read(ICON_VECTOR)) : undefined,
   };
@@ -502,7 +503,7 @@ function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | unde
   const all = [...Object.values(files), ...apps.map((a) => a.file)].filter(present) as string[];
   const hash = createHash("sha1").update(
     JSON.stringify({
-      v: 1,
+      v: 3, // 3: flat artwork shown whole on light tiles
       spec: [spec.name, spec.idea, spec.audience, spec.axes, spec.styleUniverse.ids, spec.palette.colors, spec.typography, spec.applications, spec.approvals],
       files: all.map((f) => [f, createHash("sha1").update(readFileSync(join(/*turbopackIgnore: true*/ kitDir, f))).digest("hex")]),
     }),

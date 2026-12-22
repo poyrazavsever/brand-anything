@@ -56,12 +56,12 @@ Every reference step also takes a free-text note and your own reference links. F
 
 | Foundation | Applications |
 |---|---|
-| Color palette with roles | **Stationery:** business card (85 × 55 mm + 3 mm bleed), letterhead, envelope, notebook, ID badge, stamp, email signature |
+| Color palette with roles | **Stationery:** business card (85 × 55 mm + 3 mm bleed), letterhead, envelope, notebook, ID badge, stamp |
 | Type pair (Google Fonts or your own files) | **Apparel:** t-shirt, sweatshirt, hoodie, cap, apron |
 | SVG logo, lockups, mono and reverse versions | **Merch:** mug, thermos, tote and paper bags, keychain, stickers, pins, pen, phone case, wall clock |
 | Mascot and pose set | **Packaging:** box dieline, label, bottle, coffee cup, pouch, gift tag |
 | App icon set (iOS, Android, favicon) | **Print:** A3/A2 posters, flyer, roll-up, booklet, book cover |
-| UI kit: `tokens.css`, `tokens.json` and a component sheet | **Digital:** favicon set, iOS/Android icon sizes, OG image, social post and story templates, slide deck (PDF) |
+| UI kit: `tokens.css`, `tokens.json` and a component sheet | **Digital:** favicon set, iOS/Android icon sizes, OG image, social post and story templates, slide deck (PDF), email signature (HTML) |
 | Brand book (PDF) | **Signage:** storefront, wayfinding, vehicle wrap |
 
 Every application comes in two forms:
@@ -155,6 +155,18 @@ The main way in is the agent skill, [`skills/brand-anything/SKILL.md`](skills/br
 
 To browse the kit, run `BRAND_KITS_DIR=<project>/brand pnpm dev` in the clone and open `http://localhost:3000/kits/<name>`.
 
+### A finished example
+
+[`examples/somun`](examples/somun) is a made-up neighbourhood bakery: a brief (`brand.json`) and a logo, nothing else. Everything local is built from them without credits:
+
+```bash
+pnpm ba init examples/somun/brand.json     # → kits/somun/
+pnpm ba print kits/somun                   # print and digital files
+pnpm ba brandbook kits/somun               # the brand book
+```
+
+<img alt="Somun's identity board: logo, palette, type and business cards" src="examples/somun/showcase.png" width="720" />
+
 ## Project structure
 
 ```
@@ -182,6 +194,7 @@ docs/PLAN.md              full product & architecture plan (Turkish)
 - [x] **Phase 4 · Presentation:** ~~mockup scenes~~ (printable items are photographed from their own print files), ~~brandbook~~ (A4 PDF: logo and clear space, colours with HEX/RGB/CMYK and contrast, type, mascot, icon, applications), ~~3D showcase grid~~ (a bento board of the identity, rendered locally, then turned into a 3D scene from that board)
 - [x] **Phase 5 · Agents:** ~~a much bigger reference library~~ (84 cards: 36 style worlds, 17 logo types, 15 mascot kinds, 16 icon styles; search and tag filters), ~~more providers~~ (fal and Replicate next to Higgsfield; CLI and skills landed in Phase 2)
 - [x] **Studio UI polish:** ~~kit viewer~~ (`/kits` lists every kit; `/kits/<slug>` presents one: palette with copyable codes, type specimens, logo and mascot sets, app icon sizes, mockup gallery with a lightbox, print files, brand book, zip), ~~motion~~, ~~real reference imagery~~ (83 generated previews, 3 MB of WebP, made with `pnpm ba refs`; a card without one falls back to its code-drawn preview)
+- [x] **Whole catalog:** print files for every physical application (envelope, notebook, ID badge, stamp, apparel, merch, packaging with a carton dieline, roll-up, booklet, book cover, signage) and an HTML email signature; a finished example in [`examples/somun`](examples/somun)
 - [x] **Existing brands and digital:** ~~start from a logo you already have~~ (studio upload, `--logo`, `ba logo`; SVG normalized, PNG traced, palette from its colors), ~~digital deliverables~~ (favicon, icon sizes, OG image, social templates, slide deck, UI kit tokens, all drawn by code)
 
 ## Our own brand

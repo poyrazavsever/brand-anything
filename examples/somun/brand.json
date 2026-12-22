@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "name": "Somun",
+  "idea": "Ekşi mayalı ekmeği her sabah mahallede pişiren küçük bir fırın. Un, su, tuz ve zaman: içinde başka bir şey yok.",
+  "productType": "food-beverage",
+  "audience": "Ekmeğini her gün aynı yerden alan mahalleli; ne yediğini bilmek isteyen 25-55 yaş şehirliler.",
+  "competitors": "",
+  "axes": {
+    "restrainedExpressive": 35,
+    "geometricOrganic": 75,
+    "familiarExperimental": 20,
+    "seriousPlayful": 50,
+    "luxuryAccessible": 75
+  },
+  "styleUniverse": {
+    "ids": [
+      "su-organic-craft",
+      "su-craft-beer"
+    ],
+    "note": ""
+  },
+  "palette": {
+    "pickId": "pal-organic",
+    "colors": [
+      {
+        "name": "Linen",
+        "hex": "#F3EBDD",
+        "role": "background"
+      },
+      {
+        "name": "Bark",
+        "hex": "#3B3024",
+        "role": "text"
+      },
+      {
+        "name": "Terracotta",
+        "hex": "#C46A3A",
+        "role": "primary"
+      },
+      {
+        "name": "Olive",
+        "hex": "#7A8B5A",
+        "role": "accent"
+      }
+    ]
+  },
+  "typography": {
+    "pickId": "tp-fraunces-dmsans",
+    "display": {
+      "family": "Fraunces",
+      "source": "google:Fraunces",
+      "weight": 700
+    },
+    "body": {
+      "family": "DM Sans",
+      "source": "google:DM Sans",
+      "weight": 400
+    }
+  },
+  "logoType": {
+    "ids": [],
+    "note": ""
+  },
+  "existingLogo": {
+    "file": "logo.svg",
+    "spellsName": false
+  },
+  "mascot": {
+    "ids": [
+      "ms-none"
+    ],
+    "note": ""
+  },
+  "appIcon": {
+    "ids": [
+      "ai-flat"
+    ],
+    "note": ""
+  },
+  "applications": [
+    "showcase-3d",
+    "business-card",
+    "stamp",
+    "apron",
+    "tote-bag",
+    "paper-bag",
+    "sticker",
+    "box",
+    "label",
+    "coffee-cup",
+    "poster-a3",
+    "storefront",
+    "favicon",
+    "og-image",
+    "social-post",
+    "social-story",
+    "email-signature",
+    "ui-kit"
+  ],
+  "contact": {
+    "person": "",
+    "role": "",
+    "email": "merhaba@somun.example",
+    "phone": "",
+    "web": "somun.example",
+    "address": ""
+  },
+  "approvals": {}
+}

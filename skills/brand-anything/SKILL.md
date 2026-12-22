@@ -137,7 +137,7 @@ Present the brief in three rounds and wait for the user after each one:
     letterhead, posters, flyer, tee, tote, mug and other merch, signage,
     packaging) get print files and a photographed mockup; `showcase-3d` is a
     bento board of the identity plus one 3D render. Digital items
-    (`group: "Dijital"`: favicon, app icon set, OG image, social post and
+    (`group: "Dijital"`: favicon, app icon set, OG image, email signature, social post and
     story templates, slide deck, UI kit) are drawn locally by code from the
     logo, palette and fonts, for free; keep the ones the product will use.
 14. **Contact** (`contact`), only if the business card, letterhead or posters
@@ -204,8 +204,9 @@ in a way that regenerates the approved candidate, the approval is dropped and
 
 1. `$BA run brand/<slug> --dry-run`: now it prices the app icon and one mockup per physical application.
 2. On a yes, `$BA run brand/<slug>`. The run also renders the print files
-   (`print/*.pdf` and `*.svg`) for the business card, letterhead, posters,
-   flyer, tee, tote and mug when those are selected. That part is local and
+   (`print/*.pdf` and `*.svg`) for every selected physical application, at
+   assumed standard sizes: tell the user to check signage, vehicle, bottle,
+   cup and box sizes with their printer. That part is local and
    free; `$BA print brand/<slug>` redoes it on its own, together with the
    digital files (`digital/<app>/`: favicon.ico + PNGs + manifest, iOS and
    Android icon sizes, OG image, social templates, `sunum.pdf`, `tokens.css`

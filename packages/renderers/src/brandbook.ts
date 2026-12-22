@@ -296,23 +296,34 @@ class Book {
     this.page(no, "Uygulama ikonu", nodes);
   }
 
+  /** Mockups (3:4 photos) fill tall tiles, four a page; flat artwork of any shape is shown whole, eight a page. */
   applications(no: string) {
     const { ctx } = this;
     const per = 4;
     const gap = 7;
     const tw = (W - 2 * M - gap * (per - 1)) / per;
-    const th = tw * (4 / 3);
-    for (let p = 0; p < this.a.applications.length; p += per) {
-      const nodes: Node[] = [];
-      this.a.applications.slice(p, p + per).forEach((app, i) => {
-        const x = M + i * (tw + gap);
-        nodes.push({ kind: "rect", x, y: TOP, w: tw, h: th, r: 3, fill: mix(ctx.c.bg, WHITE, 0.4) });
-        nodes.push({ kind: "image", x, y: TOP, w: tw, h: th, fit: "cover", image: app.picture });
-        nodes.push(this.t(app.name, { font: ctx.display, size: 3.6, x, y: TOP + th + 7, fill: ctx.c.ink }));
-        if (app.detail) nodes.push(this.t(app.detail, { font: ctx.body, size: 2.8, x, y: TOP + th + 12, fill: this.muted }));
-      });
-      this.page(no, p ? "Uygulamalar (devam)" : "Uygulamalar", nodes);
-    }
+    const isPhoto = (p: Picture) => Math.abs(p.width / p.height - 3 / 4) < 0.02;
+    const photos = this.a.applications.filter((a) => isPhoto(a.picture));
+    const flats = this.a.applications.filter((a) => !isPhoto(a.picture));
+    let first = true;
+    const pages = (apps: typeof photos, rows: number, th: number, photo: boolean) => {
+      for (let p = 0; p < apps.length; p += per * rows) {
+        const nodes: Node[] = [];
+        apps.slice(p, p + per * rows).forEach((app, i) => {
+          const x = M + (i % per) * (tw + gap);
+          const y = TOP + Math.floor(i / per) * (th + 21);
+          const pad = photo ? 0 : 5;
+          nodes.push({ kind: "rect", x, y, w: tw, h: th, r: 3, fill: photo ? mix(ctx.c.bg, WHITE, 0.4) : mix(ctx.c.ink, WHITE, 0.92) });
+          nodes.push({ kind: "image", x: x + pad, y: y + pad, w: tw - 2 * pad, h: th - 2 * pad, fit: photo ? "cover" : "contain", image: app.picture });
+          nodes.push(this.t(app.name, { font: ctx.display, size: fit(ctx, app.name, ctx.display, 3.6, tw), x, y: y + th + 7, fill: ctx.c.ink }));
+          if (app.detail) nodes.push(this.t(app.detail, { font: ctx.body, size: fit(ctx, app.detail, ctx.body, 2.8, tw), x, y: y + th + 12, fill: this.muted }));
+        });
+        this.page(no, first ? "Uygulamalar" : "Uygulamalar (devam)", nodes);
+        first = false;
+      }
+    };
+    pages(photos, 1, tw * (4 / 3), true);
+    pages(flats, 2, 50, false);
   }
 
   contents(no: string) {
