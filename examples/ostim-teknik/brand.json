@@ -99,6 +99,26 @@
     "water-bottle",
     "socks",
     "umbrella",
+    "polo",
+    "sweatshirt",
+    "varsity-jacket",
+    "beanie",
+    "scarf",
+    "backpack",
+    "laptop-sleeve",
+    "lanyard",
+    "keychain",
+    "pin",
+    "thermos",
+    "mousepad",
+    "powerbank",
+    "spiral-notebook",
+    "folder",
+    "certificate",
+    "pencil",
+    "flag",
+    "beach-flag",
+    "billboard",
     "favicon",
     "og-image",
     "social-post",
@@ -181,15 +201,127 @@
     ],
     "socks": [
       {
-        "pattern": "repeat",
-        "color": "#891635",
-        "bare": true
+        "pattern": "zigzag",
+        "tone": "soft",
+        "color": "#2B2B2D",
+        "mark": "symbol"
       }
     ],
     "notebook": [
       {
         "pattern": "arcs",
         "color": "#FFFFFF"
+      }
+    ],
+    "polo": [
+      {
+        "color": "#FFFFFF"
+      }
+    ],
+    "sweatshirt": [
+      {
+        "color": "#5D5D5F"
+      }
+    ],
+    "varsity-jacket": [
+      {
+        "color": "#2B2B2D",
+        "mark": "symbol"
+      }
+    ],
+    "beanie": [
+      {
+        "color": "#2B2B2D",
+        "mark": "symbol"
+      }
+    ],
+    "scarf": [
+      {
+        "pattern": "bands",
+        "color": "#891635",
+        "bare": true
+      }
+    ],
+    "backpack": [
+      {
+        "color": "#2B2B2D",
+        "mark": "symbol"
+      }
+    ],
+    "laptop-sleeve": [
+      {
+        "pattern": "waves",
+        "tone": "soft",
+        "color": "#891635",
+        "mark": "symbol"
+      }
+    ],
+    "lanyard": [
+      {
+        "color": "#891635"
+      }
+    ],
+    "keychain": [
+      {
+        "color": "#891635",
+        "mark": "symbol"
+      }
+    ],
+    "pin": [
+      {
+        "color": "#2B2B2D",
+        "mark": "symbol"
+      }
+    ],
+    "thermos": [
+      {
+        "pattern": "zigzag",
+        "tone": "soft",
+        "color": "#2B2B2D"
+      }
+    ],
+    "mousepad": [
+      {
+        "pattern": "arcs",
+        "color": "#FFFFFF"
+      }
+    ],
+    "powerbank": [
+      {
+        "color": "#2B2B2D",
+        "mark": "symbol"
+      }
+    ],
+    "spiral-notebook": [
+      {
+        "pattern": "arcs",
+        "color": "#891635"
+      }
+    ],
+    "folder": [
+      {
+        "color": "#891635"
+      }
+    ],
+    "pencil": [
+      {
+        "color": "#2B2B2D"
+      }
+    ],
+    "flag": [
+      {
+        "color": "#891635"
+      }
+    ],
+    "beach-flag": [
+      {
+        "color": "#891635",
+        "mark": "symbol"
+      }
+    ],
+    "billboard": [
+      {
+        "color": "#891635"
       }
     ]
   }

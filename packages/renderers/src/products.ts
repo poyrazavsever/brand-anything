@@ -5,7 +5,7 @@
  */
 import { FIXED_POSITION, ON_PRODUCT, isPlainDesign, productRole, resolveDesign, type ProductEdit } from "@brand-anything/core";
 import type { Node, Page } from "./ir";
-import { symbolOf, trimMark, type Mark } from "./mark";
+import { placeMark, symbolOf, trimMark, type Mark } from "./mark";
 import { patternGroup } from "./patterns";
 import { TEMPLATES, bleedRect, contrast, markOn, placeLockup, type Ctx } from "./templates";
 
@@ -119,7 +119,8 @@ function patterned(ctx: Ctx, id: string, edit: ProductEdit, pages: Page[]): Page
         : [bleedRect(page, ground), patternGroup(ctx, { ...sheet, x: -bleed, y: -bleed, w: w + 2 * bleed, h: h + 2 * bleed })];
       if (!edit.bare) {
         const boxes = WRAPS.has(id) ? [0.25, 0.75].map((c) => ({ x: w * (c - 0.14), y: h * 0.28, w: w * 0.28, h: h * 0.44 })) : [{ x: w * 0.27, y: h * 0.3, w: w * 0.46, h: h * 0.4 }];
-        nodes.push(...boxes.map((b) => plate(ctx, ground, b)));
+        // Knitted fabric can't hold small lettering: socks get the mark without the name.
+        nodes.push(...boxes.map((b) => (id === "socks" ? patch(ground, [placeMark(markOn(ctx, ground), b).node], b) : plate(ctx, ground, b))));
       }
       return { ...page, nodes };
     }
