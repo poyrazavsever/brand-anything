@@ -29,7 +29,7 @@ export default function Home() {
               <h1 className="mt-5 font-display text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl">
                 Fikrini anlat.
                 <br />
-                <span className="wordmark-fold">Markan hazır.</span>
+                <span className="">Markan hazır.</span>
               </h1>
               <p className="mt-6 max-w-xl text-lg text-stock">
                 {REFERENCES.length} referans arasından seç ya da hazır logonu yükle; logo, palet, tipografi, maskot, uygulama ikonu, baskıya hazır

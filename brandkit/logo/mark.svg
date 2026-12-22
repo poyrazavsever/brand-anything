@@ -1,25 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <title>Brand Anything — Dog-ear Cat</title>
-  <defs>
-    <clipPath id="tile">
-      <rect width="1024" height="1024" rx="232"/>
-    </clipPath>
-  </defs>
-  <g clip-path="url(#tile)">
-    <rect width="1024" height="1024" fill="#F4F1EA"/>
-    <!-- revealed corner -->
-    <path d="M690 0H1024V334Z" fill="#FF5B1F"/>
-    <!-- folded flap -->
-    <path d="M690 0L1024 334C930 318 850 292 790 236C734 184 702 104 690 0Z" fill="#F4F1EA"/>
-    <path d="M690 0C702 104 734 184 790 236C850 292 930 318 1024 334C924 342 836 322 768 262C706 206 684 112 690 0Z" fill="#C9C3B6"/>
-    <!-- cat -->
-    <path d="M118 1024C128 900 150 790 196 700L226 520C230 500 250 494 264 508L404 626C468 596 548 590 616 606L742 466C756 452 778 458 780 478L790 680C856 760 900 880 918 1024Z" fill="#111111"/>
-    <!-- eyes -->
-    <circle cx="452" cy="822" r="104" fill="#F4F1EA"/>
-    <circle cx="690" cy="780" r="104" fill="#F4F1EA"/>
-    <circle cx="492" cy="778" r="48" fill="#111111"/>
-    <circle cx="730" cy="736" r="48" fill="#111111"/>
-    <circle cx="506" cy="762" r="12" fill="#F4F1EA"/>
-    <circle cx="744" cy="720" r="12" fill="#F4F1EA"/>
-  </g>
-</svg>
+<title>Brand Anything</title>
+<defs>
+<clipPath id="ba-t"><rect width="1024" height="1024" rx="236"/></clipPath>
+<clipPath id="ba-c"><path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z"/></clipPath>
+<linearGradient id="ba-bg" x1=".15" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFA76B"/><stop offset="0.45" stop-color="#FF6A2B"/><stop offset="1" stop-color="#B92A06"/></linearGradient>
+<linearGradient id="ba-cat" x1=".6" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#4b4650"/><stop offset="0.4" stop-color="#211e24"/><stop offset="1" stop-color="#0a090c"/></linearGradient>
+<linearGradient id="ba-back" x1=".5" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#FF9A62"/><stop offset="0.5" stop-color="#E2470F"/><stop offset="1" stop-color="#7d1a02"/></linearGradient>
+<linearGradient id="ba-page" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffe6d3"/></linearGradient>
+<linearGradient id="ba-fold" x1=".95" y1=".05" x2=".3" y2=".72"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#ffe9da"/><stop offset="1" stop-color="#e6a684"/></linearGradient>
+<linearGradient id="ba-rim" x1=".5" y1="0" x2=".45" y2=".75"><stop offset="0" stop-color="#FFD2B0" stop-opacity=".95"/><stop offset="1" stop-color="#FFD2B0" stop-opacity="0"/></linearGradient>
+<linearGradient id="ba-edge" x1=".5" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+<radialGradient id="ba-eye" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#fbf6ef"/><stop offset="1" stop-color="#d9cfc4"/></radialGradient>
+<radialGradient id="ba-pupil" cx=".5" cy=".75" r=".75"><stop offset="0" stop-color="#4a4a55"/><stop offset=".6" stop-color="#0b0b0e"/></radialGradient>
+<radialGradient id="ba-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFD0A0" stop-opacity=".9"/><stop offset="1" stop-color="#FFD0A0" stop-opacity="0"/></radialGradient>
+<filter id="ba-b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="34"/></filter>
+<filter id="ba-s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<g clip-path="url(#ba-t)">
+<rect width="1024" height="1024" fill="url(#ba-bg)"/>
+<ellipse cx="330" cy="170" rx="520" ry="330" fill="url(#ba-glow)"/>
+<g transform="translate(-196 -84) rotate(-5 520 800)"><path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z" fill="#000" opacity=".28" filter="url(#ba-b)" transform="translate(24 30)"/><path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z" fill="url(#ba-back)"/><path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z" fill="none" stroke="url(#ba-rim)" stroke-width="7" opacity=".6"/></g>
+<path d="M664 0H1024V360Z" fill="url(#ba-page)"/>
+<path d="M664 0C676 118 716 206 778 260C842 314 924 344 1024 360C912 382 812 354 736 286C668 224 648 122 664 0Z" fill="#000" opacity=".4" filter="url(#ba-s)" transform="translate(-14 22)"/>
+<path d="M664 0L1024 360C908 372 812 346 740 282C672 220 654 118 664 0Z" fill="url(#ba-fold)"/>
+<path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z" fill="#000" opacity=".5" filter="url(#ba-b)" transform="translate(-8 -14)"/>
+<path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z" fill="url(#ba-cat)"/>
+<g clip-path="url(#ba-c)"><path d="M84 1060C84 872 112 716 184 606L206 372C210 326 258 308 294 340L438 466C500 448 574 446 640 460L772 318C804 284 852 300 858 346L888 588C946 690 966 860 966 1060Z" fill="none" stroke="url(#ba-rim)" stroke-width="22"/><ellipse cx="560" cy="1040" rx="430" ry="170" fill="#FF7A3A" opacity=".16" filter="url(#ba-b)"/></g>
+<g><circle cx="404" cy="754" r="128" fill="#000" opacity=".45" filter="url(#ba-s)" transform="translate(0 16)"/><circle cx="690" cy="726" r="128" fill="#000" opacity=".45" filter="url(#ba-s)" transform="translate(0 16)"/>
+<circle cx="404" cy="750" r="126" fill="url(#ba-eye)"/><circle cx="690" cy="722" r="126" fill="url(#ba-eye)"/>
+<circle cx="440" cy="712" r="68" fill="url(#ba-pupil)"/><circle cx="726" cy="684" r="68" fill="url(#ba-pupil)"/>
+<circle cx="464" cy="686" r="21" fill="#fff"/><circle cx="750" cy="658" r="21" fill="#fff"/><circle cx="420" cy="742" r="9" fill="#fff" opacity=".55"/><circle cx="706" cy="714" r="9" fill="#fff" opacity=".55"/></g>
+<rect x="5" y="5" width="1014" height="1014" rx="231" fill="none" stroke="url(#ba-edge)" stroke-width="10"/>
+</g></svg>

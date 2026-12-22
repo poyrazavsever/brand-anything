@@ -125,6 +125,6 @@ packages/vectorize/       PNG decoding and tracing · palette snapping · logo c
 skills/brand-anything/    agent skill (SKILL.md)
 brandkit/                 Brand Anything's own brand kit (we dogfood the process)
   logo/                   mark.svg · lockup-{dark,light}[-transparent].svg · wordmark-{dark,light}.svg
-  fonts/build_lockup.py   outlines the Outfit 800 wordmark and builds the lockups
+  fonts/build_lockup.py   outlines the Geist 600 wordmark and builds the lockups
 docs/PLAN.md              full product & architecture plan (Turkish)
 ```

@@ -55,9 +55,11 @@ For real images, install the [Higgsfield CLI](https://higgsfield.ai), run `higgs
 
 This is the main way in. Give the skill to Claude Code, Codex or Antigravity while you start a product: it answers the brief from what it knows about your project, you correct it, approve the cost and pick the logo, and the kit lands in your project's `brand/` folder.
 
-1. Clone this repository, run `pnpm install`, and set `BRAND_ANYTHING_DIR` to the folder.
-2. **Claude Code:** copy [`skills/brand-anything/`](skills/brand-anything) to `~/.claude/skills/`. **Codex, Antigravity:** point to the skill file from your project's `AGENTS.md`.
-3. In your project, ask for a brand kit.
+```bash
+npx skills add poyrazavsever/brand-anything
+```
+
+Then ask for a brand kit in your project. The first time, the agent asks to clone this repository to `~/.brand-anything`, where the CLI lives (already have a clone? set `BRAND_ANYTHING_DIR` to it).
 
 Prefer the terminal?
 

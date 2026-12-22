@@ -17,8 +17,19 @@ memory; here you answer from the project, and the person checks you.
 
 ## Setup
 
-The CLI lives in the Brand Anything repository (cloned once, `pnpm install`
-run in it). Find it in `BRAND_ANYTHING_DIR`, or ask the user for the path once.
+The CLI lives in the Brand Anything repository. Look for it in this order:
+
+1. `BRAND_ANYTHING_DIR`, if it is set.
+2. `~/.brand-anything`.
+3. Not there: tell the user you need it and, on a yes, set it up once (needs
+   git, Node.js 22+ and pnpm):
+
+```bash
+git clone --depth 1 https://github.com/poyrazavsever/brand-anything ~/.brand-anything
+cd ~/.brand-anything && pnpm install
+```
+
+Below, `BRAND_ANYTHING_DIR` stands for the folder you found.
 Run every command **from the project's root**, so the brief and the kit stay
 in the project:
 

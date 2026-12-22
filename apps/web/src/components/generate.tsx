@@ -148,7 +148,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
 
   if (!status)
     return (
-      <div className="rounded-3xl border border-line bg-white p-8">
+      <div className="rounded-2xl border border-line bg-white p-8">
         <p className={`text-graphite ${error ? "" : "animate-pulse"}`}>{error ? `Kit açılamadı: ${error}` : "Kit hazırlanıyor…"}</p>
       </div>
     );
@@ -219,11 +219,11 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
       </ol>
 
       {/* ── Action card ────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl bg-ink p-6 text-paper md:p-8">
+      <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-paper md:p-8">
         <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-signal/25 blur-2xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-stock">
+            <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-stock">
               {demo ? `kits-demo/${status.slug} · demo: kredi harcanmaz, görseller yer tutucu` : `kits/${status.slug} · ${status.providerLabel}`}
             </p>
             <AnimatePresence mode="popLayout" initial={false}>
@@ -233,7 +233,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
                 transition={pop}
-                className="mt-2 font-display text-3xl font-extrabold md:text-4xl"
+                className="mt-2 font-display text-3xl font-medium tracking-[-0.03em] md:text-4xl"
               >
                 {headline}
               </motion.p>
@@ -251,8 +251,8 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
           <div className="flex items-center gap-5">
             {credits !== undefined && !nothingToDo && (
               <p className="text-right">
-                <span className="block font-display text-5xl font-extrabold leading-none">{money(credits, status.unit)}</span>
-                <span className="text-xs uppercase tracking-[0.16em] text-stock">{status.unit.label === "USD" ? `${status.providerLabel} · liste fiyatı` : "kredi"}</span>
+                <span className="block font-display text-5xl font-medium tracking-[-0.03em] leading-none">{money(credits, status.unit)}</span>
+                <span className="text-xs font-mono uppercase tracking-[0.06em] text-stock">{status.unit.label === "USD" ? `${status.providerLabel} · liste fiyatı` : "kredi"}</span>
               </p>
             )}
             <motion.button
@@ -313,7 +313,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
           {status.logoSet.length ? (
             <MarkSet title="Logo seti" files={status.logoSet} slug={status.slug} version={status.spec.existingLogo?.hash} note="kendi renkleriyle SVG" />
           ) : (
-            <p className="rounded-3xl border border-line bg-white p-6 text-graphite">
+            <p className="rounded-2xl border border-line bg-white p-6 text-graphite">
               {status.spec.existingLogo?.file ? "Logo seti hazırlanıyor…" : "Logo dosyası bu tarayıcıda yok; Mevcut logo adımında yeniden yükle."}
             </p>
           )}
@@ -353,7 +353,7 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 1.03, filter: "blur(6px)" }}
-              className="flex items-center gap-5 rounded-3xl border-2 border-dashed border-stock p-8 text-graphite"
+              className="flex items-center gap-5 rounded-2xl border-2 border-dashed border-stock p-8 text-graphite"
             >
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-2xl" aria-hidden>
                 🔒
@@ -485,7 +485,7 @@ function PrintCard({
             : undefined;
 
   return (
-    <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="overflow-hidden rounded-3xl border border-line bg-white">
+    <motion.div variants={itemVariants} whileHover={{ y: -4 }} className="overflow-hidden rounded-2xl border border-line bg-white">
       <div className="relative aspect-square">
         <AnimatePresence mode="wait" initial={false}>
           {waiting ? (
@@ -587,11 +587,11 @@ function Brandbook({ book, slug, waiting }: { book: Status["brandbook"]; slug: s
   const [open, setOpen] = useState(0);
   const pages = book.pages;
   if (!pages.length)
-    return <div className="shimmer grid aspect-[297/210] max-w-xl place-items-center rounded-3xl border border-line text-sm text-graphite">Hazırlanıyor…</div>;
+    return <div className="shimmer grid aspect-[297/210] max-w-xl place-items-center rounded-2xl border border-line text-sm text-graphite">Hazırlanıyor…</div>;
   const shown = Math.min(open, pages.length - 1);
   return (
     <div className={`grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] ${waiting ? "opacity-50" : ""}`}>
-      <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_24px_50px_-30px_rgb(17_17_17/0.5)]">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_50px_-30px_rgb(17_17_17/0.5)]">
         <AnimatePresence mode="wait" initial={false}>
           <motion.img
             key={pages[shown]}
@@ -648,14 +648,14 @@ function MarkSet({ title, files, slug, version, note = "palete birebir SVG" }: {
   if (!files.length) return null;
   return (
     <div className="mb-8">
-      <p className="mb-3 text-xs uppercase tracking-[0.16em] text-graphite">{title} · {note}</p>
+      <p className="mb-3 text-xs font-mono uppercase tracking-[0.06em] text-graphite">{title} · {note}</p>
       <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {files.map((f) => (
           <motion.figure
             key={f}
             variants={itemVariants}
             whileHover={{ y: -4 }}
-            className="overflow-hidden rounded-3xl border border-line bg-[repeating-conic-gradient(#e9e5dc_0_25%,#fff_0_50%)] bg-[length:20px_20px]"
+            className="overflow-hidden rounded-2xl border border-line bg-[repeating-conic-gradient(#e9e5dc_0_25%,#fff_0_50%)] bg-[length:20px_20px]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="aspect-square w-full object-contain" />
@@ -711,16 +711,16 @@ export function ConfirmDialog({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={pop}
-            className="relative w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl"
+            className="relative w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl"
           >
-            <p className="text-[11px] uppercase tracking-[0.16em] text-graphite">Onay</p>
-            <p className="mt-2 font-display text-3xl font-extrabold">{pending.label}</p>
+            <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-graphite">Onay</p>
+            <p className="mt-2 font-display text-3xl font-medium tracking-[-0.03em]">{pending.label}</p>
             <div className="mt-5 flex items-baseline gap-2 rounded-2xl bg-paper px-5 py-4">
               {demo ? (
                 <span className="text-sm">Demo modu: kredi harcanmaz, yer tutucu görseller üretilir.</span>
               ) : pending.credits !== undefined ? (
                 <>
-                  <span className="font-display text-4xl font-extrabold">{money(pending.credits, unit)}</span>
+                  <span className="font-display text-4xl font-medium tracking-[-0.03em]">{money(pending.credits, unit)}</span>
                   <span className="text-sm text-graphite">
                     {spend}
                     {pending.jobs ? ` · ${pending.jobs} iş` : ""}
@@ -757,7 +757,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-2xl font-extrabold">{title}</h2>
+        <h2 className="font-display text-2xl font-medium tracking-[-0.03em]">{title}</h2>
         {hint && <p className="text-sm text-graphite">{hint}</p>}
       </div>
       {children}
@@ -811,7 +811,7 @@ function Tile({
     <motion.div variants={itemVariants} className="relative">
       <motion.div
         whileHover={canPick ? { y: -4 } : undefined}
-        className={`overflow-hidden rounded-3xl border bg-white transition-[border-color,box-shadow] ${
+        className={`overflow-hidden rounded-2xl border bg-white transition-[border-color,box-shadow] ${
           approved ? "border-ink shadow-[0_0_0_3px_var(--signal),0_18px_40px_-18px_rgb(17_17_17/0.45)]" : "border-line"
         }`}
       >
@@ -907,14 +907,14 @@ export function DigitalGrid({ outputs, slug, waiting, version }: { outputs: KitS
   return (
     <div className={`grid gap-5 md:grid-cols-2 ${waiting ? "opacity-60" : ""}`}>
       {outputs.map((o) => (
-        <div key={o.id} className="flex flex-col rounded-3xl border border-line bg-white p-5">
+        <div key={o.id} className="flex flex-col rounded-2xl border border-line bg-white p-5">
           <div className="checker flex h-48 items-center justify-center gap-3 overflow-hidden rounded-2xl p-3">
             {o.previews.slice(0, 3).map((p) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={p} src={`${file(p)}?v=${version ?? ""}`} alt={o.name} className="max-h-full min-w-0 rounded-md object-contain shadow-md" style={{ maxWidth: `${100 / Math.min(3, o.previews.length)}%` }} />
             ))}
           </div>
-          <p className="mt-4 font-display text-xl font-extrabold">{o.name}</p>
+          <p className="mt-4 font-display text-xl font-medium tracking-[-0.03em]">{o.name}</p>
           <p className="text-sm text-graphite">
             {o.size} · {o.files.length} dosya
           </p>

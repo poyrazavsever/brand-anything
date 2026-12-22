@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
-/* Brand Anything — Swatch Ink tokens */
+/* Brand Anything tokens: near-white paper, near-black ink, one orange. */
 :root {
-  --ink: #111111;
-  --paper: #f4f1ea;
+  --ink: #0e0e10;
+  --paper: #fbfbf9;
   --signal: #ff5b1f;
-  --stock: #c9c3b6;
-  --graphite: #2d2d2d;
-  --line: #e2ddd2;
+  --stock: #a3a3a0;
+  --graphite: #5f5f64;
+  --line: #e8e8e4;
+  --shell: #262626;
   --done: #2f9e62;
 }
 
@@ -18,9 +19,11 @@
   --color-stock: var(--stock);
   --color-graphite: var(--graphite);
   --color-line: var(--line);
+  --color-shell: var(--shell);
   --color-done: var(--done);
-  --font-sans: var(--font-inter);
-  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-geist);
+  --font-display: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
 }
 
 /* Step transitions slide content sideways; clip it instead of showing a
@@ -33,25 +36,12 @@ body {
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-geist), system-ui, sans-serif;
 }
 
 ::selection {
   background: var(--signal);
   color: var(--ink);
-}
-
-/* Page-fold wordmark: orange page that curls back to normal at the A */
-.wordmark-fold {
-  background-image: linear-gradient(
-    118deg,
-    var(--signal) 0 51.5%,
-    var(--stock) 51.5% 53.1%,
-    currentColor 53.1%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 
 .tile-shadow {
@@ -60,7 +50,7 @@ body {
 
 /* Transparent artwork sits on a soft checkerboard. */
 .checker {
-  background: repeating-conic-gradient(#ece8df 0% 25%, #fbf9f4 0% 50%) 0 0 / 18px 18px;
+  background: repeating-conic-gradient(#efefec 0% 25%, #fbfbf9 0% 50%) 0 0 / 18px 18px;
 }
 
 /* Placeholder sweep for tiles that are waiting on a generation. */

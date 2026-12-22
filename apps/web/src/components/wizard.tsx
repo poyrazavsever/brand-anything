@@ -227,7 +227,7 @@ export function Wizard() {
             }
           >
             {!def.hideQuestion && (
-              <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-extrabold leading-tight md:text-5xl">
+              <motion.h1 variants={partVariants} className="mt-6 max-w-4xl font-display text-4xl font-medium tracking-[-0.03em] leading-tight md:text-5xl">
                 {text.question}
               </motion.h1>
             )}
@@ -327,7 +327,7 @@ function Progress({ step, furthest, spec, onJump }: { step: number; furthest: nu
                   />
                 ))}
               </div>
-              <p className={`mt-2 truncate text-[11px] uppercase tracking-[0.16em] ${active ? "text-ink" : done ? "text-done" : "text-graphite/50"}`}>
+              <p className={`mt-2 truncate text-[11px] font-mono uppercase tracking-[0.06em] ${active ? "text-ink" : done ? "text-done" : "text-graphite/50"}`}>
                 {done && "✓ "}
                 {sec.title}
               </p>
@@ -396,7 +396,7 @@ function ContactStep({ spec, update }: StepProps) {
       <form className="grid grid-cols-2 gap-x-4 gap-y-3" onSubmit={(e) => e.preventDefault()} autoComplete="on">
         {CONTACT_FIELDS.map((f, i) => (
           <label key={f.key} className={`grid gap-1.5 ${f.wide ? "col-span-2" : "col-span-2 sm:col-span-1"}`}>
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-graphite">{f.label}</span>
+            <span className="text-xs font-semibold font-mono uppercase tracking-[0.06em] text-graphite">{f.label}</span>
             <input
               ref={i === 0 ? ref : undefined}
               type={f.type}
@@ -412,7 +412,7 @@ function ContactStep({ spec, update }: StepProps) {
       </form>
 
       <div className="lg:sticky lg:top-40">
-        <p className="mb-3 text-xs uppercase tracking-[0.16em] text-graphite">Kartvizit arka yüzü · canlı önizleme</p>
+        <p className="mb-3 text-xs font-mono uppercase tracking-[0.06em] text-graphite">Kartvizit arka yüzü · canlı önizleme</p>
         <motion.div
           layout
           className="relative aspect-[85/55] w-full overflow-hidden rounded-2xl shadow-[0_24px_50px_-24px_rgb(17_17_17/0.55)]"
@@ -470,7 +470,7 @@ function ProductTypeStep({ spec, onPick }: { spec: BrandSpec; onPick: (id: Brand
             whileTap={{ scale: 0.96 }}
             onClick={() => onPick(t.id)}
             aria-pressed={on}
-            className={`overflow-hidden rounded-3xl border p-2 text-left transition-[border-color,box-shadow] ${
+            className={`overflow-hidden rounded-2xl border p-2 text-left transition-[border-color,box-shadow] ${
               on ? "border-ink bg-white shadow-[0_0_0_3px_var(--signal)]" : "border-line bg-white hover:border-stock hover:shadow-[0_16px_36px_-22px_rgb(17_17_17/0.5)]"
             }`}
           >
@@ -519,7 +519,7 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
       whileHover={{ y: -4 }}
       whileTap={{ scale: 0.95 }}
       transition={pop}
-      className={`rounded-3xl border bg-white p-2.5 text-left transition-[border-color,box-shadow] ${
+      className={`rounded-2xl border bg-white p-2.5 text-left transition-[border-color,box-shadow] ${
         weight > 0.6 ? "border-ink shadow-[0_0_0_3px_var(--signal)]" : "border-line hover:border-stock"
       }`}
     >
@@ -528,7 +528,7 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
           <AxisArt pole={pole} className="w-full" />
         </motion.span>
       </span>
-      <span className="block px-2 pt-3 font-display text-2xl font-extrabold">{title}</span>
+      <span className="block px-2 pt-3 font-display text-2xl font-medium tracking-[-0.03em]">{title}</span>
       <span className="block px-2 pb-1.5 text-sm text-graphite">{hint}</span>
     </motion.button>
   );
@@ -546,7 +546,7 @@ function AxisStep({ axisKey, spec, update }: StepProps & { axisKey: keyof BrandS
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.8 }}
             transition={pop}
-            className="rounded-full bg-ink px-5 py-2 font-display text-lg font-extrabold text-paper"
+            className="rounded-full bg-ink px-5 py-2 font-display text-lg font-medium tracking-[-0.03em] text-paper"
           >
             {label}
           </motion.span>
@@ -687,7 +687,7 @@ function PaletteStep({ spec, update, logo }: StepProps & { logo?: StoredLogo }) 
             {/* a tiny poster in this palette */}
             <div className="relative aspect-[4/3] overflow-hidden rounded-2xl" style={{ background: bg, color: fg }}>
               <span className="absolute -right-[10%] -top-[18%] h-[70%] aspect-square rounded-full" style={{ background: accent }} />
-              <p className="absolute left-[8%] top-[14%] max-w-[70%] font-display text-2xl font-extrabold leading-none">{name}</p>
+              <p className="absolute left-[8%] top-[14%] max-w-[70%] font-display text-2xl font-medium tracking-[-0.03em] leading-none">{name}</p>
               <p className="absolute left-[8%] top-[44%] max-w-[60%] text-[11px] leading-snug opacity-70">{p.premise}</p>
               <span className="absolute bottom-[10%] left-[8%] rounded-full px-3.5 py-1.5 text-xs font-semibold" style={{ background: primary, color: bg }}>
                 Başla
@@ -732,7 +732,7 @@ function TypeStep({ spec, update }: StepProps) {
             className="overflow-hidden p-6"
             style={{ background: bg, color: fg }}
           >
-            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.16em]">
+            <p className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.06em]">
               <span lang="en" className="opacity-60">
                 {t.name} · {t.display.family} + {t.body.family}
               </span>
@@ -769,7 +769,7 @@ function ApplicationsStep({ spec, update }: StepProps) {
         const on = items.filter((a) => spec.applications.includes(a.id)).length;
         const all = on === items.length;
         return (
-          <motion.div key={g} variants={itemVariants} className="rounded-3xl border border-line bg-white/70 p-5">
+          <motion.div key={g} variants={itemVariants} className="rounded-2xl border border-line bg-white/70 p-5">
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-semibold">{label}</p>
               <button
@@ -837,11 +837,11 @@ function BoardCard({ title, edit, onEdit, className = "", style, children }: {
   return (
     <motion.section
       variants={itemVariants}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-white p-5 ${className}`}
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-white p-5 ${className}`}
       style={style}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] uppercase tracking-[0.16em] opacity-60">{title}</p>
+        <p className="text-[11px] font-mono uppercase tracking-[0.06em] opacity-60">{title}</p>
         {edit && (
           <button
             type="button"
@@ -991,7 +991,7 @@ function ReviewStep({ spec, logo, onEdit }: { spec: BrandSpec; logo?: StoredLogo
       </BoardCard>
 
       <BoardCard title="Kit" edit="applications" onEdit={onEdit} className="md:col-span-4">
-        <p className="mt-3 font-display text-3xl font-extrabold">{spec.applications.length} uygulama</p>
+        <p className="mt-3 font-display text-3xl font-medium tracking-[-0.03em]">{spec.applications.length} uygulama</p>
         <button type="button" onClick={() => onEdit("contact")} className="mt-1 block max-w-full truncate text-left text-sm text-graphite hover:text-ink">
           İletişim: {[spec.contact.person, spec.contact.email, spec.contact.web].filter(Boolean).join(" · ") || "eklenmedi"}
         </button>

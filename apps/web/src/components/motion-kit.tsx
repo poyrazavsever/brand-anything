@@ -72,7 +72,7 @@ export function SelectCard({
           whileTap={{ scale: 0.97 }}
           animate={{ opacity: blocked && !selected ? 0.55 : 1 }}
           transition={pop}
-          className={`relative block w-full rounded-3xl border text-left transition-[border-color,box-shadow,background-color] duration-200 ${
+          className={`relative block w-full rounded-2xl border text-left transition-[border-color,box-shadow,background-color] duration-200 ${
             selected
               ? "border-ink bg-white shadow-[0_0_0_3px_var(--signal),0_18px_40px_-18px_rgb(17_17_17/0.45)]"
               : "border-line bg-white/70 hover:border-stock hover:shadow-[0_16px_36px_-22px_rgb(17_17_17/0.5)]"

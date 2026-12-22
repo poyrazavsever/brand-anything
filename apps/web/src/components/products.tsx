@@ -151,7 +151,7 @@ export function Products({ kit, onKit }: { kit: Status; onKit: (s: Status) => vo
           const state = i.job?.record?.status === "submitted" && running ? "Üretiliyor…" : i.job?.record?.status === "failed" && !pic ? "Üretilemedi" : !pic ? "Tasarım hazır · mockup yok" : !i.job!.upToDate ? "Tasarım değişti · mockup eski" : undefined;
           return (
             <motion.figure key={i.id} variants={itemVariants} className="group">
-              <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-line bg-white">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-white">
                 <button type="button" aria-label={i.name} onClick={() => (pic ? setOpen(shots.findIndex((s) => s.src === photoUrl(i))) : setEditing(i.app))} className="absolute inset-0">
                   {pic ? (
                     <motion.img layoutId={photoUrl(i)} src={photoUrl(i)} alt={i.name} transition={pop} className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
@@ -299,7 +299,7 @@ function Editor({
     set(ideas[(now + 1) % ideas.length]);
   };
 
-  const label = "text-xs font-semibold uppercase tracking-[0.14em] text-graphite";
+  const label = "text-xs font-semibold font-mono uppercase tracking-[0.06em] text-graphite";
   const chip = (on: boolean) => `rounded-full px-3 py-1.5 text-sm font-semibold transition ${on ? "bg-ink text-paper" : "ring-1 ring-line hover:bg-paper"}`;
   const slider = (title: string, k: "scale" | "x" | "y" | "density", min: number, max: number) => (
     <label className="block">
@@ -321,10 +321,10 @@ function Editor({
         initial={{ y: 30, scale: 0.97 }}
         animate={{ y: 0, scale: 1 }}
         transition={pop}
-        className="mx-auto flex h-full max-w-6xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl"
+        className="mx-auto flex h-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
       >
         <header className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-4">
-          <h3 className="mr-3 font-display text-2xl font-extrabold">{name}</h3>
+          <h3 className="mr-3 font-display text-2xl font-medium tracking-[-0.03em]">{name}</h3>
           {designs.map((_, i) => (
             <button key={i} type="button" onClick={() => { setAt(i); setSure(false); }} className={chip(i === at)}>
               Tasarım {i + 1}

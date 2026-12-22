@@ -147,11 +147,11 @@ export function LogoSourceStep({
     <div className="grid gap-6">
       <StaggerGrid className="grid gap-4 sm:grid-cols-2">
         <SelectCard selected={wantsUpload} onSelect={() => choose(true)} className="p-6 text-left">
-          <p className="font-display text-2xl font-extrabold">Evet, logom var</p>
+          <p className="font-display text-2xl font-medium tracking-[-0.03em]">Evet, logom var</p>
           <p className="mt-2 text-graphite">Yükle; logo seti, baskı dosyaları ve mockup&apos;lar onunla, kendi renkleriyle hazırlanır. Logo adayı üretilmez.</p>
         </SelectCard>
         <SelectCard selected={!wantsUpload && !spec.existingLogo} onSelect={() => choose(false)} className="p-6 text-left">
-          <p className="font-display text-2xl font-extrabold">Hayır, birlikte oluşturalım</p>
+          <p className="font-display text-2xl font-medium tracking-[-0.03em]">Hayır, birlikte oluşturalım</p>
           <p className="mt-2 text-graphite">Logo tipini sen seçersin; adaylar üretilir, beğendiğinle kit tamamlanır.</p>
         </SelectCard>
       </StaggerGrid>
@@ -165,7 +165,7 @@ export function LogoSourceStep({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
             transition={pop}
-            className="grid gap-5 rounded-3xl border border-line bg-white p-5 md:grid-cols-[1.2fr_1fr]"
+            className="grid gap-5 rounded-2xl border border-line bg-white p-5 md:grid-cols-[1.2fr_1fr]"
           >
             <div
               onDragOver={(e) => {
@@ -204,7 +204,7 @@ export function LogoSourceStep({
               {has && (
                 <>
                   <div>
-                    <p className="text-xs uppercase tracking-[0.16em] text-graphite">{logo!.name}</p>
+                    <p className="text-xs font-mono uppercase tracking-[0.06em] text-graphite">{logo!.name}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {logo!.colors.slice(0, 8).map((c) => (
                         <span key={c.hex} className="flex items-center gap-1.5 rounded-full bg-paper py-1 pl-1 pr-2.5 font-mono text-xs">

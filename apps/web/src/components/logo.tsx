@@ -1,73 +1,33 @@
 import Link from "next/link";
 
-/*
- * "Brand Anything" in Outfit 800, letter-spacing -0.02em, drawn as SVG so the
- * descenders are never clipped. Units: font-size 100, baseline at y = 0.
- * Ink box measured from the font: x 6 → 704.6, ascenders 74 above the
- * baseline, descenders 23 below.
- */
-const INK = { left: 6, right: 704.6, ascent: 74, descent: 23 };
-const WIDTH = INK.right - INK.left;
-const HEIGHT = INK.ascent + INK.descent;
+/** "Brand Anything" in Geist 600, outlined by brandkit/fonts/build_lockup.py (never clipped, no font needed). */
+const PATH =
+  "M342.4 234.4V87.5H397.4Q424.4 87.5 438.3 97Q452.3 106.5 452.3 127.2Q452.3 136.5 448.5 143.4Q444.6 150.4 437.3 154.3Q429.9 158.2 419.6 158.7L419.4 158.2Q438.2 158.9 448.4 168.5Q458.5 178.1 458.5 194Q458.5 214.3 444.5 224.4Q430.6 234.4 404.9 234.4ZM369.3 211.6H403.7Q416.3 211.6 423.6 206.5Q431 201.3 431 191.1Q431 181 423.7 175.6Q416.5 170.2 403.7 170.2H369.3ZM369.3 149.1H396.6Q409.9 149.1 417.3 144.2Q424.8 139.2 424.8 129.7Q424.8 119.7 417.5 115Q410.3 110.2 396.6 110.2H369.3ZM472.8 234.4V123.9H497.6L498.7 154.5L496.4 154.1Q498.9 138.2 505.8 131Q512.7 123.9 524.7 123.9H534.9V146.7H524.5Q516 146.7 510.4 149.1Q504.9 151.6 502.1 156.9Q499.3 162.2 499.3 170.7V234.4ZM572.7 236.9Q555.4 236.9 544.8 228.9Q534.2 220.9 534.2 206.7Q534.2 192.4 543.1 184.3Q552 176.2 570.3 172.7L606.9 165.5Q606.9 153.7 601.5 147.8Q596.1 141.9 585.6 141.9Q576.1 141.9 570.6 146.3Q565.1 150.8 563 159.1L536.1 157.8Q539.4 140.2 552.3 130.8Q565.1 121.4 585.6 121.4Q609.2 121.4 621.3 133.3Q633.4 145.2 633.4 167.3V207.5Q633.4 211.8 634.9 213.5Q636.5 215.2 639.6 215.2H643.1V234.4Q641.9 234.8 639.1 235Q636.3 235.2 633.4 235.2Q626.5 235.2 621.2 233.1Q615.8 230.9 612.9 225.4Q610 219.9 610 210.4L612.3 212Q610.6 219.3 605.1 225Q599.6 230.7 591.4 233.8Q583.1 236.9 572.7 236.9ZM578.1 217.6Q587 217.6 593.4 214.1Q599.9 210.6 603.4 204.4Q606.9 198.2 606.9 189.7V183.5L578.3 189.3Q569.4 191.1 565.6 194.8Q561.8 198.4 561.8 204.2Q561.8 210.6 566 214.1Q570.3 217.6 578.1 217.6ZM651 234.4V123.9H675L676 154.9L672.9 153.7Q674.6 142.1 679.7 135.1Q684.9 128 692.4 124.7Q699.8 121.4 708.7 121.4Q720.9 121.4 729.3 126.8Q737.7 132.2 742 141.6Q746.4 151 746.4 163.4V234.4H719.9V171.9Q719.9 162.6 718 156.2Q716.2 149.8 711.9 146.3Q707.7 142.9 700.6 142.9Q690.1 142.9 683.8 150.4Q677.5 157.8 677.5 171.9V234.4ZM802.7 236.9Q788.6 236.9 778.3 229.8Q768.1 222.8 762.5 209.8Q756.9 196.7 756.9 179.1Q756.9 161.6 762.5 148.5Q768.1 135.5 778.5 128.4Q788.8 121.4 802.7 121.4Q814.3 121.4 823.1 126.2Q831.8 130.9 836.4 139.6V87.5H862.9V234.4H837.6L837 218.1Q832.5 226.9 823.4 231.9Q814.3 236.9 802.7 236.9ZM810.7 215.4Q819 215.4 824.7 211.2Q830.4 207.1 833.4 198.9Q836.4 190.7 836.4 179.1Q836.4 167.3 833.4 159.3Q830.4 151.2 824.7 147.1Q819 142.9 810.7 142.9Q798.7 142.9 791.6 152.5Q784.5 162.2 784.5 179.1Q784.5 195.7 791.6 205.5Q798.7 215.4 810.7 215.4ZM911.5 234.4 964.5 87.5H997.4L1050.4 234.4H1022.2L1010 199.6H951.9L939.7 234.4ZM959.7 176.7H1002.2L981.1 114.6ZM1055.4 234.4V123.9H1079.4L1080.4 154.9L1077.3 153.7Q1078.9 142.1 1084.1 135.1Q1089.3 128 1096.7 124.7Q1104.2 121.4 1113.1 121.4Q1125.3 121.4 1133.7 126.8Q1142.1 132.2 1146.4 141.6Q1150.8 151 1150.8 163.4V234.4H1124.3V171.9Q1124.3 162.6 1122.4 156.2Q1120.5 149.8 1116.3 146.3Q1112.1 142.9 1105 142.9Q1094.5 142.9 1088.2 150.4Q1081.8 157.8 1081.8 171.9V234.4ZM1171.7 265.4V245H1185.7Q1191.1 245 1193.7 243.3Q1196.3 241.6 1197.7 237.7L1200.8 230.1H1193.2L1153.7 123.9H1181.2L1208.9 205.2L1235.4 123.9H1262.9L1219.7 246Q1216 256.3 1209.2 260.9Q1202.5 265.4 1190.5 265.4ZM1312.2 234.4Q1295.6 234.4 1287.9 226.7Q1280.1 219.1 1280.1 202.7V98H1306.6V200.3Q1306.6 207.9 1309.9 210.9Q1313.2 213.9 1320.3 213.9H1335.8V234.4ZM1262.7 144.4V123.9H1335.8V144.4ZM1344.3 234.4V87.5H1370.8V149.1H1367.4Q1369.1 139.6 1374.1 133.5Q1379 127.4 1386.3 124.4Q1393.5 121.4 1402.2 121.4Q1414.4 121.4 1422.8 126.7Q1431.2 132 1435.4 141.5Q1439.7 151 1439.7 163.4V234.4H1413.2V169.8Q1413.2 156.4 1408.6 149.7Q1404.1 142.9 1394.3 142.9Q1383.6 142.9 1377.2 150Q1370.8 157 1370.8 170.5V234.4ZM1458.1 234.4V123.9H1484.6V234.4ZM1457.7 109.2V85.6H1485.2V109.2ZM1505.7 234.4V123.9H1529.7L1530.7 154.9L1527.6 153.7Q1529.3 142.1 1534.5 135.1Q1539.6 128 1547.1 124.7Q1554.5 121.4 1563.4 121.4Q1575.6 121.4 1584 126.8Q1592.4 132.2 1596.7 141.6Q1601.1 151 1601.1 163.4V234.4H1574.6V171.9Q1574.6 162.6 1572.7 156.2Q1570.9 149.8 1566.6 146.3Q1562.4 142.9 1555.4 142.9Q1544.8 142.9 1538.5 150.4Q1532.2 157.8 1532.2 171.9V234.4ZM1665.3 267.9Q1650.8 267.9 1640.4 264Q1630.1 260.1 1623.8 252.9Q1617.4 245.8 1615 236.5L1642.3 234.6Q1644.3 240.8 1649.4 244.3Q1654.5 247.9 1665.3 247.9Q1677.5 247.9 1684.1 242.4Q1690.7 236.9 1690.7 225.3V211.2Q1686.8 219.3 1678.1 224.2Q1669.4 229 1658.6 229Q1645 229 1634.3 222.3Q1623.7 215.6 1617.7 203.5Q1611.6 191.4 1611.6 175.4Q1611.6 159.5 1617.5 147.4Q1623.4 135.3 1634 128.3Q1644.6 121.4 1658.2 121.4Q1670.2 121.4 1678.9 126.8Q1687.6 132.2 1691.5 141.1V123.9H1717.4V224.7Q1717.4 238.7 1710.9 248.5Q1704.4 258.2 1692.7 263.1Q1681 267.9 1665.3 267.9ZM1664.8 208.3Q1676.6 208.3 1683.7 199.5Q1690.7 190.7 1690.9 175.2Q1691.1 164.9 1687.9 157.5Q1684.7 150.2 1678.8 146.1Q1672.9 142.1 1664.8 142.1Q1652.6 142.1 1645.9 151.1Q1639.2 160.1 1639.2 175.2Q1639.2 190.3 1646.1 199.3Q1653 208.3 1664.8 208.3Z";
+const BOX = { x: 342.4, y: 85.6, w: 1375, h: 148.8 };
 
-/** The page-fold: orange until the middle of the "A", a thin grey fold, then ink. */
-const FOLD = { x: 329, y: -37 }; // centre of the "A"
-const DIR = { x: Math.sin((118 * Math.PI) / 180), y: -Math.cos((118 * Math.PI) / 180) }; // CSS 118deg
-const HALF = 200;
-
-/**
- * The wordmark. `height` is the ascender-to-baseline height in px: the box
- * the layout sees; descenders hang below it, outside the box.
- */
-export function Wordmark({ height = 24, className = "" }: { height?: number; className?: string }) {
-  const k = height / INK.ascent;
+/** The wordmark. `height` is the ascender-to-baseline height in px; the color is the text color. */
+export function Wordmark({ height = 16, className = "" }: { height?: number; className?: string }) {
   return (
     <svg
       role="img"
       aria-label="Brand Anything"
-      viewBox={`${INK.left} ${-INK.ascent} ${WIDTH} ${HEIGHT}`}
-      width={WIDTH * k}
-      height={HEIGHT * k}
+      viewBox={`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`}
+      width={(BOX.w / BOX.h) * height}
+      height={height}
       className={`shrink-0 overflow-visible ${className}`}
-      style={{ marginBottom: -INK.descent * k }}
     >
-      <defs>
-        <linearGradient
-          id="ba-fold"
-          gradientUnits="userSpaceOnUse"
-          x1={FOLD.x - DIR.x * HALF}
-          y1={FOLD.y - DIR.y * HALF}
-          x2={FOLD.x + DIR.x * HALF}
-          y2={FOLD.y + DIR.y * HALF}
-        >
-          <stop offset="0.5" style={{ stopColor: "var(--signal)" }} />
-          <stop offset="0.5" style={{ stopColor: "var(--stock)" }} />
-          <stop offset="0.527" style={{ stopColor: "var(--stock)" }} />
-          <stop offset="0.527" stopColor="currentColor" />
-        </linearGradient>
-      </defs>
-      <text
-        x={0}
-        y={0}
-        fill="url(#ba-fold)"
-        fontSize={100}
-        fontWeight={800}
-        letterSpacing={-2}
-        style={{ fontFamily: "var(--font-outfit), sans-serif" }}
-      >
-        Brand Anything
-      </text>
+      <path d={PATH} fill="currentColor" />
     </svg>
   );
 }
 
-/** Mark + wordmark. The wordmark's letters are as tall as the mark and centred on it. */
-export function Lockup({ size = 40, dark = false }: { size?: number; dark?: boolean }) {
+/** Mark + wordmark, linking home. */
+export function Lockup({ size = 32, dark = false }: { size?: number; dark?: boolean }) {
   return (
-    <Link href="/" aria-label="Brand Anything" className={`inline-flex items-center ${dark ? "text-paper" : "text-ink"}`} style={{ gap: size * 0.3 }}>
+    <Link href="/" aria-label="Brand Anything" className={`inline-flex shrink-0 items-center ${dark ? "text-paper" : "text-ink"}`} style={{ gap: size * 0.28 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/mark.svg" alt="" width={size} height={size} className={dark ? "" : "tile-shadow"} />
-      <Wordmark height={size} />
+      <img src="/brand/mark.svg" alt="" width={size} height={size} />
+      <Wordmark height={size * 0.62} />
     </Link>
   );
 }

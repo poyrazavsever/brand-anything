@@ -76,7 +76,7 @@ function Reveal({ children, className = "" }: { children: React.ReactNode; class
 function Heading({ n, title, hint }: { n: string; title: string; hint?: string }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-      <h2 className="font-display text-3xl font-extrabold md:text-4xl">
+      <h2 className="font-display text-3xl font-medium tracking-[-0.03em] md:text-4xl">
         <span className="mr-3 text-base font-semibold text-stock">{n}</span>
         {title}
       </h2>
@@ -99,7 +99,7 @@ function Gallery({ shots, aspect = "aspect-[4/5]" }: { shots: Shot[]; aspect?: s
       <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-3">
         {shots.map((s, i) => (
           <motion.figure key={s.src} variants={itemVariants} className="group">
-            <button type="button" onClick={() => setOpen(i)} className={`relative block w-full overflow-hidden rounded-3xl border border-line bg-white ${aspect}`}>
+            <button type="button" onClick={() => setOpen(i)} className={`relative block w-full overflow-hidden rounded-2xl border border-line bg-white ${aspect}`}>
               {open !== i && (
                 <motion.img
                   layoutId={s.src}
@@ -128,7 +128,7 @@ function MarkGrid({ files, url, dark }: { files: string[]; url: (f: string) => s
       {files.map((f) => {
         const v = variantOf(f);
         return (
-          <motion.div key={f} variants={itemVariants} whileHover={{ y: -4 }} transition={pop} className="overflow-hidden rounded-3xl border border-line bg-white">
+          <motion.div key={f} variants={itemVariants} whileHover={{ y: -4 }} transition={pop} className="overflow-hidden rounded-2xl border border-line bg-white">
             <div
               className={`grid aspect-square place-items-center p-8 ${f.includes("transparent") ? "checker" : ""}`}
               style={v.dark ? { background: dark } : undefined}
@@ -253,17 +253,17 @@ export function KitViewer() {
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="relative overflow-hidden rounded-[2.5rem] px-8 pt-14 pb-24 ring-1 ring-black/10 md:px-14"
+          className="relative overflow-hidden rounded-3xl px-8 pt-14 pb-24 ring-1 ring-black/10 md:px-14"
           style={{ background: bg, color: ink }}
         >
           <div className="relative z-10 grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] opacity-60">Marka kiti</p>
-              <h1 className="mt-4 text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl" style={{ fontFamily: display ? `"${display}", var(--font-bricolage)` : undefined }}>
+              <p className="text-xs font-semibold font-mono uppercase tracking-[0.06em] opacity-60">Marka kiti</p>
+              <h1 className="mt-4 text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl" style={{ fontFamily: display ? `"${display}", var(--font-geist)` : undefined }}>
                 {spec.name}
               </h1>
               {spec.idea && (
-                <p className="mt-5 max-w-lg text-lg opacity-75" style={{ fontFamily: body ? `"${body}", var(--font-inter)` : undefined }}>
+                <p className="mt-5 max-w-lg text-lg opacity-75" style={{ fontFamily: body ? `"${body}", var(--font-geist)` : undefined }}>
                   {spec.idea}
                 </p>
               )}
@@ -325,12 +325,12 @@ export function KitViewer() {
                   whileTap={{ scale: 0.96 }}
                   transition={pop}
                   onClick={() => copy(c.hex)}
-                  className="flex aspect-[3/4] flex-col justify-between rounded-3xl p-5 text-left ring-1 ring-line"
+                  className="flex aspect-[3/4] flex-col justify-between rounded-2xl p-5 text-left ring-1 ring-line"
                   style={{ background: c.hex, color: inkOn(c.hex) }}
                 >
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] opacity-70">{ROLE[c.role]}</span>
+                  <span className="text-xs font-semibold font-mono uppercase tracking-[0.06em] opacity-70">{ROLE[c.role]}</span>
                   <span>
-                    <span className="block font-display text-xl font-extrabold">{c.name}</span>
+                    <span className="block font-display text-xl font-medium tracking-[-0.03em]">{c.name}</span>
                     <span className="mt-1 block font-mono text-sm">{c.hex.toUpperCase()}</span>
                     <span className="block font-mono text-xs opacity-70">
                       RGB {r} {g} {b}
@@ -352,8 +352,8 @@ export function KitViewer() {
               ]
                 .filter((t) => t.font)
                 .map((t, i) => (
-                  <div key={t.role} className="rounded-3xl border border-line bg-white p-8" style={{ fontFamily: `"${t.font!.family}", system-ui` }}>
-                    <p className="font-sans text-xs font-semibold uppercase tracking-[0.16em] text-stock">
+                  <div key={t.role} className="rounded-2xl border border-line bg-white p-8" style={{ fontFamily: `"${t.font!.family}", system-ui` }}>
+                    <p className="font-sans text-xs font-semibold font-mono uppercase tracking-[0.06em] text-stock">
                       {t.role} · {t.font!.family}
                     </p>
                     <p className="mt-6 leading-none" style={{ fontSize: i === 0 ? 120 : 88, fontWeight: t.font!.weight, color: primary }}>
@@ -386,7 +386,7 @@ export function KitViewer() {
         {icon && (
           <Reveal>
             <Heading n={num()} title="Uygulama ikonu" />
-            <div className="flex flex-wrap items-end gap-6 rounded-3xl border border-line bg-white p-8">
+            <div className="flex flex-wrap items-end gap-6 rounded-2xl border border-line bg-white p-8">
               {[160, 96, 56, 32].map((s, i) => (
                 <motion.img
                   key={s}
@@ -421,7 +421,7 @@ export function KitViewer() {
             <Heading n={num()} title="Baskı dosyaları" hint="Taşmalı, kesim işaretli, yazılar eğriye çevrili." />
             <StaggerGrid className="grid gap-4 md:grid-cols-2">
               {print.map((p) => (
-                <motion.div key={p.id} variants={itemVariants} className="flex gap-5 rounded-3xl border border-line bg-white p-5">
+                <motion.div key={p.id} variants={itemVariants} className="flex gap-5 rounded-2xl border border-line bg-white p-5">
                   <div className="checker grid w-36 shrink-0 place-items-center rounded-2xl p-3">
                     {p.pngs[0] && (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -429,7 +429,7 @@ export function KitViewer() {
                     )}
                   </div>
                   <div className="flex min-w-0 flex-col">
-                    <p className="font-display text-xl font-extrabold">{p.name}</p>
+                    <p className="font-display text-xl font-medium tracking-[-0.03em]">{p.name}</p>
                     <p className="text-sm text-graphite">{p.size}</p>
                     <div className="mt-auto flex flex-wrap gap-2 pt-4">
                       <Download href={`/api/kits/${slug}/files/${p.pdf}`}>PDF ↓</Download>
@@ -493,12 +493,12 @@ export function KitList() {
           Yeni kit
         </Link>
       </nav>
-      <h1 className="mt-10 font-display text-5xl font-extrabold">Kitlerin</h1>
+      <h1 className="mt-10 font-display text-5xl font-medium tracking-[-0.03em]">Kitlerin</h1>
       <p className="mt-2 text-graphite">Bu bilgisayarda üretilen markalar. Birini aç, gez, indir.</p>
       {error && <p className="mt-10 text-graphite">Kitler okunamadı: {error}</p>}
       {!kits && !error && <p className="mt-10 animate-pulse text-graphite">Yükleniyor…</p>}
       {kits?.length === 0 && (
-        <div className="mt-10 rounded-3xl border border-dashed border-line p-10 text-center">
+        <div className="mt-10 rounded-2xl border border-dashed border-line p-10 text-center">
           <p className="text-graphite">Henüz kit yok.</p>
           <Link href="/studio" className="mt-4 inline-block font-semibold underline">
             İlk kitini oluştur
@@ -509,13 +509,13 @@ export function KitList() {
         <StaggerGrid className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {kits.map((k) => (
             <motion.div key={k.slug} variants={itemVariants} whileHover={{ y: -6 }} transition={pop}>
-              <Link href={k.phase === "kit" ? `/kits/${k.slug}` : `/studio?kit=${k.slug}`} className="block overflow-hidden rounded-3xl border border-line bg-white">
+              <Link href={k.phase === "kit" ? `/kits/${k.slug}` : `/studio?kit=${k.slug}`} className="block overflow-hidden rounded-2xl border border-line bg-white">
                 <div className="grid aspect-[4/3] place-items-center p-10" style={{ background: k.colors[0] ?? "#fff" }}>
                   {k.logo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={`/api/kits/${k.slug}/files/${k.logo}`} alt="" className="max-h-full max-w-full object-contain" />
                   ) : (
-                    <span className="font-display text-3xl font-extrabold" style={{ color: k.colors[1] ? k.colors[1] : undefined }}>
+                    <span className="font-display text-3xl font-medium tracking-[-0.03em]" style={{ color: k.colors[1] ? k.colors[1] : undefined }}>
                       {k.name}
                     </span>
                   )}
@@ -527,7 +527,7 @@ export function KitList() {
                 </div>
                 <div className="px-5 py-4">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate font-display text-xl font-extrabold">{k.name}</p>
+                    <p className="truncate font-display text-xl font-medium tracking-[-0.03em]">{k.name}</p>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${k.phase === "kit" ? "bg-done/15" : "bg-signal/30"}`}>
                       {k.phase === "kit" ? `${k.done}/${k.total} hazır` : "Aday seçimi"}
                     </span>
