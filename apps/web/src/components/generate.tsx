@@ -242,6 +242,15 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
         onRun={() => setConfirm({ label: pending.length ? "Adaylar üretilsin mi?" : "Kit üretilsin mi?", credits, jobs: jobsToRun, body: {} })}
       />
 
+      {demo && (
+        <p className="mt-3 flex items-start gap-2.5 rounded-2xl bg-signal/10 px-4 py-3 text-[13.5px] leading-relaxed">
+          <Icon name="alert" className="mt-[3px]" />
+          <span>
+            <b className="font-medium">Demo stüdyosundasın.</b> Buradaki logo, maskot ve mockup&apos;lar örnek şekillerdir, gerçek tasarım değil. Gerçeğini üretmek için stüdyoyu{" "}
+            <code className="font-mono text-[12.5px]">pnpm dev</code> ile aç.
+          </span>
+        </p>
+      )}
       {(error || failed) && (
         <p role="alert" className="mt-3 flex items-start gap-2.5 rounded-2xl bg-signal/10 px-4 py-3 text-[13.5px] leading-relaxed">
           <Icon name="alert" className="mt-[3px]" />
@@ -633,9 +642,9 @@ function MarkSet({ title, files, slug, version }: { title: string; files: string
     <StaggerGrid className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4">
       {files.map((f) => (
         <motion.figure key={f} variants={itemVariants}>
-          <div className={`grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl p-5 ring-1 ring-inset ring-black/[0.07] ${/-(transparent|mono)\./.test(f) ? "checker" : "bg-white"}`}>
+          <div className={`relative aspect-[4/3] overflow-hidden rounded-2xl ring-1 ring-inset ring-black/[0.07] ${/-(transparent|mono)\./.test(f) ? "checker" : "bg-white"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="max-h-full max-w-full rounded-md object-contain" />
+            <img src={`/api/kits/${slug}/files/${f}?v=${version}`} alt={`${title}: ${variantLabel(f)}`} className="absolute inset-0 h-full w-full object-contain p-5" />
           </div>
           <figcaption className="mt-2 flex items-center justify-between text-[14px] font-medium">
             {variantLabel(f)}
