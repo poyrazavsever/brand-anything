@@ -155,37 +155,23 @@ The main way in is the agent skill, [`skills/brand-anything/SKILL.md`](skills/br
 
 To browse the kit, run `BRAND_KITS_DIR=<project>/brand pnpm dev` in the clone and open `http://localhost:3000/kits/<name>`.
 
-### A finished example
+### Examples
 
-[`examples/somun`](examples/somun) is a made-up neighbourhood bakery: a brief (`brand.json`) and a logo, nothing else. Everything local is built from them without credits:
+Two finished brands ship with the repository. Each is only a brief (`brand.json`) and a logo; everything else is built from them.
 
-```bash
-pnpm ba init examples/somun/brand.json     # → kits/somun/
-pnpm ba print kits/somun                   # print and digital files
-pnpm ba brandbook kits/somun               # the brand book
-```
-
-<img alt="Somun's identity board: logo, palette, type and business cards" src="examples/somun/showcase.jpg" width="720" />
-
-The board above is the one step that spends credits: `pnpm ba run kits/somun` renders it, the app icon and a mockup per item from the finished artwork (≈ 37 Higgsfield credits; `--dry-run` shows the price first).
-
-### A brand that already has a logo
-
-[`examples/ostim-teknik`](examples/ostim-teknik) starts from an existing identity: OSTİM Teknik Üniversitesi, a foundation university in Ankara. No logo is generated; the kit is built around the one they have.
-
-<img alt="OSTİM Teknik Üniversitesi logo" src="examples/ostim-teknik/logo.svg" width="360" />
+| [Somun](examples/somun) | [OSTİM Teknik Üniversitesi](examples/ostim-teknik) |
+|---|---|
+| <img alt="Somun's identity board: logo, palette, type and business cards" src="examples/somun/showcase.jpg" width="420" /> | <img alt="OSTİM Teknik Üniversitesi identity board: logo on light, burgundy and dark grounds, palette, type and business cards" src="examples/ostim-teknik/showcase.jpg" width="420" /> |
+| A made-up neighbourhood bakery, designed from scratch. The board is rendered in 3D by the provider. | A real university in Ankara that already has its logo: the kit is built around it. The board is drawn by code, without credits. |
 
 ```bash
-pnpm ba init examples/ostim-teknik/brand.json     # → kits/ostim-teknik-universitesi/
-pnpm ba print kits/ostim-teknik-universitesi      # print and digital files
-pnpm ba brandbook kits/ostim-teknik-universitesi  # the brand book
+pnpm ba init examples/somun/brand.json     # → kits/somun/   (or examples/ostim-teknik/brand.json)
+pnpm ba print kits/somun                   # print and digital files, no credits
+pnpm ba brandbook kits/somun               # the brand book, no credits
+pnpm ba run kits/somun --dry-run           # price of the photographic mockups (≈ 37 Higgsfield credits)
 ```
 
-<img alt="OSTİM Teknik Üniversitesi identity board: logo on light, burgundy and dark grounds, palette, type and business cards" src="examples/ostim-teknik/showcase.jpg" width="720" />
-
-Everything here is drawn by code, without credits. The burgundy and the grey come from the logo, the reverse version turns white because burgundy would vanish on a dark ground, and the favicon is the symbol cut out of the lockup.
-
-> An unofficial demonstration, not affiliated with or endorsed by the university. The name and logo belong to OSTİM Teknik Üniversitesi. `logo.svg` is redrawn from a 300 px image (the lettering in Montserrat), so use the university's own files for real work.
+> The OSTİM Teknik kit is an unofficial demonstration, not affiliated with or endorsed by the university; the name and logo belong to them. `logo.svg` is redrawn from a 300 px image (the lettering in Montserrat), so use the university's own files for real work.
 
 ## Project structure
 
