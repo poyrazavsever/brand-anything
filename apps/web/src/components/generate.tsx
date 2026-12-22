@@ -4,12 +4,12 @@ import type { StoredLogo } from "./logo-step";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { APPLICATIONS, type ApprovalSlot, type BrandSpec } from "@brand-anything/core";
+import { APPLICATIONS, designId, designsOf, parseDesignId, type ApprovalSlot, type BrandSpec } from "@brand-anything/core";
 import type { JobView, KitStatus } from "@brand-anything/providers";
 import { StaggerGrid, itemVariants, pop } from "./motion-kit";
 
 type RunInfo = { running: boolean; log: string[]; error?: string; finishedAt?: string; result?: { revoked: ApprovalSlot[]; failed: { id: string; error: string }[] } };
-type Status = KitStatus & {
+export type Status = KitStatus & {
   run: RunInfo;
   provider: "higgsfield" | "fal" | "replicate" | "demo";
   providerLabel: string;
@@ -21,10 +21,10 @@ function money(n: number, unit: Status["unit"]): string {
   if (unit.label !== "USD") return String(n);
   return `${unit.approximate ? "≈ " : ""}$${n.toFixed(2)}`;
 }
-type Estimate = { total: number; perJob: Record<string, number>; cached: string[] };
-type Pending = { label: string; credits?: number; jobs?: number; body: { only?: string[]; force?: boolean } };
+export type Estimate = { total: number; perJob: Record<string, number>; cached: string[] };
+export type Pending = { label: string; credits?: number; jobs?: number; body: { only?: string[]; force?: boolean } };
 
-async function api<T>(url: string, body?: unknown): Promise<T> {
+export async function api<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `İstek başarısız (${res.status})`);
@@ -110,8 +110,11 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
   const mascots = byStage("mascot");
   const kitJobs = status?.jobs.filter((j) => j.job.phase === "kit") ?? [];
   const mockupCount = useMemo(
-    () => spec.applications.filter((id) => APPLICATIONS.find((a) => a.id === id && a.group !== "digital")).length,
-    [spec.applications],
+    () =>
+      spec.applications
+        .filter((id) => APPLICATIONS.find((a) => a.id === id && a.group !== "digital"))
+        .reduce((n, id) => n + (status ? designsOf(status.spec, id).length : 1), 0),
+    [spec.applications, status],
   );
 
   // Print files are local and free: render them as soon as the logo is picked or the brief changes.
@@ -395,8 +398,8 @@ export function GenerateStep({ spec, logo }: { spec: BrandSpec; logo?: StoredLog
             <p className="rounded-2xl bg-signal/10 px-4 py-3 text-sm">Baskı dosyaları hazırlanamadı: {printError}</p>
           ) : (
             <StaggerGrid className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
-              {status.print.printable.map((id) => {
-                const file = status.print.files.find((f) => f.id === id) ?? { id, name: APPLICATIONS.find((a) => a.id === id)?.name ?? id, size: "", pdf: "", svgs: [], pngs: [] };
+              {status.print.printable.flatMap((app) => designsOf(status.spec, app).map((_, i) => designId(app, i))).map((id) => {
+                const file = status.print.files.find((f) => f.id === id) ?? { id, name: parseDesignId(id)?.name ?? id, size: "", pdf: "", svgs: [], pngs: [] };
                 return (
                   <PrintCard
                     key={id}
@@ -670,7 +673,7 @@ function MarkSet({ title, files, slug, version, note = "palete birebir SVG" }: {
 }
 
 /** Spending is always confirmed in a dialog that pops over the page. */
-function ConfirmDialog({
+export function ConfirmDialog({
   pending,
   demo,
   provider,
@@ -765,7 +768,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 const JOB_LABEL: Record<string, string> = { "app-icon": "Uygulama ikonu" };
 const jobLabel = (id: string) => {
   if (JOB_LABEL[id]) return JOB_LABEL[id];
-  if (id.startsWith("mockup-")) return APPLICATIONS.find((a) => `mockup-${a.id}` === id)?.name ?? id;
+  if (id.startsWith("mockup-")) return parseDesignId(id.slice("mockup-".length))?.name ?? id;
   const [kind, n] = id.split("-");
   return `${kind === "mascot" ? "Maskot" : "Logo"} ${n}`;
 };

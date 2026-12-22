@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { APPLICATIONS } from "./catalog";
+import { FIXED_POSITION, NO_DESIGNS, ON_PRODUCT, PLAIN_DESIGN, designId, designIdeas, parseDesignId, withStarterDesigns } from "./products";
 import { initials, logoCandidates, logoSpellsName, pendingApprovals, planJobs } from "./prompts";
 import { REFERENCES } from "./references";
 import { referenceImageJobs } from "./reference-images";
@@ -194,4 +195,37 @@ test("the agent skill Claude Code loads is the same as the published one", () =>
   const root = new URL("../../../", import.meta.url);
   const read = (p: string) => readFileSync(new URL(p, root), "utf8").replace(/\r\n/g, "\n");
   assert.equal(read(".claude/skills/brand-anything/SKILL.md"), read("skills/brand-anything/SKILL.md"), "copy skills/brand-anything/SKILL.md to .claude/skills/");
+});
+
+const ready = (patch: Partial<BrandSpec> = {}) => spec({ logoType: { ids: ["lt-symbol"], note: "" }, mascot: { ids: ["ms-none"], note: "" }, approvals: { logo: "logo-1" }, applications: ["hoodie", "mug"], ...patch });
+
+test("every design of a product gets its own mockup job, made from its own print files", () => {
+  const plain = planJobs(ready()).filter((j) => j.stage === "mockup");
+  assert.deepEqual(plain.map((j) => [j.id, j.artwork]), [["mockup-hoodie", "hoodie"], ["mockup-mug", "mug"]]);
+  const idea = designIdeas(ready(), "hoodie")[0];
+  const jobs = planJobs(ready({ products: { hoodie: [PLAIN_DESIGN, idea] } })).filter((j) => j.stage === "mockup");
+  assert.deepEqual(jobs.map((j) => j.artwork), ["hoodie", "hoodie-2", "mug"]);
+  // The plain design's job is untouched: a paid mockup stays valid.
+  assert.deepEqual(jobs[0], plain[0]);
+  assert.match(jobs[1].prompt, /seamless pattern tile/);
+  assert.ok(!TURKISH.test(jobs[1].prompt.replace(ready().name, "").replace(ready().idea, "").replace(ready().audience, "")));
+});
+
+test("design ids round-trip and never collide with application ids", () => {
+  for (const a of APPLICATIONS) {
+    assert.equal(parseDesignId(a.id)?.app, a.id);
+    assert.deepEqual([parseDesignId(designId(a.id, 1))?.app, parseDesignId(designId(a.id, 1))?.index], [a.id, 1]);
+  }
+  assert.equal(parseDesignId("nope"), undefined);
+});
+
+test("a new kit starts with a mix of plain and patterned products; existing choices stay", () => {
+  const s = spec({ applications: APPLICATIONS.map((a) => a.id), palette: { colors: PALETTES[0].colors } });
+  const w = withStarterDesigns(s);
+  assert.equal(w.products.hoodie.length, 2);
+  assert.ok(new Set(Object.values(w.products).flat().map((d) => d.pattern)).size > 8);
+  assert.deepEqual(withStarterDesigns(w), w);
+  assert.deepEqual(withStarterDesigns(s, s.applications).products, {});
+  assert.ok(BrandSpecSchema.safeParse(w).success);
+  for (const id of [...ON_PRODUCT, ...FIXED_POSITION, ...NO_DESIGNS]) assert.ok(APPLICATIONS.some((a) => a.id === id), id);
 });

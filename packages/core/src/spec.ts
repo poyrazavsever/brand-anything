@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PATTERN_IDS } from "./patterns";
 import { RENAMED_IDS } from "./references";
 
 /** Every axis is 0..100 — 0 means fully the left label, 100 fully the right. */
@@ -62,6 +63,33 @@ export const ExistingLogoSchema = z.object({
   spellsName: z.boolean().default(false),
 });
 
+/**
+ * One design of a printed product: how it differs from the default layout.
+ * Set in the kit page's product editor; applies to the print file, and the
+ * mockup is generated from that file.
+ */
+export const ProductEditSchema = z.object({
+  /** Fabric, cup or paper color. Unset: from the palette. */
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  /** Which mark is printed. Unset: the layout decides. */
+  mark: z.enum(["logo", "symbol", "mascot"]).optional(),
+  /** A pattern from PATTERNS: all over the product, or inside the layout's colored areas. */
+  pattern: z.enum(PATTERN_IDS).optional(),
+  /** Quiet tone on tone, or palette colors. Unset: what suits the product. */
+  tone: z.enum(["soft", "bold"]).optional(),
+  /** Size of the pattern, 1 = as designed. */
+  density: z.number().min(0.4).max(2.5).default(1),
+  /** The pattern alone, without the logo on it. */
+  bare: z.boolean().default(false),
+  /** One-color print. */
+  mono: z.boolean().default(false),
+  /** Size of the mark, 1 = as designed. */
+  scale: z.number().min(0.3).max(2.5).default(1),
+  /** Shift, as a share of the print area's width and height. */
+  x: z.number().min(-0.5).max(0.5).default(0),
+  y: z.number().min(-0.5).max(0.5).default(0),
+});
+
 /** Applications that were dropped; older brand.json files still list them. */
 export const REMOVED_APPLICATIONS = ["landing-page"];
 
@@ -85,6 +113,8 @@ export const BrandSpecSchema = z.object({
     .default([])
     .transform((ids) => ids.filter((id) => !REMOVED_APPLICATIONS.includes(id))),
   contact: ContactSchema.default({ person: "", role: "", email: "", phone: "", web: "", address: "" }),
+  /** Designs by application id; an application without any has the default one. */
+  products: z.record(z.string(), z.array(ProductEditSchema).max(6)).default({}),
   /** Candidate job ids the user picked, e.g. { logo: "logo-2" }. The kit phase builds on these. */
   approvals: z.object({ logo: z.string().optional(), mascot: z.string().optional() }).default({}),
 });
@@ -95,6 +125,7 @@ export type BrandColor = z.infer<typeof ColorSchema>;
 export type BrandFont = z.infer<typeof FontSchema>;
 export type Pick = z.infer<typeof PickSchema>;
 export type BrandSpec = z.infer<typeof BrandSpecSchema>;
+export type ProductEdit = z.infer<typeof ProductEditSchema>;
 export type Contact = z.infer<typeof ContactSchema>;
 export type ExistingLogo = z.infer<typeof ExistingLogoSchema>;
 
@@ -120,6 +151,7 @@ export function emptySpec(): BrandSpec {
     appIcon: { ids: [], note: "" },
     applications: [],
     contact: { person: "", role: "", email: "", phone: "", web: "", address: "" },
+    products: {},
     approvals: {},
   };
 }

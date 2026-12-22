@@ -8,7 +8,8 @@
 export type Node =
   | { kind: "rect"; x: number; y: number; w: number; h: number; fill: string; r?: number }
   | { kind: "path"; d: string; fill: string; evenOdd?: boolean }
-  | { kind: "group"; x: number; y: number; scale: number; children: Node[] }
+  /** `clip`: a path in the group's own units; children are cut to it. */
+  | { kind: "group"; x: number; y: number; scale: number; children: Node[]; clip?: string }
   | ImageNode;
 
 /**
@@ -31,6 +32,8 @@ export interface Picture {
   /** Pixel size. */
   width: number;
   height: number;
+  /** Decoded pixels, when already at hand. */
+  pixels?: { width: number; height: number; data: Uint8Array | Uint8ClampedArray };
 }
 
 export interface Page {

@@ -129,8 +129,8 @@ export async function listKits(): Promise<KitSummary[]> {
   return kits.filter((k): k is KitSummary => !!k).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 }
 
-export async function estimate(slug: string) {
-  const r = await runKit(kitDir(slug), provider(), { dryRun: true });
+export async function estimate(slug: string, opts: { only?: string[]; force?: boolean } = {}) {
+  const r = await runKit(kitDir(slug), provider(), { dryRun: true, ...opts });
   return { total: r.estimate?.total ?? 0, perJob: r.estimate?.perJob ?? {}, cached: r.cached };
 }
 
@@ -161,4 +161,13 @@ export function printKit(slug: string) {
     prints.set(slug, p);
   }
   return p;
+}
+
+/** Runs a design change once no render is busy with the kit's files; refused while images are being generated from them. */
+export async function changeDesigns(slug: string, change: (dir: string) => Promise<unknown>) {
+  if (runInfo(slug).running) throw new Error("Üretim sürerken tasarım değiştirilemez; bitmesini bekle.");
+  while (prints.has(slug)) await prints.get(slug)!.catch(() => {});
+  const p = change(kitDir(slug)).finally(() => prints.delete(slug));
+  prints.set(slug, p);
+  await p;
 }

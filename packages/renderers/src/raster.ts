@@ -17,7 +17,7 @@ type Matrix = [number, number, number]; // scale, dx, dy (groups only scale unif
 
 const SS = 4;
 
-function flatten(ops: string, m: Matrix, px: number): Pt[][] {
+export function flatten(ops: string, m: Matrix, px: number): Pt[][] {
   const t = ops.split(/\s+/).filter(Boolean);
   const rings: Pt[][] = [];
   let ring: Pt[] = [];
@@ -70,7 +70,7 @@ function flatten(ops: string, m: Matrix, px: number): Pt[][] {
 }
 
 /** Coverage (0–1) of the polygons in each pixel, inside the given row band. */
-function fill(rings: Pt[][], evenOdd: boolean, width: number, height: number, cov: Float32Array): [number, number] {
+export function fill(rings: Pt[][], evenOdd: boolean, width: number, height: number, cov: Float32Array): [number, number] {
   let minY = Infinity;
   let maxY = -Infinity;
   for (const r of rings) for (const p of r) [minY, maxY] = [Math.min(minY, p[1]), Math.max(maxY, p[1])];
@@ -119,7 +119,7 @@ function span(a: number, b: number, offset: number, cov: Float32Array) {
   if (ib < Math.ceil(b)) cov[offset + ib] += (b - ib) * w;
 }
 
-function hexRgb(hex: string): [number, number, number] {
+export function hexRgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
   const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
@@ -133,9 +133,19 @@ export function rasterizePage(page: Page, widthPx: number): RasterImage {
   const data = new Uint8Array(width * height * 4);
   const cov = new Float32Array(width * height);
 
+  let clip: Float32Array | undefined;
   const paint = (n: Node, m: Matrix) => {
     if (n.kind === "group") {
-      for (const c of n.children) paint(c, [m[0] * n.scale, m[1] + n.x * m[0], m[2] + n.y * m[0]]);
+      const inner: Matrix = [m[0] * n.scale, m[1] + n.x * m[0], m[2] + n.y * m[0]];
+      const outer = clip;
+      if (n.clip) {
+        const mask = new Float32Array(width * height);
+        fill(flatten(pathOps(n.clip), inner, px), false, width, height, mask);
+        if (outer) for (let i = 0; i < mask.length; i++) mask[i] *= outer[i];
+        clip = mask;
+      }
+      for (const c of n.children) paint(c, inner);
+      clip = outer;
       return;
     }
     if (n.kind === "image") {
@@ -176,7 +186,7 @@ export function rasterizePage(page: Page, widthPx: number): RasterImage {
     const [y0, y1] = fill(flatten(ops, m, px), evenOdd, width, height, cov);
     const [r, g, b] = hexRgb(n.fill);
     for (let i = y0 * width; i < y1 * width; i++) {
-      const a = Math.min(1, cov[i]);
+      const a = Math.min(1, cov[i]) * (clip ? Math.min(1, clip[i]) : 1);
       if (a <= 0) continue;
       const o = i * 4;
       const da = data[o + 3] / 255;

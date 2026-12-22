@@ -170,7 +170,7 @@ function draw(n: Node, image: (p: Picture) => string): string {
     case "path":
       return n.d ? `${rgb(n.fill)}\n${pathOps(n.d)}\n${n.evenOdd ? "f*" : "f"}` : "";
     case "group":
-      return `q\n${f(n.scale)} 0 0 ${f(n.scale)} ${f(n.x)} ${f(n.y)} cm\n${n.children.map((c) => draw(c, image)).join("\n")}\nQ`;
+      return `q\n${f(n.scale)} 0 0 ${f(n.scale)} ${f(n.x)} ${f(n.y)} cm\n${n.clip ? `${pathOps(n.clip)}\nW n\n` : ""}${n.children.map((c) => draw(c, image)).join("\n")}\nQ`;
     case "image": {
       const r = imageRect(n);
       // y points down here, so the unit square is flipped back to draw upright

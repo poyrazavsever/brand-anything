@@ -5,3 +5,5 @@ export * from "./foundations";
 export * from "./catalog";
 export * from "./prompts";
 export * from "./reference-images";
+export * from "./patterns";
+export * from "./products";

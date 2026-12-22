@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { BrandSpecSchema } from "@brand-anything/core";
+import { BrandSpecSchema, withStarterDesigns } from "@brand-anything/core";
 import { kitSlug, readSpec, setExistingLogo, writeSpec } from "@brand-anything/providers";
 import { guard, kitDir, listKits, status } from "@/lib/kits";
 import { decodeDataUri } from "@/lib/logo";
@@ -35,6 +35,8 @@ export async function POST(req: Request) {
     ...parsed.data,
     existingLogo: incoming && (same ? { ...prev!.existingLogo!, spellsName: incoming.spellsName } : { ...incoming, file: "" }),
     approvals: prev?.approvals ?? {},
+    // Designs are edited on the kit page. Applications new to the kit start with a mix of plain and patterned ones.
+    products: withStarterDesigns({ ...parsed.data, products: prev?.products ?? parsed.data.products }, prev?.applications).products,
   });
   const bytes = decodeDataUri(body.logo?.data);
   if (incoming && !same && bytes) {

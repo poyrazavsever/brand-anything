@@ -10,17 +10,17 @@ import { bleedRect, contrast, fit, markOn, on, size, text, type Ctx } from "./te
 import { wrap } from "./text";
 
 type Box = { x: number; y: number; w: number; h: number };
-type Template = (ctx: Ctx) => Page[];
+export type Template = (ctx: Ctx) => Page[];
 
 const f = (n: number) => String(Math.round(n * 1000) / 1000);
-const circle = (cx: number, cy: number, r: number, fill: string): Node => ({ kind: "path", d: ellipsePath(cx, cy, r, r), fill });
-const poly = (pts: [number, number][], fill: string): Node => ({ kind: "path", d: `M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}Z`, fill });
-const hero = (ctx: Ctx, ground: string): Mark => ctx.mascot ?? markOn(ctx, ground);
+export const circle = (cx: number, cy: number, r: number, fill: string): Node => ({ kind: "path", d: ellipsePath(cx, cy, r, r), fill });
+export const poly = (pts: [number, number][], fill: string): Node => ({ kind: "path", d: `M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}Z`, fill });
+export const hero = (ctx: Ctx, ground: string): Mark => ctx.mascot ?? markOn(ctx, ground);
 /** The palette color used for small highlights on `ground`: primary or accent if visible there, else the text color. */
-const spot = (ctx: Ctx, ground: string) => [ctx.c.accent, ctx.c.primary].find((c) => contrast(c, ground) >= 1.8) ?? on(ctx, ground);
+export const spot = (ctx: Ctx, ground: string) => [ctx.c.accent, ctx.c.primary].find((c) => contrast(c, ground) >= 1.8) ?? on(ctx, ground);
 
 /** The logo in `b`, with the brand name under it when the logo doesn't spell it. */
-function lockup(ctx: Ctx, b: Box, ground: string, mark: Mark = markOn(ctx, ground)): Node[] {
+export function lockup(ctx: Ctx, b: Box, ground: string, mark: Mark = markOn(ctx, ground)): Node[] {
   const named = ctx.nameInLogo && mark !== ctx.mascot;
   if (named) return [placeMark(mark, b).node];
   const cap = Math.min(b.h * 0.24, b.w * 0.3);
@@ -32,7 +32,7 @@ function lockup(ctx: Ctx, b: Box, ground: string, mark: Mark = markOn(ctx, groun
 }
 
 /** Wrapped body text; returns nothing for an empty string. */
-function paragraph(ctx: Ctx, s: string, o: { x: number; y: number; w: number; size: number; fill: string; max?: number; anchor?: "start" | "middle" }): Node[] {
+export function paragraph(ctx: Ctx, s: string, o: { x: number; y: number; w: number; size: number; fill: string; max?: number; anchor?: "start" | "middle" }): Node[] {
   if (!s) return [];
   const all = wrap(ctx.o, s, ctx.body, o.size, o.w);
   const max = o.max ?? 6;
@@ -41,7 +41,7 @@ function paragraph(ctx: Ctx, s: string, o: { x: number; y: number; w: number; si
   return cut.map((l, i) => text(ctx, l, { font: ctx.body, size: o.size, x: o.x, y: o.y + i * o.size * 1.4, fill: o.fill, anchor: o.anchor }));
 }
 
-const contacts = (ctx: Ctx) => [ctx.contact.web, ctx.contact.email, ctx.contact.phone, ctx.contact.address].filter(Boolean);
+export const contacts = (ctx: Ctx) => [ctx.contact.web, ctx.contact.email, ctx.contact.phone, ctx.contact.address].filter(Boolean);
 
 // ── Stationery ───────────────────────────────────────────────────────────
 
@@ -372,7 +372,7 @@ const bookCover: Template = (ctx) => {
 // ── Signage ──────────────────────────────────────────────────────────────
 
 /** Mark and name side by side, centered in a wide box. */
-function wide(ctx: Ctx, b: Box, ground: string): Node[] {
+export function wide(ctx: Ctx, b: Box, ground: string): Node[] {
   const mark = markOn(ctx, ground);
   if (ctx.nameInLogo) return [placeMark(mark, b).node];
   const gap = b.h * 0.25;
@@ -423,11 +423,22 @@ export const MORE_TEMPLATES: Record<string, Template> = {
   notebook,
   "id-badge": idBadge,
   stamp,
+  polo: chestAndBack("polo"),
+  "long-sleeve": chestAndBack("long-sleeve"),
+  "tank-top": chestAndBack("tank-top"),
+  "varsity-jacket": chestAndBack("varsity-jacket"),
   sweatshirt: chestAndBack("sweatshirt"),
   hoodie: chestAndBack("hoodie"),
   cap,
   apron,
   thermos: wrapAround("thermos"),
+  "water-bottle": wrapAround("water-bottle", 0.12),
+  "espresso-cup": wrapAround("espresso-cup", 0.14),
+  "enamel-mug": wrapAround("enamel-mug", 0.14),
+  tumbler: wrapAround("tumbler", 0.14),
+  candle: wrapAround("candle", 0.18),
+  can: wrapAround("can", 0.16),
+  tin: wrapAround("tin", 0.16),
   "paper-bag": paperBag,
   keychain: disc("keychain", true),
   sticker,

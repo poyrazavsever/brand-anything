@@ -16,19 +16,25 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join, relative, sep } from "node:path";
 import {
   BrandSpecSchema,
   APPLICATIONS,
   EXISTING_LOGO_PNG,
+  ProductEditSchema,
+  MAX_DESIGNS,
+  designId,
+  designsOf,
   hasExistingLogo,
   logoReady,
+  parseDesignId,
   pendingApprovals,
   planJobs,
   type ApprovalSlot,
   type BrandSpec,
   type GenerationJob,
+  type ProductEdit,
 } from "@brand-anything/core";
 import type { BrandColor } from "@brand-anything/core";
 import {
@@ -37,6 +43,10 @@ import {
   fontkitOutliner,
   fontsFor,
   loadGoogleFonts,
+  makeCtx,
+  marksOf,
+  photoPicture,
+  productPages,
   markFromSvg,
   normalizeSvg,
   pageToSvg,
@@ -152,7 +162,7 @@ export interface BrandbookStatus {
 }
 
 export interface PrintFile {
-  /** Application id, e.g. "business-card". */
+  /** Design id: the application ("hoodie") or one of its further designs ("hoodie-2"). */
   id: string;
   name: string;
   /** "85 × 55 mm · 3 mm taşma" */
@@ -161,9 +171,13 @@ export interface PrintFile {
   svgs: string[];
   /** One PNG per page (trim area): previews, and the artwork mockups are generated from. */
   pngs: string[];
+  /** Hash of the drawing: unchanged documents aren't rendered again. */
+  hash?: string;
 }
 
 export interface PrintStatus {
+  /** Marks the brand can put on a product (logo, symbol, mascot). */
+  marks: ReturnType<typeof marksOf>;
   /** Selected applications that have a print template. */
   printable: string[];
   /** The logo is approved, so print files can be rendered. */
@@ -184,13 +198,13 @@ const fileHashes = (kitDir: string, files: string[]) =>
 
 function printHash(kitDir: string, spec: BrandSpec): string {
   const input = {
-    v: 4, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves
+    v: 5, // 2: page PNGs, 3: one-color logo on brand colors, templates for the whole catalog, 4: the logo files themselves, 5: product designs
     marks: fileHashes(kitDir, ["logo/approved/logo-transparent.svg", "logo/approved/logo-reverse.svg", "logo/approved/logo-mono.svg", "mascot/approved/mascot-transparent.svg"]),
     name: spec.name,
     idea: spec.idea,
     palette: spec.palette.colors,
     typography: spec.typography,
-    applications: spec.applications.filter((a) => PRINTABLE.includes(a)),
+    applications: spec.applications.filter((a) => PRINTABLE.includes(a)).map((a) => [a, designsOf(spec, a)]),
     contact: spec.contact,
     approvals: spec.approvals,
     existingLogo: spec.existingLogo,
@@ -202,10 +216,10 @@ async function printStatus(kitDir: string, spec: BrandSpec): Promise<PrintStatus
   const printable = spec.applications.filter((a) => PRINTABLE.includes(a));
   const manifestFile = join(/*turbopackIgnore: true*/ kitDir, PRINT_MANIFEST);
   const manifest = existsSync(manifestFile)
-    ? (JSON.parse(await readFile(manifestFile, "utf8")) as { hash: string; files: PrintFile[] })
+    ? (JSON.parse(await readFile(manifestFile, "utf8")) as { hash: string; files: PrintFile[]; marks?: PrintStatus["marks"] })
     : undefined;
   const ready = logoReady(spec) && existsSync(join(/*turbopackIgnore: true*/ kitDir, "logo/approved/logo-transparent.svg"));
-  return { printable, ready, files: manifest?.files ?? [], upToDate: !!manifest && manifest.hash === printHash(kitDir, spec) };
+  return { marks: manifest?.marks ?? ["logo"], printable, ready, files: manifest?.files ?? [], upToDate: !!manifest && manifest.hash === printHash(kitDir, spec) };
 }
 
 const DIGITAL_MANIFEST = "digital/manifest.json";
@@ -407,10 +421,17 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
   const docs = renderPrintDocs(assets, outliner);
 
   const dir = join(kitDir, "print");
-  await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
+  const before = new Map(status.print.files.map((f) => [f.id, f]));
   const files: PrintFile[] = [];
   for (const doc of docs) {
+    // Only changed documents are drawn again: editing one product stays quick.
+    const hash = createHash("sha1").update(JSON.stringify([1, spec.name, doc])).digest("hex").slice(0, 16);
+    const prev = before.get(doc.id);
+    if (prev?.hash === hash && [prev.pdf, ...prev.svgs, ...prev.pngs].every((f) => existsSync(join(kitDir, f)))) {
+      files.push(prev);
+      continue;
+    }
     const pdf = `print/${doc.id}.pdf`;
     await writeFile(join(kitDir, pdf), pagesToPdf(doc.pages, `${spec.name} · ${doc.name}`));
     const svgs: string[] = [];
@@ -423,9 +444,11 @@ export async function renderPrint(kitDir: string, opts: { outliner?: Outliner } 
       pngs.push(`${base}.png`);
     }
     const p = doc.pages[0];
-    files.push({ id: doc.id, name: doc.name, size: `${p.w} × ${p.h} mm${p.bleed ? ` · ${p.bleed} mm taşma` : ""}`, pdf, svgs, pngs });
+    files.push({ id: doc.id, name: doc.name, size: `${p.w} × ${p.h} mm${p.bleed ? ` · ${p.bleed} mm taşma` : ""}`, pdf, svgs, pngs, hash });
   }
-  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(kitDir, spec), files }, null, 2) + "\n");
+  const keep = new Set(files.flatMap((f) => [f.pdf, ...f.svgs, ...f.pngs]));
+  for (const f of await readdir(dir)) if (!keep.has(`print/${f}`)) await rm(join(dir, f), { recursive: true, force: true });
+  await writeFileAtomic(join(kitDir, PRINT_MANIFEST), JSON.stringify({ hash: printHash(kitDir, spec), marks: marksOf(makeCtx(assets, outliner)), files }, null, 2) + "\n");
   return files;
 }
 
@@ -473,6 +496,77 @@ export async function renderDigital(kitDir: string, opts: { outliner?: Outliner 
   return outputs;
 }
 
+// ── Product designs ──────────────────────────────────────────────────────
+
+/** Drawing contexts by kit folder, reused while the brief and the logo stay the same (the editor asks often). */
+const contexts = new Map<string, { hash: string; ctx: ReturnType<typeof makeCtx> }>();
+
+/** One design of a product as page PNGs, without saving anything. Local and free. */
+export async function previewDesign(kitDir: string, app: string, edit: ProductEdit, opts: { outliner?: Outliner; maxPx?: number } = {}): Promise<{ name: string; png: Buffer }[]> {
+  const spec = await readSpec(kitDir);
+  if (!spec) throw new Error(`${kitDir} içinde brand.json yok`);
+  if (!PRINTABLE.includes(app)) throw new Error(`${app} için baskı şablonu yok`);
+  const hash = printHash(kitDir, { ...spec, products: {}, applications: [] });
+  let c = contexts.get(kitDir);
+  if (c?.hash !== hash || opts.outliner) {
+    const outliner = opts.outliner ?? fontkitOutliner(await loadGoogleFonts(fontsFor(spec), join(kitDir, "fonts")));
+    contexts.set(kitDir, (c = { hash, ctx: makeCtx(await markAssets(kitDir, spec), outliner) }));
+  }
+  return productPages(c.ctx, app, edit).filter((p) => p.name !== "dieline").map((p) => ({ name: p.name, png: pageToPng(p, opts.maxPx ?? 700) }));
+}
+
+/** Replaces a product's designs in brand.json and renders its print files. Mockups of changed designs become stale. */
+export async function saveDesigns(kitDir: string, app: string, designs: unknown, opts: { outliner?: Outliner } = {}): Promise<BrandSpec> {
+  const spec = await readSpec(kitDir);
+  if (!spec) throw new Error(`${kitDir} içinde brand.json yok`);
+  if (!spec.applications.includes(app) || !PRINTABLE.includes(app)) throw new Error(`${app} bu kitte düzenlenebilir bir ürün değil`);
+  const parsed = ProductEditSchema.array().min(1).max(MAX_DESIGNS).safeParse(designs);
+  if (!parsed.success) throw new Error(`Geçersiz tasarım: ${parsed.error.issues[0]?.message}`);
+  if (parsed.data.length < designsOf(spec, app).length) throw new Error("Tasarım silmek için removeDesign kullan");
+  const next = { ...spec, products: { ...spec.products, [app]: parsed.data } };
+  await writeSpec(kitDir, next);
+  await renderPrint(kitDir, opts);
+  return next;
+}
+
+/**
+ * Removes one design. The ones after it move up together with their finished
+ * mockups, so nothing paid for is generated again; the removed design's
+ * mockup is kept in archive/.
+ */
+export async function removeDesign(kitDir: string, app: string, index: number, opts: { outliner?: Outliner } = {}): Promise<BrandSpec> {
+  const spec = await readSpec(kitDir);
+  if (!spec) throw new Error(`${kitDir} içinde brand.json yok`);
+  const designs = designsOf(spec, app);
+  if (designs.length < 2 || !designs[index]) throw new Error("Bir ürünün en az bir tasarımı kalmalı");
+  const state = await readState(kitDir);
+  if (state) {
+    const id = (i: number) => `mockup-${designId(app, i)}`;
+    const gone = state.jobs[id(index)];
+    if (gone?.file && existsSync(join(kitDir, gone.file))) {
+      await mkdir(join(kitDir, "archive"), { recursive: true });
+      await rename(join(kitDir, gone.file), join(kitDir, "archive", `${id(index)}-${Date.now()}${extname(gone.file)}`));
+    }
+    delete state.jobs[id(index)];
+    for (let i = index + 1; i < designs.length; i++) {
+      const rec = state.jobs[id(i)];
+      if (!rec) continue;
+      delete state.jobs[id(i)];
+      if (rec.file) {
+        const file = `mockup/${id(i - 1)}${extname(rec.file)}`;
+        if (existsSync(join(kitDir, rec.file))) await rename(join(kitDir, rec.file), join(kitDir, file));
+        rec.file = file;
+      }
+      state.jobs[id(i - 1)] = rec;
+    }
+    await writeFileAtomic(join(kitDir, "jobs.json"), JSON.stringify(state, null, 2) + "\n");
+  }
+  const next = { ...spec, products: { ...spec.products, [app]: designs.filter((_, i) => i !== index) } };
+  await writeSpec(kitDir, next);
+  await renderPrint(kitDir, opts);
+  return next;
+}
+
 // ── Brand book ───────────────────────────────────────────────────────────
 
 const BRANDBOOK_DIR = "brandbook";
@@ -492,11 +586,14 @@ function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | unde
       const file = out?.previews[0];
       return file && present(file) ? [{ name: app.name, detail: out!.size, file, photo: false }] : [];
     }
-    const printed = print.files.find((f) => f.id === id);
-    const mockup = done(`mockup-${id}`);
-    const photo = present(mockup) && /\.(png|jpe?g)$/i.test(mockup!);
-    const file = photo ? mockup : printed?.pngs[0];
-    return present(file) ? [{ name: app.name, detail: printed?.size, file: file!, photo }] : [];
+    return designsOf(spec, id).flatMap((_, i) => {
+      const design = designId(id, i);
+      const printed = print.files.find((f) => f.id === design);
+      const mockup = done(`mockup-${design}`);
+      const photo = present(mockup) && /\.(png|jpe?g)$/i.test(mockup!);
+      const file = photo ? mockup : printed?.pngs[0];
+      return present(file) ? [{ name: parseDesignId(design)!.name, detail: printed?.size, file: file!, photo }] : [];
+    });
   });
   const files = {
     logo: mark("logo", "-transparent"),
@@ -510,7 +607,7 @@ function brandbookInputs(kitDir: string, spec: BrandSpec, state: KitState | unde
   const all = [...Object.values(files), ...apps.map((a) => a.file)].filter(present) as string[];
   const hash = createHash("sha1").update(
     JSON.stringify({
-      v: 4, // 3: flat artwork shown whole on light tiles, 4: only real mockups get photo tiles
+      v: 5, // 3: flat artwork shown whole on light tiles, 4: only real mockups get photo tiles, 5: photos as JPEG
       spec: [spec.name, spec.idea, spec.audience, spec.axes, spec.styleUniverse.ids, spec.palette.colors, spec.typography, spec.applications, spec.approvals],
       files: all.map((f) => [f, createHash("sha1").update(readFileSync(join(/*turbopackIgnore: true*/ kitDir, f))).digest("hex")]),
     }),
@@ -541,13 +638,18 @@ export async function renderBrandbookFile(kitDir: string, opts: { outliner?: Out
   const read = (f: string) => readFile(join(kitDir, f), "utf8");
   const svgMark = async (f?: string, strip = false) => (inputs.present(f) ? markFromSvg(strip ? stripBackground(await read(f!)) : await read(f!)) : undefined);
   const picture = async (f: string) => pictureFrom(new Uint8Array(await readFile(join(kitDir, f))));
+  // Mockups are megabytes of PNG each: the book carries them as JPEG.
+  const photo = async (f: string) => {
+    const bytes = new Uint8Array(await readFile(join(kitDir, f)));
+    return isPng(bytes) ? photoPicture(bytes) : pictureFrom(bytes);
+  };
   const icon = inputs.files.icon
     ? inputs.files.icon.endsWith(".svg")
       ? await svgMark(inputs.files.icon)
       : await picture(inputs.files.icon)
     : undefined;
   const applications = (
-    await Promise.all(inputs.apps.map(async (a) => ({ name: a.name, detail: a.detail, photo: a.photo, picture: await picture(a.file) })))
+    await Promise.all(inputs.apps.map(async (a) => ({ name: a.name, detail: a.detail, photo: a.photo, picture: await (a.photo ? photo : picture)(a.file) })))
   ).filter((a): a is { name: string; detail: string | undefined; photo: boolean; picture: NonNullable<typeof a.picture> } => !!a.picture);
   const has = (d: string) => existsSync(join(kitDir, d));
   const contents = [

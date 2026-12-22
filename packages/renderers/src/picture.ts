@@ -1,5 +1,6 @@
 /** Raster pictures for image nodes: size sniffing and box fitting. */
 import { decodePng, isPng } from "@brand-anything/vectorize";
+import { encodeJpeg, shrink } from "./jpeg";
 import type { ImageNode, Picture } from "./ir";
 
 /** Reads a PNG or JPEG file's pixel size; undefined for other formats (WebP…). */
@@ -30,7 +31,13 @@ export function imageRect(n: ImageNode): { x: number; y: number; w: number; h: n
   return { x: n.x + (n.w - w) / 2, y: n.y + (n.h - h) / 2, w, h };
 }
 
-/** RGBA pixels of a PNG picture (JPEG is not decoded here). */
+/** A photo as a smaller JPEG for embedding; its pixels are kept for the PNG previews. */
+export function photoPicture(png: Uint8Array, maxW = 1400, quality = 86): Picture {
+  const pixels = shrink(decodePng(png), maxW);
+  return { format: "jpeg", bytes: encodeJpeg(pixels, quality), width: pixels.width, height: pixels.height, pixels };
+}
+
+/** RGBA pixels of a picture (a JPEG has them only when it was made here). */
 export function picturePixels(p: Picture) {
-  return p.format === "png" ? decodePng(p.bytes) : undefined;
+  return p.pixels ?? (p.format === "png" ? decodePng(p.bytes) : undefined);
 }

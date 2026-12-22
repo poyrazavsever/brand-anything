@@ -3,11 +3,13 @@
  * approved logo (and mascot), the palette and the type pair. Every template
  * keeps text inside a safe area and paints backgrounds into the bleed.
  */
-import { APPLICATIONS, logoSpellsName, type BrandSpec } from "@brand-anything/core";
+import { APPLICATIONS, designId, designsOf, logoSpellsName, parseDesignId, type BrandSpec } from "@brand-anything/core";
 import { parseColor } from "@brand-anything/vectorize";
 import type { FontRef, Node, Page, PrintDoc } from "./ir";
 import { placeMark, trimMark, type Mark } from "./mark";
-import { MORE_TEMPLATES } from "./more-templates";
+import { EXTRA_TEMPLATES } from "./extra-templates";
+import { MORE_TEMPLATES, lockup } from "./more-templates";
+import { productPages } from "./products";
 import { wrap, type Outliner } from "./text";
 
 export interface BrandAssets {
@@ -35,7 +37,10 @@ export interface Ctx {
   appIcon?: Mark;
   /** The logo already spells the name (wordmark, combination…): don't set it again next to it. */
   nameInLogo: boolean;
+  /** The colors a layout paints with. A product edit may swap one (a black mug), so readable pairs come from `base`. */
   c: { bg: string; ink: string; primary: string; accent: string };
+  /** The palette's own paper and ink with their logo versions. `plain`: always one color; `fixed`: always this mark. */
+  base: { bg: string; ink: string; logo: Mark; logoOnDark: Mark; plain?: boolean; fixed?: Mark };
   display: FontRef;
   body: FontRef;
   /** From the brief; empty fields are left out of every layout. */
@@ -57,9 +62,9 @@ export function contrast(a: string, b: string): number {
 }
 
 /** Ink or paper, whichever reads better on `ground`. */
-export const on = (ctx: Ctx, ground: string) => (contrast(ctx.c.ink, ground) >= contrast(ctx.c.bg, ground) ? ctx.c.ink : ctx.c.bg);
+export const on = (ctx: Ctx, ground: string) => (contrast(ctx.base.ink, ground) >= contrast(ctx.base.bg, ground) ? ctx.base.ink : ctx.base.bg);
 
-const recolor = (nodes: Node[], fill: string): Node[] =>
+export const recolor = (nodes: Node[], fill: string): Node[] =>
   nodes.map((n) => (n.kind === "group" ? { ...n, children: recolor(n.children, fill) } : n.kind === "image" ? n : { ...n, fill }));
 const fillsOf = (nodes: Node[]): string[] => nodes.flatMap((n) => (n.kind === "group" ? fillsOf(n.children) : n.kind === "image" ? [] : [n.fill]));
 
@@ -69,9 +74,12 @@ const fillsOf = (nodes: Node[]): string[] => nodes.flatMap((n) => (n.kind === "g
  * one-color logo.
  */
 export function markOn(ctx: Ctx, ground: string): Mark {
-  if (ground === ctx.c.bg) return ctx.logo;
-  if (ground === ctx.c.ink) return ctx.logoOnDark;
-  const mark = on(ctx, ground) === ctx.c.ink ? ctx.logo : ctx.logoOnDark;
+  const { base } = ctx;
+  if (base.fixed) return base.fixed;
+  if (base.plain) return ctx.mono(on(ctx, ground));
+  if (ground === base.bg) return base.logo;
+  if (ground === base.ink) return base.logoOnDark;
+  const mark = on(ctx, ground) === base.ink ? base.logo : base.logoOnDark;
   return fillsOf(mark.nodes).every((c) => contrast(c, ground) >= 1.4) ? mark : ctx.mono(on(ctx, ground));
 }
 
@@ -157,7 +165,7 @@ function letterhead(ctx: Ctx): Page[] {
   return [{ name: "page", w, h, bleed, nodes }];
 }
 
-function poster(id: string) {
+export function poster(id: string) {
   return (ctx: Ctx): Page[] => {
     const { w, h, bleed } = size(id);
     const u = w / 297; // A3 is the reference
@@ -188,7 +196,7 @@ function tshirt(ctx: Ctx): Page[] {
   const { w, h } = size("tshirt");
   const hero = ctx.mascot ?? ctx.logo;
   const back: Node[] = [placeMark(hero, { x: 40, y: 30, w: w - 80, h: 230 }).node];
-  if (!ctx.nameInLogo || ctx.mascot) back.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 30, w - 60), x: w / 2, y: 310, fill: ctx.c.ink, anchor: "middle" }));
+  if (!ctx.nameInLogo || ctx.mascot) back.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 30, w - 60), x: w / 2, y: 310, fill: on(ctx, ctx.c.bg), anchor: "middle" }));
   return [
     { name: "front", w, h, bleed: 0, nodes: [placeMark(ctx.logo, { x: w / 2 - 45, y: 40, w: 90, h: 70 }).node] },
     { name: "back", w, h, bleed: 0, nodes: back },
@@ -199,7 +207,7 @@ function toteBag(ctx: Ctx): Page[] {
   const { w, h } = size("tote-bag");
   const hero = ctx.mascot ?? ctx.logo;
   const nodes: Node[] = [placeMark(hero, { x: 60, y: 35, w: w - 120, h: 170 }).node];
-  if (!ctx.nameInLogo || ctx.mascot) nodes.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 24, w - 80), x: w / 2, y: 255, fill: ctx.c.ink, anchor: "middle" }));
+  if (!ctx.nameInLogo || ctx.mascot) nodes.push(text(ctx, ctx.spec.name, { font: ctx.display, size: fit(ctx, ctx.spec.name, ctx.display, 24, w - 80), x: w / 2, y: 255, fill: on(ctx, ctx.c.bg), anchor: "middle" }));
   return [{ name: "print", w, h, bleed: 0, nodes }];
 }
 
@@ -298,6 +306,9 @@ function showcase(ctx: Ctx): Page[] {
   return [{ name: "board", w, h, bleed: 0, nodes }];
 }
 
+/** The mark (with the name under it, if it doesn't spell it) in a box on `ground`. */
+export const placeLockup = (ctx: Ctx, b: { x: number; y: number; w: number; h: number }, ground: string): Node[] => lockup(ctx, b, ground, ctx.base.fixed ?? markOn(ctx, ground));
+
 export const TEMPLATES: Record<string, (ctx: Ctx) => Page[]> = {
   "business-card": businessCard,
   letterhead,
@@ -309,17 +320,18 @@ export const TEMPLATES: Record<string, (ctx: Ctx) => Page[]> = {
   mug,
   "showcase-3d": showcase,
   ...MORE_TEMPLATES,
+  ...EXTRA_TEMPLATES,
 };
 
 /** Application ids that have a print template. */
 export const PRINTABLE = Object.keys(TEMPLATES);
 
-/** Print documents for the brief's selected applications that have a template. */
+/** Print documents for the brief's selected applications that have a template, one per design. */
 export function renderPrintDocs(assets: BrandAssets, o: Outliner, only?: string[]): PrintDoc[] {
   const ctx = makeCtx(assets, o);
   return (only ?? ctx.spec.applications)
     .filter((id) => TEMPLATES[id])
-    .map((id) => ({ id, name: APPLICATIONS.find((a) => a.id === id)!.name, pages: TEMPLATES[id](ctx) }));
+    .flatMap((id) => designsOf(ctx.spec, id).map((design, i) => ({ id: designId(id, i), name: parseDesignId(designId(id, i))!.name, pages: productPages(ctx, id, design) })));
 }
 
 /** Colours, fonts and trimmed marks every layout draws from. */
@@ -331,11 +343,13 @@ export function makeCtx(assets: BrandAssets, o: Outliner): Ctx {
   const primary = role("primary") ?? ink;
   const logo = trimMark(assets.logo);
   const mono = trimMark(assets.logoMono ?? assets.logo);
+  const logoOnDark = trimMark(assets.logoOnDark);
   const ctx: Ctx = {
     spec,
     o,
     logo,
-    logoOnDark: trimMark(assets.logoOnDark),
+    logoOnDark,
+    base: { bg, ink, logo, logoOnDark },
     mono: (fill) => (assets.logoMono ? { ...mono, nodes: recolor(mono.nodes, fill) } : contrast(fill, bg) < contrast(fill, ink) ? trimMark(assets.logoOnDark) : logo),
     mascot: assets.mascot && trimMark(assets.mascot),
     appIcon: assets.appIcon,

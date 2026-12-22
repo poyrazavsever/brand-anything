@@ -29,11 +29,13 @@ import {
   GROUP_LABELS,
   PALETTES,
   ProductTypeSchema,
+  PATTERNS,
   STEPS,
   TYPE_PAIRS,
   defaultApplications,
   planJobs,
   referencesFor,
+  withStarterDesigns,
   type ApprovalSlot,
   type ReferenceCategory,
 } from "@brand-anything/core";
@@ -97,6 +99,7 @@ function catalog() {
     logoType: refs("logo-type"),
     mascot: refs("mascot"),
     appIcon: refs("app-icon"),
+    patterns: PATTERNS,
     applications: APPLICATIONS.map((a) => ({ id: a.id, name: a.name, group: GROUP_LABELS[a.group], size: a.size, bleed: a.bleed })),
     defaultApplications: Object.fromEntries(ProductTypeSchema.options.map((t) => [t, defaultApplications(t)])),
   };
@@ -117,6 +120,7 @@ if (command === "catalog") {
     list("mascot (tek; ms-none = yok)", c.mascot);
     list("appIcon (çoklu)", c.appIcon);
     list("applications", c.applications);
+    list("patterns (products.<application>[].pattern)", c.patterns);
     console.log("\nTam değerler (renkler, fontlar, ölçüler): brand-anything catalog --json");
   }
   process.exit(0);
@@ -146,6 +150,8 @@ async function resolveKit(path: string, importFile = false): Promise<string> {
       ...spec,
       // The logo set is (re)built by importLogo below; a brand.json without one goes back to generated candidates.
       existingLogo: inKit ? { ...prev!.existingLogo!, spellsName: spec.existingLogo!.spellsName } : undefined,
+      // Designs made in the kit stay; applications new to it start with a mix of plain and patterned ones.
+      products: withStarterDesigns({ ...spec, products: { ...prev?.products, ...spec.products } }, prev?.applications).products,
       approvals: Object.keys(spec.approvals).length ? spec.approvals : (prev?.approvals ?? {}),
     });
     if (logoPath && !inKit) await importLogo(dir, logoPath, values["spells-name"] ?? spec.existingLogo?.spellsName);

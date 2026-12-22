@@ -4,10 +4,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { emptySpec, type BrandSpec } from "@brand-anything/core";
+import { PLAIN_DESIGN, designIdeas, emptySpec, type BrandSpec } from "@brand-anything/core";
 import { encodePng, parseShapes } from "@brand-anything/vectorize";
 import type { Outliner } from "@brand-anything/renderers";
-import { approve, exportKit, kitSlug, kitStatus, readSpec, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
+import { approve, exportKit, kitSlug, kitStatus, previewDesign, readSpec, removeDesign, saveDesigns, renderBrandbookFile, renderPrint, runKit, writeSpec } from "./kit";
 import type { Provider, ProviderRequest } from "./types";
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="rgb(255,247,232)" d="M 0 0 L 10 0 L 10 10 L 0 10 L 0 0 z"/><path fill="rgb(20,20,20)" d="M 1 1 z"/></svg>`;
@@ -273,3 +273,42 @@ test("the brand book follows the kit: stale when a mockup lands, re-rendered by 
     assert.ok(!names.includes("brandbook/page-01.png"), "previews stay out of the zip");
   }));
 
+
+test("designs: each has its own print files and mockup; editing one touches only that one, removing one keeps the rest", () =>
+  kit(async (dir) => {
+    const p = new Fake();
+    await writeSpec(dir, spec({ applications: ["hoodie", "mug"] }));
+    await runKit(dir, p, { download });
+    await approve(dir, "logo", "logo-1");
+    const [a, b] = designIdeas((await readSpec(dir))!, "hoodie");
+    await assert.rejects(saveDesigns(dir, "hoodie", [{ pattern: "nope" }], { outliner: boxes }), /Geçersiz tasarım/);
+    await assert.rejects(saveDesigns(dir, "poster-a3", [a], { outliner: boxes }), /düzenlenebilir bir ürün değil/);
+    await saveDesigns(dir, "hoodie", [PLAIN_DESIGN, a, b], { outliner: boxes });
+    await runKit(dir, p, { download, renderPrint: true, outliner: boxes });
+    let s = (await kitStatus(dir, "x"))!;
+    const mockups = () => s.jobs.filter((j) => j.job.stage === "mockup").map((j) => [j.job.id, j.upToDate]);
+    assert.deepEqual(mockups(), [["mockup-hoodie", true], ["mockup-hoodie-2", true], ["mockup-hoodie-3", true], ["mockup-mug", true]]);
+    assert.ok(p.refs["mockup-hoodie-2"].some((f) => f.endsWith("hoodie-2-fabric.png")));
+
+    // A preview saves nothing.
+    assert.ok((await previewDesign(dir, "mug", { ...PLAIN_DESIGN, pattern: "dots" }, { outliner: boxes, maxPx: 200 }))[0].png.length);
+    s = (await kitStatus(dir, "x"))!;
+    assert.ok(s.print.upToDate && s.jobs.every((j) => j.job.phase !== "kit" || j.upToDate));
+
+    await saveDesigns(dir, "hoodie", [PLAIN_DESIGN, { ...a, density: 2 }, b], { outliner: boxes });
+    s = (await kitStatus(dir, "x"))!;
+    assert.deepEqual(mockups(), [["mockup-hoodie", true], ["mockup-hoodie-2", false], ["mockup-hoodie-3", true], ["mockup-mug", true]]);
+
+    // The third design moves up with its paid mockup; the removed one's picture is archived.
+    await assert.rejects(saveDesigns(dir, "hoodie", [PLAIN_DESIGN], { outliner: boxes }), /removeDesign/);
+    await removeDesign(dir, "hoodie", 1, { outliner: boxes });
+    s = (await kitStatus(dir, "x"))!;
+    assert.deepEqual(mockups(), [["mockup-hoodie", true], ["mockup-hoodie-2", true], ["mockup-mug", true]]);
+    assert.ok(existsSync(join(dir, "mockup/mockup-hoodie-2.png")) && !existsSync(join(dir, "mockup/mockup-hoodie-3.png")));
+    assert.ok(!existsSync(join(dir, "print/hoodie-3.pdf")));
+    const { readdir } = await import("node:fs/promises");
+    assert.equal((await readdir(join(dir, "archive"))).length, 1);
+    const before = p.submitted.length;
+    await runKit(dir, p, { download, renderPrint: true, outliner: boxes });
+    assert.equal(p.submitted.length, before);
+  }));

@@ -3,7 +3,7 @@ export { markFromSvg, placeMark, symbolOf, trimMark, ellipsePath, type Mark } fr
 export { fontkitOutliner, loadGoogleFonts, wrap, type Outliner } from "./text";
 export { TEMPLATES, PRINTABLE, renderPrintDocs, fontsFor, contrast, makeCtx, mix, type BrandAssets, type Ctx } from "./templates";
 export { rasterizePage, pageToPng } from "./raster";
-export { pictureFrom } from "./picture";
+export { photoPicture, pictureFrom } from "./picture";
 export { renderBrandbook, type BrandbookAssets } from "./brandbook";
 export { pageToSvg } from "./svg";
 export { pagesToPdf, pathOps } from "./pdf";
@@ -11,3 +11,6 @@ export { zip, crc32, type ZipEntry } from "./zip";
 export { normalizeSvg, parseTransform, type NormalizedSvg } from "./normalize";
 export { DIGITAL, DIGITAL_TEMPLATES, designTokens, digitalGaps, icoFromPngs, renderDigitalDocs, type DigitalDoc, type DigitalFile } from "./digital";
 export { CARTON, MORE_TEMPLATES } from "./more-templates";
+export { encodeJpeg, shrink } from "./jpeg";
+export { marksOf, productColor, productPages } from "./products";
+export { patternNodes, type PatternOptions } from "./patterns";

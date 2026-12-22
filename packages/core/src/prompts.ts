@@ -1,6 +1,7 @@
-import type { BrandSpec } from "./spec";
+import type { BrandSpec, ProductEdit } from "./spec";
 import { REFERENCES } from "./references";
 import { APPLICATIONS } from "./catalog";
+import { ON_PRODUCT, designId, designsOf, isPlainDesign } from "./products";
 
 export type JobModel = "recraft_v4_1" | "gpt_image_2" | "seedream_v5_pro";
 
@@ -34,7 +35,7 @@ export interface GenerationJob {
    */
   inputs?: string[];
   /**
-   * Application id whose print files (one PNG per page) are passed as image
+   * Design id ("hoodie", "hoodie-2") whose print files (one PNG per page) are passed as image
    * references ahead of the dependencies: the mockup shows the real design.
    */
   artwork?: string;
@@ -230,7 +231,69 @@ const ARTWORK_PAGES: Record<string, string> = {
   storefront: "the shop's fascia sign, mounted above the entrance",
   wayfinding: "three separate wall signs; show all of them",
   vehicle: "the side of a delivery van",
+  polo: "front chest print and back print; show the shirt so both are visible",
+  beanie: "a patch on the folded cuff",
+  socks: "printed all over one leg; show a pair",
+  backpack: "printed on the front pocket",
+  umbrella: "the canopy seen from above; show it open",
+  "water-bottle": "a wrap-around print; the artwork wraps the body",
+  coaster: "front and back of one round coaster; show two, one of each side",
+  lanyard: "the flat strap; show it folded into a lanyard with a clip",
+  folder: "front and back; show two folders",
+  invitation: "front and back; show two cards, one of each side",
+  tape: "a repeat along the roll; show the roll and a sealed carton",
+  "beach-flag": "the sail of a feather flag on its pole",
+  billboard: "a roadside billboard seen from the front",
+  "door-sign": "a plate mounted next to an office door",
+  "long-sleeve": "front chest print and back print; show the shirt so both are visible",
+  "tank-top": "front chest print and back print; show the garment so both are visible",
+  "varsity-jacket": "front chest print and back print; show the jacket so both are visible",
+  "bucket-hat": "embroidered on the front",
+  scarf: "the whole scarf laid flat; show it folded or draped",
+  bandana: "the whole square; show it folded or tied",
+  "spiral-notebook": "the front cover; show it with a metal spiral binding",
+  "sticky-notes": "one sheet; show the pad",
+  "thank-you-card": "front and back; show two cards, one of each side",
+  "gift-card": "front and back; show two cards, one of each side",
+  pencil: "the print along the barrel; show a few pencils",
+  marker: "a print around the barrel",
+  "espresso-cup": "a wrap-around print; the artwork wraps the cup",
+  "enamel-mug": "a wrap-around print; the artwork wraps the mug's body",
+  tumbler: "a wrap-around print; the artwork wraps the body",
+  "drawstring-bag": "printed on the front of the bag",
+  "laptop-sleeve": "printed on the front of the sleeve",
+  "card-holder": "stamped on the front",
+  "earbuds-case": "the front of the case",
+  lighter: "the front of the lighter",
+  candle: "a wrap-around label; the artwork wraps the glass",
+  "playing-cards": "the back of every card; show a deck and a few fanned cards",
+  skateboard: "the underside graphic of the deck; the deck has rounded ends",
+  "wrapping-paper": "a sheet of wrapping paper; show a roll and a wrapped gift",
+  can: "a wrap-around print; the artwork wraps the can",
+  tin: "a wrap-around print; the artwork wraps the tin",
+  "mailer-box": "the lid; show the closed box",
+  "pizza-box": "the lid; show the closed box",
+  "chocolate-bar": "the front of the wrapper",
+  postcard: "front and back; show two cards, one of each side",
+  ticket: "one ticket with a tear-off stub; show a few",
+  flag: "the whole flag; show it waving on a pole",
+  "a-frame": "the panel of an A-frame sign on a sidewalk",
+  "bus-stop": "the poster in the light box of a bus shelter",
+  "table-tent": "one side of a folded card standing on a table",
+  "window-sticker": "a round sticker on a shop window",
 };
+
+/** What a changed design adds to a mockup prompt; nothing for the default layout, so existing mockups stay valid. */
+function designLines(app: string, prompt: string, d: ProductEdit): (string | false)[] {
+  if (isPlainDesign(d)) return [];
+  const cloth = ON_PRODUCT.has(app);
+  return [
+    cloth && !!d.color && !d.pattern && `The ${prompt} itself is solid ${d.color.toUpperCase()}, not white`,
+    cloth && !!d.pattern && `${d.bare ? "The supplied artwork" : "The last artwork image"} is a seamless pattern tile: the whole ${prompt} is made in that pattern, repeated evenly over every visible panel at a natural scale, following the folds and seams`,
+    cloth && !!d.pattern && d.bare && "No separate logo print on top of the pattern",
+    !cloth && !!d.pattern && "Reproduce the pattern exactly: same motifs, spacing, scale and colors",
+  ];
+}
 
 export function planJobs(spec: BrandSpec): GenerationJob[] {
   const hex = spec.palette.colors.map((c) => c.hex);
@@ -307,37 +370,41 @@ export function planJobs(spec: BrandSpec): GenerationJob[] {
   for (const appId of spec.applications) {
     const app = APPLICATIONS.find((a) => a.id === appId);
     if (!app || app.group === "digital") continue; // digital items are rendered deterministically
-    jobs.push({
-      id: `mockup-${app.id}`,
-      stage: "mockup",
-      phase: "kit",
-      model: "seedream_v5_pro",
-      prompt:
-        app.id === "showcase-3d"
+    designsOf(spec, app.id).slice(0, app.print ? undefined : 1).forEach((design, i) => {
+      const pages = design.pattern && design.bare && ON_PRODUCT.has(app.id) ? undefined : ARTWORK_PAGES[app.id];
+      jobs.push({
+        id: `mockup-${designId(app.id, i)}`,
+        stage: "mockup",
+        phase: "kit",
+        model: "seedream_v5_pro",
+        prompt:
+          app.id === "showcase-3d"
+            ? sentences(
+                "Turn the supplied flat brand board into a 3D rendered brand showcase",
+                "The same bento grid of rounded tiles, now thick physical tiles seen from a gentle isometric angle, floating with soft contact shadows",
+                "Keep every tile's artwork, logo, colors and text exactly as supplied; the business cards become real cards lying on their tile",
+                context,
+                "Clean studio light, subtle depth of field, premium Behance presentation, no extra text",
+              )
+            : app.print
           ? sentences(
-              "Turn the supplied flat brand board into a 3D rendered brand showcase",
-              "The same bento grid of rounded tiles, now thick physical tiles seen from a gentle isometric angle, floating with soft contact shadows",
-              "Keep every tile's artwork, logo, colors and text exactly as supplied; the business cards become real cards lying on their tile",
+              `Photorealistic studio product mockup of a ${app.prompt}`,
+              `The first supplied images are the exact flat print artwork${pages ? ` (${pages})` : ""}: print it on the product exactly as given, same layout, colors, text and proportions`,
+              ...designLines(app.id, app.prompt, design),
+              "Do not redraw, translate or add any graphics or text",
               context,
-              "Clean studio light, subtle depth of field, premium Behance presentation, no extra text",
+              "Soft daylight, premium editorial set, true-to-life materials",
             )
-          : app.print
-        ? sentences(
-            `Photorealistic studio product mockup of a ${app.prompt}`,
-            `The first supplied images are the exact flat print artwork${ARTWORK_PAGES[app.id] ? ` (${ARTWORK_PAGES[app.id]})` : ""}: print it on the product exactly as given, same layout, colors, text and proportions`,
-            "Do not redraw, translate or add any graphics or text",
-            context,
-            "Soft daylight, premium editorial set, true-to-life materials",
-          )
-        : sentences(
-            `Photorealistic studio product mockup of a ${app.prompt} branded with the supplied logo`,
-            context,
-            `Brand colors ${hex.join(", ")}`,
-            "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
-          ),
-      params: { aspect_ratio: app.id === "showcase-3d" ? "4:3" : "3:4" }, // seedream_v5_pro has no 4:5
-      ...logoRef,
-      ...(app.print ? { artwork: app.id } : {}),
+          : sentences(
+              `Photorealistic studio product mockup of a ${app.prompt} branded with the supplied logo`,
+              context,
+              `Brand colors ${hex.join(", ")}`,
+              "Soft daylight, premium editorial set, logo placed exactly as supplied, no extra text",
+            ),
+        params: { aspect_ratio: app.id === "showcase-3d" ? "4:3" : "3:4" }, // seedream_v5_pro has no 4:5
+        ...logoRef,
+        ...(app.print ? { artwork: designId(app.id, i) } : {}),
+      });
     });
   }
   return jobs;

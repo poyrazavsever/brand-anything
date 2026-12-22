@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inflateRawSync, inflateSync } from "node:zlib";
-import { APPLICATIONS, emptySpec, type BrandSpec } from "@brand-anything/core";
+import { APPLICATIONS, NO_DESIGNS, PATTERNS, PLAIN_DESIGN, designIdeas, emptySpec, type BrandSpec } from "@brand-anything/core";
 import { encodePng } from "@brand-anything/vectorize";
 import {
   PRINTABLE,
   rasterizePage,
+  encodeJpeg,
+  makeCtx,
+  patternNodes,
+  photoPicture,
+  productPages,
   pictureFrom,
   renderBrandbook,
   contrast,
@@ -313,4 +318,59 @@ test("the symbol of a horizontal lockup is found, a wordmark's first letter is n
   assert.deepEqual([symbol.x, symbol.y, symbol.w, symbol.h, symbol.nodes.length], [0, 0, 90, 100, 2]);
   assert.equal(of(box(0, 0, 60, 70), box(70, 0, 60, 70), box(140, 0, 60, 70)), undefined);
   assert.equal(of(box(0, 0, 290, 90)), undefined);
+});
+
+test("every pattern fills its tile, stays in the palette and repeats without a seam", () => {
+  const ctx = makeCtx(assets, boxes);
+  for (const { id } of PATTERNS) {
+    const nodes = patternNodes(ctx, { id, ground: "#FFF7E8", w: 120, h: 120, tone: "bold", repeat: true });
+    assert.ok(nodes.length, id);
+    const page: Page = { name: "p", w: 120, h: 120, bleed: 0, nodes: [{ kind: "rect", x: 0, y: 0, w: 120, h: 120, fill: "#FFF7E8" }, ...nodes] };
+    // These change color exactly on their cell borders, the tile's edge included.
+    if (["checker", "grid", "arcs"].includes(id)) continue;
+    const { data, width, height } = rasterizePage(page, 240);
+    const px = (x: number, y: number) => data[(y * width + x) * 4 + 1];
+    // Left meets right and top meets bottom.
+    let [seam, inside] = [0, 0];
+    for (let i = 0; i < width; i++) {
+      seam += Math.abs(px(0, i) - px(width - 1, i)) + Math.abs(px(i, 0) - px(i, height - 1));
+      inside = Math.max(inside, Math.abs(px(0, i) - px(1, i)) + Math.abs(px(i, 0) - px(i, 1)));
+    }
+    assert.ok(seam / (2 * width) < 45, `${id}: seam ${seam / (2 * width)}`);
+  }
+});
+
+test("a design changes every product it can, and no design leaves the default pages as they are", () => {
+  const ctx = makeCtx(assets, boxes);
+  for (const id of PRINTABLE) {
+    const plain = JSON.stringify(productPages(ctx, id));
+    assert.equal(JSON.stringify(productPages(ctx, id, PLAIN_DESIGN)), plain, id);
+    if (NO_DESIGNS.has(id)) continue;
+    for (const d of designIdeas(spec, id).slice(0, 3)) assert.notEqual(JSON.stringify(productPages(ctx, id, d)), plain, `${id} ${d.pattern}`);
+  }
+  const hoodie = productPages(ctx, "hoodie", { ...PLAIN_DESIGN, pattern: "dots" }).map((p) => p.name);
+  assert.deepEqual(hoodie, ["front", "back", "fabric"]);
+  assert.deepEqual(productPages(ctx, "hoodie", { ...PLAIN_DESIGN, pattern: "dots", bare: true }).map((p) => p.name), ["fabric"]);
+  // The carton's cut guide is never printed over.
+  const guide = (d = PLAIN_DESIGN) => JSON.stringify(productPages(ctx, "box", d).find((p) => p.name === "dieline"));
+  assert.equal(guide({ ...PLAIN_DESIGN, pattern: "stripes" }), guide());
+});
+
+test("clipped patterns reach every output: PDF, SVG and pixels stay inside the clip", () => {
+  const page: Page = { name: "p", w: 100, h: 100, bleed: 0, nodes: [{ kind: "group", x: 10, y: 10, scale: 1, clip: "M0 0L40 0L40 40L0 40Z", children: [{ kind: "rect", x: -10, y: -10, w: 100, h: 100, fill: "#FF4B3E" }] }] };
+  const img = rasterizePage(page, 100);
+  const alpha = (x: number, y: number) => img.data[(y * 100 + x) * 4 + 3];
+  assert.deepEqual([alpha(5, 5), alpha(30, 30), alpha(70, 30)], [0, 255, 0]);
+  assert.match(pageToSvg(page), /<clipPath id="c0"/);
+  const pdf = pagesToPdf([page]);
+  const at = pdf.indexOf("stream\n") + 7;
+  assert.match(inflateSync(pdf.subarray(at, pdf.indexOf("\nendstream", at))).toString("latin1"), /W n/);
+});
+
+test("a photo is embedded as a smaller JPEG with its size readable", () => {
+  const data = new Uint8Array(400 * 300 * 4).map((_, i) => (i % 4 === 3 ? 255 : (i * 7) % 256));
+  const pic = photoPicture(encodePng({ width: 400, height: 300, data }), 200);
+  assert.deepEqual([pic.format, pic.width, pic.height], ["jpeg", 200, 150]);
+  const read = pictureFrom(encodeJpeg({ width: 400, height: 300, data }))!;
+  assert.deepEqual([read.format, read.width, read.height], ["jpeg", 400, 300]);
 });

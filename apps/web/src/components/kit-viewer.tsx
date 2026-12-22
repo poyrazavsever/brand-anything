@@ -3,19 +3,20 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
-import { APPLICATIONS, type BrandColor, type BrandFont } from "@brand-anything/core";
+import { motion } from "motion/react";
+import { type BrandColor, type BrandFont } from "@brand-anything/core";
 import type { KitStatus } from "@brand-anything/providers";
 import type { KitSummary } from "@/lib/kits";
 import { Lockup } from "./logo";
 import { StaggerGrid, Toast, itemVariants, pop } from "./motion-kit";
-import { DigitalGrid } from "./generate";
+import { DigitalGrid, type Status } from "./generate";
+import { Lightbox, type Shot } from "./lightbox";
+import { Products } from "./products";
 
 /**
  * The finished kit as a page to look at and share on this machine: the
  * identity first, then everything made from it, each file downloadable.
- * Read-only; changes happen in the studio.
+ * Products are edited here too; the brief is changed in the studio.
  */
 
 async function get<T>(url: string): Promise<T> {
@@ -90,69 +91,6 @@ const Download = ({ href, children = "↓" }: { href: string; children?: React.R
   </a>
 );
 
-interface Shot {
-  src: string;
-  alt: string;
-  download?: string;
-}
-
-/** Full-screen view of one image in a set: arrows, Esc, a shared-layout zoom from its tile. */
-function Lightbox({ shots, index, onIndex }: { shots: Shot[]; index?: number; onIndex: (i?: number) => void }) {
-  useEffect(() => {
-    if (index === undefined) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onIndex(undefined);
-      if (e.key === "ArrowRight") onIndex((index + 1) % shots.length);
-      if (e.key === "ArrowLeft") onIndex((index - 1 + shots.length) % shots.length);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, shots.length, onIndex]);
-  if (typeof document === "undefined") return null;
-  const shot = index === undefined ? undefined : shots[index];
-  return createPortal(
-    <AnimatePresence>
-      {shot && (
-        <motion.div key="lightbox" className="fixed inset-0 z-50 flex flex-col bg-ink/90 p-4 backdrop-blur md:p-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="flex items-center justify-between text-paper">
-            <p className="font-semibold">
-              {shot.alt} <span className="ml-2 text-sm text-stock">{index! + 1} / {shots.length}</span>
-            </p>
-            <div className="flex gap-2">
-              {shot.download && (
-                <a href={shot.download} download className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-graphite hover:bg-paper hover:text-ink">
-                  İndir
-                </a>
-              )}
-              <button type="button" onClick={() => onIndex(undefined)} className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-graphite hover:bg-paper hover:text-ink">
-                Kapat ✕
-              </button>
-            </div>
-          </div>
-          <button type="button" aria-label="Kapat" className="relative mt-4 min-h-0 flex-1" onClick={() => onIndex(undefined)}>
-            <motion.img
-              layoutId={shot.src}
-              src={shot.src}
-              alt={shot.alt}
-              transition={pop}
-              className="absolute inset-0 m-auto max-h-full max-w-full rounded-2xl object-contain"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </button>
-          {shots.length > 1 && (
-            <div className="mt-4 flex justify-center gap-2">
-              {shots.map((s, i) => (
-                <button key={s.src} type="button" aria-label={s.alt} onClick={() => onIndex(i)} className={`h-2 rounded-full transition-all ${i === index ? "w-8 bg-signal" : "w-2 bg-graphite"}`} />
-              ))}
-            </div>
-          )}
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    document.body,
-  );
-}
-
 function Gallery({ shots, aspect = "aspect-[4/5]" }: { shots: Shot[]; aspect?: string }) {
   const [open, setOpen] = useState<number>();
   const onIndex = useCallback((i?: number) => setOpen(i), []);
@@ -211,14 +149,14 @@ function MarkGrid({ files, url, dark }: { files: string[]; url: (f: string) => s
 
 export function KitViewer() {
   const { slug } = useParams<{ slug: string }>();
-  const [kit, setKit] = useState<KitStatus>();
+  const [kit, setKit] = useState<Status>();
   const [error, setError] = useState<string>();
   const [toast, setToast] = useState<string | null>(null);
   const [rendering, setRendering] = useState(false);
 
   useEffect(() => {
     let live = true;
-    get<KitStatus>(`/api/kits/${slug}`)
+    get<Status>(`/api/kits/${slug}`)
       .then(async (k) => {
         if (!live) return;
         setKit(k);
@@ -270,13 +208,11 @@ export function KitViewer() {
   const logo = kit.logoSet.find((f) => f.endsWith("/logo.svg"));
   const mascot = kit.mascotSet.find((f) => f.endsWith("/mascot.svg") || f.endsWith("/mascot-transparent.svg"));
 
-  const done = (stage: string) => kit.jobs.filter((j) => j.job.stage === stage && j.record?.status === "completed" && j.record.file);
   const shotOf = (j: KitStatus["jobs"][number], alt: string): Shot => ({
     src: url(j.record!.file!, encodeURIComponent(j.record!.updatedAt)),
     alt,
     download: `/api/kits/${slug}/files/${j.record!.file}`,
   });
-  const mockups = done("mockup").map((j) => shotOf(j, APPLICATIONS.find((a) => `mockup-${a.id}` === j.job.id)?.name ?? j.job.id));
   const icon = kit.jobs.find((j) => j.job.id === "app-icon" && j.record?.status === "completed" && j.record.file);
   const book = kit.brandbook;
   const bookShots: Shot[] = book.pages.map((p, i) => ({ src: url(p), alt: `Kılavuz · sayfa ${i + 1}` }));
@@ -472,11 +408,12 @@ export function KitViewer() {
           </Reveal>
         )}
 
-        {mockups.length > 0 && (
-          <Reveal>
-            <Heading n={num()} title="Uygulamalar" hint="Büyütmek için tıkla; ← → ile gez." />
-            <Gallery shots={mockups} />
-          </Reveal>
+        {kit.print.ready && kit.jobs.some((j) => j.job.stage === "mockup") && (
+          // Not a Reveal: its transform would catch the editor's fixed layers.
+          <section>
+            <Heading n={num()} title="Ürünler" hint="Desenini, rengini, logosunu değiştir; aynı ürüne birden çok tasarım ekle." />
+            <Products kit={kit} onKit={setKit} />
+          </section>
         )}
 
         {print.length > 0 && (
