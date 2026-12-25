@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Caveat, Geist, Geist_Mono } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geist = Geist({
@@ -21,6 +22,9 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  openGraph: { type: "website", siteName: "Brand Anything", images: [{ url: "/social-preview.jpg", width: 1280, height: 640 }] },
+  twitter: { card: "summary_large_image" },
   title: "Brand Anything: fikirden marka kitine",
   description: "Kodlama ajanın için marka skill'i: kısa bir özetten logo, palet, baskı dosyaları, ürün mockup'ları ve marka kılavuzu.",
   icons: { icon: "/brand/mark.svg" },

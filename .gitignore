@@ -22,3 +22,5 @@ brandkit/icon/dogear-cat.svg
 brandkit/icon/p*.txt
 brandkit/fonts/*.ttf
 brandkit/logo/lockcheck.*
+# Vercel project link
+.vercel/

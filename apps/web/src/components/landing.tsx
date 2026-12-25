@@ -8,6 +8,9 @@ import { COPY, INSTALL, REPO, type Lang } from "@/lib/landing-copy";
 import { Lockup } from "./logo";
 import css from "./landing.module.css";
 
+/** The hosted website has no studio (it runs on the user's computer): link the code instead. */
+const SITE = process.env.NEXT_PUBLIC_SITE === "1";
+
 type Copy = (typeof COPY)["tr"];
 const WRAP = "mx-auto w-full max-w-[1240px] px-5";
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -56,8 +59,8 @@ function Nav({ t, lang }: { t: Copy; lang: Lang }) {
             </Link>
           ))}
         </div>
-        <Link href="/studio" className={`${link} hidden rounded-full bg-white px-3.5 py-2 ring-1 ring-line sm:block`}>
-          {t.nav.studio}
+        <Link href={SITE ? REPO : "/studio"} className={`${link} hidden rounded-full bg-white px-3.5 py-2 ring-1 ring-line sm:block`}>
+          {SITE ? "GitHub" : t.nav.studio}
         </Link>
         <a href="#install" className="hidden rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-paper transition-colors hover:bg-[#333] sm:block">
           {t.nav.install}
@@ -563,7 +566,7 @@ function Footer({ t }: { t: Copy }) {
       <Lockup size={26} />
       <span>{t.footer.line}</span>
       <div className="flex flex-wrap gap-6 md:ml-auto">
-        <Link href="/studio" className={link}>{t.footer.studio}</Link>
+        {!SITE && <Link href="/studio" className={link}>{t.footer.studio}</Link>}
         <a href={`${REPO}/blob/main/docs/GUIDE.md`} className={link}>{t.footer.guide}</a>
         <a href={REPO} className={link}>GitHub</a>
         <a href={`${REPO}/blob/main/LICENSE`} className={link}>{t.footer.license}</a>
