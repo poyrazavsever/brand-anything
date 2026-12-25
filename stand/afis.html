@@ -1,0 +1,28 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Brand Anything afiş 50 × 70 cm</title>
+<link rel="stylesheet" href="brand.css"><script src="cat.js"></script>
+<style>
+@page { size: 506mm 706mm; margin: 0; }
+/* 500 × 700 mm plus 3 mm bleed; everything sits in the trim box. */
+.sheet { position: relative; width: 506mm; height: 706mm; overflow: hidden; background: radial-gradient(420mm 300mm at 32% 12%, #ffb27a, #ff6a2b 62%, #ef5312); }
+.trim { position: absolute; inset: 3mm; }
+h1 { position: absolute; left: 26mm; top: 27mm; font-size: 73mm; line-height: .93; font-weight: 600; letter-spacing: -.055em; color: #fff; }
+h1 span { color: var(--ink); }
+.cat { position: absolute; left: -10mm; width: 530mm; top: 252mm; }
+.name { position: absolute; left: 0; right: -16mm; top: 368mm; text-align: center; font-size: 24mm; font-weight: 600; letter-spacing: -.045em; line-height: 1; color: #fff; }
+.foot { position: absolute; left: 30mm; right: 30mm; bottom: 28mm; height: 84mm; display: flex; gap: 8mm; color: #fff; }
+.foot img.m { width: 63mm; height: 84mm; object-fit: cover; border-radius: 5mm; }
+.qr { flex: none; width: 84mm; height: 84mm; padding: 8mm; border-radius: 5mm; background: #fff; }
+.qr img { width: 100%; }
+.foot p { flex: 1; align-self: center; font-size: 13mm; line-height: 1.12; font-weight: 500; letter-spacing: -.035em; }
+</style>
+<div class="sheet"><div class="trim">
+  <div class="cat" id="cat"></div>
+  <p class="name">Brand Anything</p>
+  <h1>Fikrini anlat,<br><span>markan<br>hazır olsun.</span></h1>
+  <div class="foot">
+    <div class="qr"><img src="assets/qr.svg" alt=""></div>
+    <p>Kodu okut.<br>Logodan fotoğrafa<br>bütün kiti gör.</p>
+    <img class="m" src="assets/somun-tote-bag.jpg" alt=""><img class="m" src="assets/cinar-apron.jpg" alt=""><img class="m" src="assets/somun-storefront.jpg" alt="">
+  </div>
+</div></div>
+<script>document.getElementById("cat").innerHTML = catSvg({ look: [-6, -54], behind: [-190, -10], box: "20 290 984 1100" })</script></html>

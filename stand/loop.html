@@ -1,0 +1,110 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Brand Anything stant videosu</title>
+<link rel="stylesheet" href="brand.css"><script src="cat.js"></script>
+<style>
+body { background: #000; overflow: hidden; }
+#s { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); transform-origin: 0 0; }
+.l { position: absolute; inset: 0; }
+#a, #e { background: radial-gradient(1500px 1000px at 25% 10%, #ffb27a, #ff6a2b 62%, #ef5312); }
+.big { position: absolute; font-weight: 600; letter-spacing: -.055em; line-height: .95; white-space: nowrap; }
+.cat { position: absolute; }
+#box { position: absolute; left: 120px; top: 470px; width: 1680px; height: 250px; border-radius: 125px; background: #fff; box-shadow: 0 0 0 2px #e7e6e1, 0 50px 90px -50px #0005; display: flex; align-items: center; padding: 0 45px 0 90px; font-size: 76px; letter-spacing: -.04em; font-weight: 500; }
+#box i { width: 5px; height: 84px; background: var(--signal); margin-left: 8px; }
+#go { margin-left: auto; width: 160px; height: 160px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
+.card { position: absolute; top: 420px; width: 396px; height: 520px; border-radius: 34px; background: #f3ebdd; overflow: hidden; }
+.card img { width: 100%; height: 100%; object-fit: cover; }
+.ring { position: absolute; inset: 0; border-radius: 34px; box-shadow: inset 0 0 0 12px var(--ink); }
+.tick { position: absolute; right: 28px; top: 28px; width: 84px; height: 84px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
+.shot { position: absolute; top: 330px; width: 510px; height: 680px; border-radius: 34px; object-fit: cover; }
+#qr { position: absolute; left: 120px; top: 470px; width: 490px; height: 490px; padding: 44px; border-radius: 40px; background: #fff; }
+#qr img { width: 100%; }
+</style>
+<div id="s">
+  <div class="l" id="b"><p class="big" id="b1" style="left:112px;top:150px;font-size:210px">Anlat.</p>
+    <div id="box"><span id="txt"></span><i id="car"></i><span id="go"><svg width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></span></div><div class="cat" id="bc"></div></div>
+  <div class="l" id="c"><p class="big" id="c1" style="left:112px;top:120px;font-size:210px">Seç.</p></div>
+  <div class="l" id="d"><p class="big" id="d1" style="left:112px;top:84px;font-size:190px">Kit hazır.</p><div id="row"></div></div>
+  <div class="l" id="e"><p class="big" id="e1" style="left:110px;top:112px;font-size:158px;color:#fff">Kendi markanı<br><span style="color:var(--ink)">dene.</span></p>
+    <div id="qr"><img src="assets/qr.svg" alt=""></div><p class="big" id="e2" style="left:670px;top:700px;font-size:68px;line-height:1.1;letter-spacing:-.04em">Telefonunla okut.<br>Ücretsiz ve<br>açık kaynak.</p><div class="cat" id="ec"></div></div>
+  <div class="l" id="a"><p class="big" id="a1" style="left:110px;top:150px;font-size:176px;color:#fff">Fikrini anlat,</p><p class="big" id="a2" style="left:110px;top:322px;font-size:176px">markan<br>hazır olsun.</p><div class="cat" id="ac"></div></div>
+</div>
+<script>
+// Every frame is a pure function of time, so the video renders the same each time and
+// the last frame equals the first. Opened in a browser, the page plays the loop itself.
+const DUR = 30, $ = (id) => document.getElementById(id);
+const cl = (x) => Math.min(1, Math.max(0, x));
+const at = (t, a, b) => cl((t - a) / (b - a));
+const out = (x) => 1 - (1 - x) ** 4, io = (x) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
+const spring = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.exp(-7 * x) * Math.cos(9 * x) * (1 - x));
+const mix = (a, b, k) => a + (b - a) * k;
+const show = (el, on) => (el.style.visibility = on ? "visible" : "hidden");
+/** A line that rises in at `a`. */
+const rise = (el, t, a, d = 0.7, dy = 90) => { const k = out(at(t, a, a + d)); el.style.opacity = cl(at(t, a, a + d * 0.5)); el.style.transform = `translateY(${dy * (1 - k)}px)`; };
+const blink = (t, ...ts) => Math.max(0, ...ts.map((b) => Math.sin(Math.PI * at(t, b, b + 0.26))));
+/** Eases through [time, x, y] stops. */
+const path = (t, s) => { let i = 0; while (i < s.length - 2 && t > s[i + 1][0]) i++; const [p, q] = [s[i], s[i + 1]], k = io(at(t, q[0] - 0.35, q[0])); return [mix(p[1], q[1], k), mix(p[2], q[2], k)]; };
+
+const SAY = "Mahalle bakkalım için marka kiti yap";
+const CARDS = [["cinar-aday-2.svg", 1], ["cinar-aday-4.svg", 0], ["cinar-kedi-1.jpg", 1], ["cinar-kedi-2.jpg", 0]];
+CARDS.forEach(([src, on], i) => $("c").insertAdjacentHTML("beforeend", `<div class="card" style="left:${112 + i * 433}px"><img src="assets/${src}" alt="">${on ? `<div class="ring"></div><div class="tick"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.6 4.6L19 7.5"/></svg></div>` : ""}</div>`));
+const cards = [...document.querySelectorAll(".card")];
+["cinar-apron", "cinar-business-card", "cinar-tote-bag", "cinar-label", "cinar-tote-bag-2", "cinar-window-sticker"].forEach((f, i) => $("row").insertAdjacentHTML("beforeend", `<img class="shot" style="left:${112 + i * 546}px" src="assets/${f}.jpg" alt="">`));
+const shots = [...document.querySelectorAll(".shot")];
+
+function render(t) {
+  t = ((t % DUR) + DUR) % DUR;
+  // 1. The cat, then into its eye
+  const inA = t < 5.4; show($("a"), inA);
+  if (inA) {
+    const z = io(at(t, 4.3, 5.3)), up = spring(at(t, 0.15, 1.7));
+    rise($("a1"), t, 0.95); rise($("a2"), t, 1.5);
+    $("a").style.transformOrigin = "1600px 800px"; $("a").style.transform = `scale(${1 + z * z * 46})`;
+    Object.assign($("ac").style, { left: "930px", top: "330px", width: "930px", transform: `translateY(${mix(820, 0, up)}px)` });
+    $("ac").innerHTML = catSvg({ id: "ca", box: "20 290 984 1100", behind: [215, -60], name: "Brand Anything", lid: blink(t, 0.95, 3), look: path(t, [[0, 0, -20], [1.4, -46, -30], [2.4, -46, 8], [3.7, -40, -48], [9, -40, -48]]) });
+  }
+  // 2. Tell
+  const inB = t >= 5.2 && t < 10.2; show($("b"), inB);
+  if (inB) {
+    rise($("b1"), t, 5.3); rise($("box"), t, 5.5);
+    const n = Math.round(SAY.length * at(t, 6.2, 8.4)); $("txt").textContent = SAY.slice(0, n);
+    $("car").style.opacity = t > 8.4 && (t * 1.6) % 1 > 0.5 ? 0 : 1;
+    $("go").style.transform = `scale(${1 - 0.16 * Math.sin(Math.PI * at(t, 8.9, 9.2))})`; $("go").style.background = t > 9 ? "#ff5b1f" : "";
+    // It watches the words appear, then the button
+    const k = at(t, 6.2, 8.4);
+    Object.assign($("bc").style, { left: "1080px", top: "770px", width: "640px", transform: `translateY(${mix(420, 0, spring(at(t, 5.8, 7.2)))}px)` });
+    $("bc").innerHTML = catSvg({ id: "cb", box: "20 290 984 1100", back: false, lid: blink(t, 9.15), look: t > 8.6 ? [30, -46] : [mix(-50, -4, io(k)), -36] });
+    const o = io(at(t, 9.5, 10.1)); $("b").style.transform = `translateX(${-1920 * o}px)`;
+  }
+  // 3. Pick
+  const inC = t >= 9.5 && t < 16.1; show($("c"), inC);
+  if (inC) {
+    $("c").style.transform = `translateX(${1920 * (1 - io(at(t, 9.5, 10.1))) - 1920 * io(at(t, 15.4, 16))}px)`;
+    cards.forEach((c, i) => {
+      const k = spring(at(t, 10 + i * 0.16, 11.2 + i * 0.16)), on = CARDS[i][1], pick = on ? out(at(t, i ? 13.3 : 12.4, i ? 13.7 : 12.8)) : 0, off = on ? 0 : out(at(t, i > 2 ? 13.3 : 12.4, i > 2 ? 13.8 : 12.9));
+      c.style.transform = `translateY(${mix(760, 0, k) - 26 * pick}px) scale(${1 + 0.03 * pick - 0.05 * off})`; c.style.opacity = 1 - 0.72 * off;
+      if (on) { c.querySelector(".ring").style.opacity = pick; c.querySelector(".tick").style.transform = `scale(${pick})`; }
+    });
+  }
+  // 4. The kit, sliding past
+  const inD = t >= 15.4 && t < 24; show($("d"), inD);
+  if (inD) {
+    $("d").style.transform = `translateX(${1920 * (1 - io(at(t, 15.4, 16)))}px)`;
+    const x = -1592 * (0.5 - Math.cos(Math.PI * at(t, 16.6, 22.9)) / 2);
+    shots.forEach((s, i) => (s.style.transform = `translate(${x}px, ${mix(620, 0, out(at(t, 15.7 + i * 0.12, 16.6 + i * 0.12)))}px)`));
+  }
+  // 5. Scan, then back to plain orange
+  const inE = t >= 23; show($("e"), inE);
+  if (inE) {
+    const w = io(at(t, 23, 23.9)), bye = io(at(t, 29.2, 29.9));
+    $("e").style.clipPath = w < 1 ? `circle(${w * 2250}px at 1920px 1080px)` : "none";
+    rise($("e1"), t, 23.6); rise($("qr"), t, 24); rise($("e2"), t, 24.3);
+    for (const id of ["e1", "qr", "e2"]) if (bye) { $(id).style.opacity = 1 - bye; $(id).style.transform = `translateY(${-70 * bye}px)`; }
+    Object.assign($("ec").style, { left: "1180px", top: "330px", width: "760px", transform: `translateY(${mix(820, 0, spring(at(t, 23.8, 25.3))) + 860 * bye}px)` });
+    $("ec").innerHTML = catSvg({ id: "ce", box: "20 290 984 1100", behind: [215, -60], name: "Brand Anything", lid: blink(t, 24.6, 27, 27.35), look: path(t, [[23, 0, -20], [25.4, -52, 10], [26.8, 4, -54], [28, -52, 10], [40, -52, 10]]) });
+  }
+}
+window.render = render; window.DUR = DUR;
+if (!location.hash.includes("still")) {
+  const fit = () => ($("s").style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`); addEventListener("resize", fit); fit();
+  const play = () => { render(performance.now() / 1000); requestAnimationFrame(play); }; play();
+} else render(0);
+</script></html>
