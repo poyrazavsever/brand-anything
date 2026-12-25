@@ -2,3 +2,6 @@
 *.png binary
 *.ico binary
 *.ttf binary
+# never touch line endings inside binary files
+*.pdf binary
+*.mp4 binary
