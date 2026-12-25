@@ -6,6 +6,8 @@ Everything for showing Brand Anything at a stand. Finished files are in [`out/`]
 |---|---|
 | `out/afis.pdf` | Poster, 50 × 70 cm with 3 mm bleed (page 506 × 706 mm, RGB) |
 | `out/loop.mp4` | 30-second loop for the screen, 1920 × 1080, 30 fps, silent; the last frame meets the first |
+| `out/baski/` | Print files of 12 signs and giveaways: roll-up, flag, T-shirt, tote bag, stickers, pins… (RGB, real size) |
+| `out/urunler.jpg` | How those 12 look when printed (generated mockups) |
 | `loop.html` | The same loop, played live by a browser: open it and press F11 |
 
 `brand.json` is the brief for the stand's giveaways and signs (roll-up, flag, T-shirt,
