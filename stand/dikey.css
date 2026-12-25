@@ -1,0 +1,10 @@
+/* Roll-up and flyer: the kit's own layout (cat on paper, orange below) with a QR code. `--u` is 1% of the trim width. */
+.sheet { position: relative; overflow: hidden; background: var(--signal); }
+.trim { position: absolute; }
+.top { position: absolute; left: 0; right: 0; top: 0; background: var(--paper); }
+.top img { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; }
+.in { position: absolute; left: calc(8 * var(--u)); right: calc(8 * var(--u)); }
+h1 { font-weight: 600; letter-spacing: -.05em; line-height: .96; }
+p { font-weight: 500; letter-spacing: -.03em; line-height: 1.16; }
+.qr { background: #fff; }
+.qr img { width: 100%; }

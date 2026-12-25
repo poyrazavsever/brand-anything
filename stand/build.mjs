@@ -1,5 +1,5 @@
 /**
- * Renders the stand materials into stand/out: `node stand/build.mjs [afis|loop]`.
+ * Renders the stand materials into stand/out: `node stand/build.mjs [afis|rollup|el-ilani|loop]`.
  * The loop video needs ffmpeg too.
  * Needs playwright-core with a Chromium; PLAYWRIGHT may point at the package.
  */
@@ -13,15 +13,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 const lib = await import(process.env.PLAYWRIGHT ? pathToFileURL(join(process.env.PLAYWRIGHT, "index.js")).href : "playwright-core");
 const { chromium } = lib.default ?? lib;
 /** name: page size in mm, bleed included */
-const PRINT = { afis: [506, 706] };
+const PRINT = { afis: [506, 706], rollup: [860, 2010], "el-ilani": [154, 216] };
+/** Signs that replace the kit's own print file go next to the others. */
+const PDF = { rollup: "baski/rollup.pdf", "el-ilani": "baski/flyer.pdf" };
 
-mkdirSync(join(here, "out"), { recursive: true });
+mkdirSync(join(here, "out", "baski"), { recursive: true });
 const browser = await chromium.launch();
 for (const [name, [w, h]] of Object.entries(PRINT).filter(([n]) => !process.argv[2] || n === process.argv[2])) {
   const page = await browser.newPage({ viewport: { width: Math.round((w * 96) / 25.4), height: Math.round((h * 96) / 25.4) } });
   await page.goto(pathToFileURL(join(here, `${name}.html`)).href, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
-  await page.pdf({ path: join(here, "out", `${name}.pdf`), width: `${w}mm`, height: `${h}mm`, printBackground: true, preferCSSPageSize: true });
+  await page.pdf({ path: join(here, "out", PDF[name] ?? `${name}.pdf`), width: `${w}mm`, height: `${h}mm`, printBackground: true, preferCSSPageSize: true });
   await page.screenshot({ path: join(here, "out", `${name}.jpg`), type: "jpeg", quality: 88 });
   console.log(name, "tamam");
 }
