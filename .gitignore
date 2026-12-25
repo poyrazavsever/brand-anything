@@ -24,3 +24,6 @@ brandkit/fonts/*.ttf
 brandkit/logo/lockcheck.*
 # Vercel project link
 .vercel/
+
+# finished stand materials are kept in the repository
+!/stand/out/
