@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "name": "Brand Anything",
+  "idea": "Fikrini anlat, markan hazır olsun. Logodan baskı dosyasına bütün marka kitini çıkaran açık kaynak araç.",
+  "productType": "saas",
+  "audience": "Yazılımcılar, küçük işletmeler ve yeni proje başlatanlar.",
+  "competitors": "",
+  "axes": {
+    "restrainedExpressive": 60,
+    "geometricOrganic": 45,
+    "familiarExperimental": 50,
+    "seriousPlayful": 75,
+    "luxuryAccessible": 80
+  },
+  "styleUniverse": {
+    "ids": [
+      "su-playful-mascot"
+    ],
+    "note": ""
+  },
+  "palette": {
+    "pickId": "custom",
+    "colors": [
+      {
+        "name": "Kâğıt",
+        "hex": "#FBFBF9",
+        "role": "background"
+      },
+      {
+        "name": "Mürekkep",
+        "hex": "#0E0E10",
+        "role": "text"
+      },
+      {
+        "name": "Turuncu",
+        "hex": "#FF5B1F",
+        "role": "primary"
+      },
+      {
+        "name": "Taş",
+        "hex": "#C8C3B8",
+        "role": "accent"
+      }
+    ]
+  },
+  "typography": {
+    "pickId": "custom",
+    "display": {
+      "family": "Geist",
+      "source": "google:Geist",
+      "weight": 600
+    },
+    "body": {
+      "family": "Geist",
+      "source": "google:Geist",
+      "weight": 400
+    }
+  },
+  "logoType": {
+    "ids": [],
+    "note": ""
+  },
+  "existingLogo": {
+    "file": "logo.svg",
+    "spellsName": false
+  },
+  "mascot": {
+    "ids": [
+      "ms-none"
+    ],
+    "note": ""
+  },
+  "appIcon": {
+    "ids": [
+      "ai-flat"
+    ],
+    "note": ""
+  },
+  "applications": [
+    "rollup",
+    "beach-flag",
+    "a-frame",
+    "table-tent",
+    "tshirt",
+    "tote-bag",
+    "sticker",
+    "pin",
+    "id-badge",
+    "lanyard",
+    "flyer",
+    "mug"
+  ],
+  "contact": {
+    "person": "",
+    "role": "",
+    "email": "",
+    "phone": "",
+    "web": "",
+    "address": ""
+  },
+  "approvals": {},
+  "products": {
+    "tshirt": [
+      {
+        "color": "#FF5B1F"
+      }
+    ],
+    "tote-bag": [
+      {
+        "color": "#FF5B1F"
+      }
+    ],
+    "mug": [
+      {
+        "color": "#FF5B1F"
+      }
+    ],
+    "pin": [
+      {
+        "color": "#FF5B1F"
+      }
+    ],
+    "lanyard": [
+      {
+        "color": "#FF5B1F"
+      }
+    ],
+    "beach-flag": [
+      {
+        "color": "#FF5B1F"
+      }
+    ],
+    "sticker": [
+      {
+        "color": "#FF5B1F"
+      }
+    ]
+  }
+}

@@ -8,7 +8,15 @@ Everything for showing Brand Anything at a stand. Finished files are in [`out/`]
 | `out/loop.mp4` | 30-second loop for the screen, 1920 × 1080, 30 fps, silent; the last frame meets the first |
 | `loop.html` | The same loop, played live by a browser: open it and press F11 |
 
-Rebuild after a change with `node stand/build.mjs` (`afis` or `loop` for one of
+`brand.json` is the brief for the stand's giveaways and signs (roll-up, flag, T-shirt,
+tote bag, stickers, pins…), built on the flat cat in `assets/kedi.svg`:
+
+```bash
+pnpm ba init stand/brand.json --logo stand/assets/kedi.svg
+pnpm ba print kits/brand-anything     # print files, free
+```
+
+Rebuild the poster and the loop after a change with `node stand/build.mjs` (`afis` or `loop` for one of
 them). It needs `playwright-core` with a Chromium, and ffmpeg for the video.
 
 The QR code (`assets/qr.svg`) opens https://brand-anything-ashy.vercel.app.
