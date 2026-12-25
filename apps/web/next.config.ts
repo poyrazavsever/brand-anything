@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // The demo studio (`pnpm dev:demo`) builds into its own folder, so it can run
   // next to the real one: Next allows one dev server per build folder.
   distDir: process.env.BRAND_PROVIDER === "demo" ? ".next-demo" : ".next",
+  // The landing pictures are small webp files already; hosted resizing runs into the plan's quota (402).
+  images: { unoptimized: SITE },
   env: { NEXT_PUBLIC_SITE: SITE ? "1" : "" },
   redirects: async () =>
     SITE ? ["/studio", "/kits", "/api"].map((p) => ({ source: `${p}/:path*`, destination: "/#install", permanent: false })) : [],
